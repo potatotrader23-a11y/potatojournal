@@ -37,6 +37,7 @@ import {
   WalletCards,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { backtestReward, type BacktestTimeframe } from '@/lib/backtests';
 import { Badge } from '@/components/ui/badge';
 import {
   AlertDialog,
@@ -81,6 +82,7 @@ type View =
   | 'backtesting-15m'
   | 'backtesting-combined'
   | 'monte-carlo'
+  | 'futures'
   | 'journal';
 type AccountType = 'Personal' | 'Forex' | 'Prop firm';
 type TradingAccount = {
@@ -99,8 +101,8 @@ type TradingAccount = {
 };
 type SavedBacktest = {
   id: string;
-  instrument: 'GBPUSD';
-  timeframe: '5m' | '15m';
+  instrument: 'GBPUSD' | 'ES1!';
+  timeframe: BacktestTimeframe;
   resultR: number;
   backtestDate: string;
   imageUrl: string | null;
@@ -186,6 +188,7 @@ const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
     icon: BarChart3,
   },
   { id: 'monte-carlo', label: 'Monte Carlo', icon: Sparkles },
+  { id: 'futures', label: 'Futures', icon: TrendingUp },
 ];
 const money = (value: number, currency = 'USD') =>
   new Intl.NumberFormat('en-US', {
@@ -197,6 +200,10 @@ const money = (value: number, currency = 'USD') =>
 export default function TradingDashboard({ userEmail }: { userEmail: string }) {
   const [view, setView] = useState<View>('overview');
   const [backtests, setBacktests] = useState<SavedBacktest[]>([]);
+  const forexBacktests = useMemo(
+    () => backtests.filter((backtest) => backtest.instrument === 'GBPUSD'),
+    [backtests],
+  );
   const [backtestsLoading, setBacktestsLoading] = useState(true);
   const [trades, setTrades] = useState<SavedTrade[]>([]);
   const [tradesLoading, setTradesLoading] = useState(true);
@@ -278,18 +285,21 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
             </SheetContent>
           </Sheet>
           <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
-            <Activity className="size-4 text-primary" /> GBPUSD ·{' '}
-            {view === 'backtesting'
-              ? '5m research'
-              : view === 'backtesting-15m'
-                ? '15m research'
-                : view === 'backtesting-combined'
-                  ? '5m + 15m research'
-                  : view === 'monte-carlo'
-                    ? 'Monte Carlo risk lab'
-                    : view === 'journal'
-                      ? 'London · 5m + 15m'
-                      : 'London journal'}
+            <Activity className="size-4 text-primary" />
+            {view === 'futures' ? 'ES1! · CME' : 'GBPUSD ·'}
+            {view === 'futures'
+              ? 'Futures backtesting'
+              : view === 'backtesting'
+                ? '5m research'
+                : view === 'backtesting-15m'
+                  ? '15m research'
+                  : view === 'backtesting-combined'
+                    ? '5m + 15m research'
+                    : view === 'monte-carlo'
+                      ? 'Monte Carlo risk lab'
+                      : view === 'journal'
+                        ? 'London · 5m + 15m'
+                        : 'London journal'}
           </div>
           <div className="ml-auto flex items-center gap-1">
             <Button
@@ -335,39 +345,47 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
           <div key={view} className="premium-enter">
             {view === 'overview' && (
               <Overview
-                backtests={backtests}
+                backtests={forexBacktests}
                 trades={trades}
                 loading={backtestsLoading || tradesLoading}
               />
             )}
             {view === 'backtesting' && (
               <Backtesting
-                backtests={backtests.filter(
+                backtests={forexBacktests.filter(
                   (backtest) => backtest.timeframe === '5m',
                 )}
                 setBacktests={setBacktests}
                 loading={backtestsLoading}
                 timeframe="5m"
-                reward={2}
               />
             )}
             {view === 'backtesting-15m' && (
               <Backtesting
-                backtests={backtests.filter(
+                backtests={forexBacktests.filter(
                   (backtest) => backtest.timeframe === '15m',
                 )}
                 setBacktests={setBacktests}
                 loading={backtestsLoading}
                 timeframe="15m"
-                reward={3}
               />
             )}
             {view === 'backtesting-combined' && (
-              <CombinedBacktesting backtests={backtests} />
+              <CombinedBacktesting backtests={forexBacktests} />
             )}
             {view === 'monte-carlo' && (
-              <MonteCarloSimulator backtests={backtests} />
+              <MonteCarloSimulator backtests={forexBacktests} />
             )}{' '}
+            {view === 'futures' && (
+              <Backtesting
+                backtests={backtests.filter(
+                  (backtest) => backtest.timeframe === 'ES1!',
+                )}
+                setBacktests={setBacktests}
+                loading={backtestsLoading}
+                timeframe="ES1!"
+              />
+            )}
             {view === 'journal' && (
               <Journal
                 trades={trades}
@@ -1108,14 +1126,16 @@ function Backtesting({
   setBacktests,
   loading,
   timeframe,
-  reward,
 }: {
   backtests: SavedBacktest[];
   setBacktests: React.Dispatch<React.SetStateAction<SavedBacktest[]>>;
   loading: boolean;
-  timeframe: '5m' | '15m';
-  reward: 2 | 3;
+  timeframe: BacktestTimeframe;
 }) {
+  const isFutures = timeframe === 'ES1!';
+  const instrument = isFutures ? 'ES1!' : 'GBPUSD';
+  const marketLabel = isFutures ? instrument : `GBPUSD ${timeframe}`;
+  const reward = backtestReward(timeframe);
   const [backtestTab, setBacktestTab] = useState<BacktestTab>('log');
   const [backtestYear, setBacktestYear] = useState('all');
   const [resultRInput, setResultRInput] = useState<'-1' | '2' | '3'>(
@@ -1296,7 +1316,7 @@ function Backtesting({
       <PageHeading
         eyebrow="Strategy laboratory"
         title={`${timeframe} backtesting`}
-        description={`A dedicated GBPUSD ${timeframe} research workspace using a fixed +${reward}R win and -1R loss model.`}
+        description={`${isFutures ? 'CME E-mini S&P 500 futures' : marketLabel} · +${reward}R win / -1R loss.`}
       />
       <BacktestTabs
         value={backtestTab}
@@ -1343,6 +1363,7 @@ function Backtesting({
       {backtestTab === 'calendar' && (
         <BacktestCalendar
           backtests={backtests}
+          instrument={instrument}
           month={calendarMonth}
           selectedDate={backtestDate}
           onMonthChange={setCalendarMonth}
@@ -1356,7 +1377,10 @@ function Backtesting({
       )}
       {backtestTab === 'analytics' && (
         <div className="premium-enter space-y-4">
-          <BacktestEquityCurve backtests={filteredBacktests} />
+          <BacktestEquityCurve
+            backtests={filteredBacktests}
+            description={`Cumulative R across saved ${marketLabel} trades, ordered by backtest date.`}
+          />
           <OutcomeAnalytics
             title="Backtest outcomes"
             wins={winCount}
@@ -1469,8 +1493,8 @@ function Backtesting({
             <div>
               <h2 className="text-sm font-semibold">
                 {editingId
-                  ? `Edit GBPUSD ${timeframe} backtest`
-                  : `Log GBPUSD ${timeframe} backtest`}
+                  ? `Edit ${marketLabel} backtest`
+                  : `Log ${marketLabel} backtest`}
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 Record the date, RR result, and optional chart.
@@ -1485,7 +1509,7 @@ function Backtesting({
                   Backtest market
                 </p>
                 <p className="mt-1 text-lg font-semibold tracking-tight">
-                  GBPUSD · {timeframe}
+                  {isFutures ? 'ES1!' : `GBPUSD · ${timeframe}`}
                 </p>
               </div>
               <Badge className="bg-primary/12 text-primary" variant="secondary">
@@ -1533,7 +1557,7 @@ function Backtesting({
                 {previewUrl ? (
                   <Image
                     src={previewUrl}
-                    alt="Selected GBPUSD chart preview"
+                    alt={`Selected ${instrument} chart preview`}
                     width={960}
                     height={540}
                     unoptimized
@@ -1608,7 +1632,7 @@ function Backtesting({
             </div>
             {saveState === 'saved' && (
               <p className="text-center text-xs font-medium text-emerald-500">
-                GBPUSD backtest saved successfully.
+                {instrument} backtest saved successfully.
               </p>
             )}
             {saveState === 'error' && (
@@ -1625,7 +1649,7 @@ function Backtesting({
             <div>
               <h2 className="text-sm font-semibold">Backtest history</h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                Your saved GBPUSD {timeframe} results and chart screenshots.
+                Your saved {marketLabel} results and chart screenshots.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1676,13 +1700,13 @@ function Backtesting({
                       onClick={() =>
                         setHistoryImagePreview({
                           url: item.imageUrl!,
-                          label: `GBPUSD backtest chart from ${formatBacktestDate(item.backtestDate)}`,
+                          label: `${instrument} backtest chart from ${formatBacktestDate(item.backtestDate)}`,
                         })
                       }
                     >
                       <Image
                         src={item.imageUrl}
-                        alt="GBPUSD backtest chart"
+                        alt={`${instrument} backtest chart`}
                         fill
                         sizes="(max-width: 640px) 100vw, 360px"
                         className="object-cover transition duration-200 hover:scale-[1.02]"
@@ -1691,7 +1715,7 @@ function Backtesting({
                   ) : null}
                   <div className="p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold">GBPUSD</p>
+                      <p className="font-semibold">{instrument}</p>
                       <span className="text-[10px] text-muted-foreground">
                         {formatBacktestDate(item.backtestDate)}
                       </span>
@@ -1775,8 +1799,8 @@ function Backtesting({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this backtest?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the GBPUSD entry and its chart image.
-              This action cannot be undone.
+              This permanently removes the {instrument} entry and its chart
+              image. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -3182,7 +3206,7 @@ function BacktestWeekdayAnalytics({
           <h2 className="text-sm font-semibold">Detailed weekday comparison</h2>
           <p className="mt-1 text-xs text-muted-foreground">
             Exact performance, risk, and sample-distribution metrics for every
-            London-session weekday.
+            weekday.
           </p>
         </div>
         <div className="mt-4 overflow-x-auto">
@@ -3477,6 +3501,7 @@ function BacktestCalendar({
   onDateSelect,
   onResultSelect,
   mode = 'backtest',
+  instrument = 'GBPUSD',
 }: {
   backtests: SavedBacktest[];
   month: string;
@@ -3485,6 +3510,7 @@ function BacktestCalendar({
   onDateSelect?: (date: string) => void;
   onResultSelect?: (date: string) => void;
   mode?: 'backtest' | 'live' | 'combined';
+  instrument?: SavedBacktest['instrument'];
 }) {
   const [year, monthNumber] = month.split('-').map(Number);
   const firstWeekday = new Date(year, monthNumber - 1, 1).getDay();
@@ -3548,7 +3574,7 @@ function BacktestCalendar({
           <p className="mt-1 text-xs text-muted-foreground">
             {mode === 'combined'
               ? 'Merged daily GBPUSD results from both strategies. Select a result day to review its 5m and 15m entries.'
-              : `Daily GBPUSD results. Select a result day to review it, or an empty day to log another ${mode === 'live' ? 'trade' : 'backtest'}.`}
+              : `Daily ${instrument} results. Select a result day to review it, or an empty day to log another ${mode === 'live' ? 'trade' : 'backtest'}.`}
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -3699,9 +3725,11 @@ function BacktestDayDialog({
             >
               <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                 <div>
-                  <p className="text-sm font-semibold">GBPUSD</p>
+                  <p className="text-sm font-semibold">{backtest.instrument}</p>
                   <p className="text-xs text-muted-foreground">
-                    {backtest.timeframe} backtest {index + 1}
+                    {backtest.instrument === 'GBPUSD' &&
+                      `${backtest.timeframe} `}
+                    Backtest {index + 1}
                   </p>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
@@ -3718,7 +3746,9 @@ function BacktestDayDialog({
                     {backtest.resultR > 0 ? '+' : ''}
                     {backtest.resultR}R
                   </Badge>
-                  <Badge variant="outline">{backtest.timeframe}</Badge>
+                  {backtest.instrument === 'GBPUSD' && (
+                    <Badge variant="outline">{backtest.timeframe}</Badge>
+                  )}
                 </div>
               </div>
               {backtest.imageUrl ? (
@@ -3726,7 +3756,7 @@ function BacktestDayDialog({
                   <div className="relative aspect-video overflow-hidden rounded-lg bg-muted">
                     <Image
                       src={backtest.imageUrl}
-                      alt={`GBPUSD backtest chart from ${date ? formatBacktestDate(date) : 'selected day'}`}
+                      alt={`${backtest.instrument} backtest chart from ${date ? formatBacktestDate(date) : 'selected day'}`}
                       fill
                       sizes="(max-width: 768px) 90vw, 820px"
                       className="object-contain"

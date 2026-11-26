@@ -1,5 +1,6 @@
 import {
   backtestImagePath,
+  backtestReward,
   cleanBacktestDate,
   cleanBacktestTimeframe,
   cleanBacktestVariables,
@@ -62,7 +63,7 @@ export async function PATCH(
   if (resultR === null) {
     return Response.json(
       {
-        error: `Result must be either -1R or +${timeframe === '5m' ? 2 : 3}R`,
+        error: `Result must be either -1R or +${backtestReward(timeframe)}R`,
       },
       { status: 400 },
     );

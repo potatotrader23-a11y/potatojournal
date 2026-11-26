@@ -1,6 +1,7 @@
 import { createClient, hasSupabaseEnvironment } from '@/lib/supabase/server';
 import {
   backtestImagePath,
+  backtestReward,
   cleanBacktestDate,
   cleanBacktestTimeframe,
   cleanBacktestVariables,
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
   if (resultR === null) {
     return Response.json(
       {
-        error: `Result must be either -1R or +${timeframe === '5m' ? 2 : 3}R`,
+        error: `Result must be either -1R or +${backtestReward(timeframe)}R`,
       },
       { status: 400 },
     );
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
     id,
     user_id: user.id,
     account_id: null,
-    instrument: 'GBPUSD',
+    instrument: timeframe === 'ES1!' ? 'ES1!' : 'GBPUSD',
     timeframe,
     assumptions: {},
     variables: cleanBacktestVariables(variables),

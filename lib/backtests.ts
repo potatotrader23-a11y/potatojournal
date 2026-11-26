@@ -11,12 +11,17 @@ export function parseVariables(value: FormDataEntryValue | null) {
   }
 }
 
-export type BacktestTimeframe = '5m' | '15m';
+// The existing timeframe column identifies each backtest workspace.
+export type BacktestTimeframe = '5m' | '15m' | 'ES1!';
+
+export function backtestReward(timeframe: BacktestTimeframe): 2 | 3 {
+  return timeframe === '15m' ? 3 : 2;
+}
 
 export function cleanBacktestTimeframe(
   value: FormDataEntryValue | null,
 ): BacktestTimeframe | null {
-  return value === '5m' || value === '15m' ? value : null;
+  return value === '5m' || value === '15m' || value === 'ES1!' ? value : null;
 }
 
 export function cleanResultR(
@@ -25,8 +30,7 @@ export function cleanResultR(
 ) {
   const result = Number(value);
   if (result === -1) return result;
-  if (timeframe === '5m' && result === 2) return result;
-  if (timeframe === '15m' && result === 3) return result;
+  if (result === backtestReward(timeframe)) return result;
   return null;
 }
 
