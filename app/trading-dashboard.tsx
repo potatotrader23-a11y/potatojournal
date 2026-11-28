@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { backtestReward, type BacktestTimeframe } from '@/lib/backtests';
+import { riskPathCount, simulateBacktestRisk } from '@/lib/backtest-risk';
 import { Badge } from '@/components/ui/badge';
 import {
   AlertDialog,
@@ -135,8 +136,14 @@ type BacktestTab =
   | 'analytics'
   | 'weekdays'
   | 'heatmap'
-  | 'history';
-type CombinedBacktestTab = 'calendar' | 'analytics' | 'heatmap' | 'drawdown';
+  | 'history'
+  | 'risk-sizing';
+type CombinedBacktestTab =
+  | 'calendar'
+  | 'analytics'
+  | 'heatmap'
+  | 'drawdown'
+  | 'risk-sizing';
 type JournalTab = 'trades' | 'calendar' | 'analytics';
 const manilaToday = () =>
   new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -371,7 +378,10 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
               />
             )}
             {view === 'backtesting-combined' && (
-              <CombinedBacktesting backtests={forexBacktests} />
+              <CombinedBacktesting
+                backtests={forexBacktests}
+                loading={backtestsLoading}
+              />
             )}
             {view === 'monte-carlo' && (
               <MonteCarloSimulator backtests={forexBacktests} />
@@ -1321,17 +1331,22 @@ function Backtesting({
       <BacktestTabs
         value={backtestTab}
         historyCount={backtests.length}
+        showRiskSizing={!isFutures}
         onChange={setBacktestTab}
       />
       {(backtestTab === 'analytics' ||
         backtestTab === 'weekdays' ||
         backtestTab === 'heatmap' ||
-        backtestTab === 'history') && (
+        backtestTab === 'history' ||
+        backtestTab === 'risk-sizing') && (
         <YearFilter
           value={backtestYear}
           years={analyticsYears}
           onChange={setBacktestYear}
         />
+      )}
+      {backtestTab === 'risk-sizing' && (
+        <BacktestRiskSizing backtests={filteredBacktests} loading={loading} />
       )}
       {backtestTab === 'analytics' && (
         <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -2390,7 +2405,254 @@ function MonteCarloHistogram({ endings }: { endings: number[] }) {
   );
 }
 
-function CombinedBacktesting({ backtests }: { backtests: SavedBacktest[] }) {
+function BacktestRiskSizing({
+  backtests,
+  combined = false,
+  loading,
+}: {
+  backtests: SavedBacktest[];
+  combined?: boolean;
+  loading: boolean;
+}) {
+  const dateFieldId = useId();
+  const [drawdownLimit, setDrawdownLimit] = useState(8);
+  const [breachLimit, setBreachLimit] = useState(5);
+  const [horizon, setHorizon] = useState(60);
+  const [costR, setCostR] = useState(0);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+
+  const invalidDates = Boolean(from && to && from > to);
+  const sample = useMemo(
+    () =>
+      backtests.filter(
+        ({ backtestDate }) =>
+          (!from || backtestDate >= from) && (!to || backtestDate <= to),
+      ),
+    [backtests, from, to],
+  );
+  const result = useMemo(
+    () =>
+      simulateBacktestRisk(sample, {
+        combined,
+        horizon,
+        drawdownLimit,
+        costR,
+        random: seededRandom(73021),
+      }),
+    [sample, combined, horizon, drawdownLimit, costR],
+  );
+  const fiveMinuteCount = combined
+    ? sample.filter((trade) => trade.timeframe === '5m').length
+    : 0;
+  const thinSample =
+    sample.length < 30 ||
+    result.days < 20 ||
+    (combined &&
+      (fiveMinuteCount < 10 || sample.length - fiveMinuteCount < 10));
+  const passing = result.scenarios.findLast(
+    (scenario) => scenario.breachRate <= breachLimit,
+  );
+  const suggested = !thinSample && result.netR > 0 ? passing : undefined;
+  const percentage = (value: number) => `${value.toFixed(2)}%`;
+  const controls = [
+    {
+      label: 'Max drawdown (%)',
+      value: drawdownLimit,
+      change: setDrawdownLimit,
+      options: [3, 5, 8, 10, 15, 20],
+    },
+    {
+      label: 'Max breach chance (%)',
+      value: breachLimit,
+      change: setBreachLimit,
+      options: [1, 2, 5, 10, 20],
+    },
+    {
+      label: 'Horizon (logged trade days)',
+      value: horizon,
+      change: setHorizon,
+      options: [20, 60, 120, 250],
+    },
+    {
+      label: 'Estimated costs per trade (R)',
+      value: costR,
+      change: setCostR,
+      options: [0, 0.02, 0.05, 0.1, 0.2],
+    },
+  ];
+
+  return (
+    <section
+      className="surface space-y-5 p-4 sm:p-6"
+      aria-label="Backtest risk sizing"
+    >
+      <div>
+        <h2 className="text-base font-semibold">Risk per trade</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Compare position risk as a percentage of account equity against your
+          drawdown limit.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {controls.map(({ label, value, change, options }) => (
+          <label key={label} className="grid gap-2 text-xs font-medium">
+            {label}
+            <select
+              className="h-10 rounded-lg border border-input bg-card px-3 text-sm"
+              value={value}
+              onChange={(event) => change(Number(event.target.value))}
+            >
+              {options.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <label
+          htmlFor={`${dateFieldId}-from`}
+          className="grid gap-2 text-xs font-medium"
+        >
+          From date
+          <Input
+            id={`${dateFieldId}-from`}
+            type="date"
+            value={from}
+            onChange={(event) => setFrom(event.target.value)}
+          />
+        </label>
+        <label
+          htmlFor={`${dateFieldId}-to`}
+          className="grid gap-2 text-xs font-medium"
+        >
+          Through date
+          <Input
+            id={`${dateFieldId}-to`}
+            type="date"
+            value={to}
+            onChange={(event) => setTo(event.target.value)}
+          />
+        </label>
+      </div>
+      {loading ? (
+        <output className="block text-sm text-muted-foreground">
+          Loading backtests…
+        </output>
+      ) : invalidDates ? (
+        <output className="block text-sm text-muted-foreground">
+          Choose a from date on or before the through date.
+        </output>
+      ) : !sample.length ? (
+        <output className="block text-sm text-muted-foreground">
+          No backtests match this date range.
+        </output>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3" aria-live="polite">
+            <BacktestStat
+              label="Highest tested risk within limits"
+              value={suggested ? percentage(suggested.risk) : '—'}
+            />
+            <BacktestStat
+              label="Simulated breach chance"
+              value={suggested ? percentage(suggested.breachRate) : '—'}
+            />
+            <BacktestStat
+              label={`Sample · ${result.days} logged days`}
+              value={`${sample.length} trades`}
+            />
+          </div>
+          {thinSample ? (
+            <p className="text-sm text-muted-foreground">
+              A sizing estimate needs at least 30 trades across 20 logged days
+              {combined
+                ? ', including at least 10 trades from each strategy'
+                : ''}
+              . You can still compare scenarios below.
+            </p>
+          ) : result.netR <= 0 ? (
+            <p className="text-sm text-muted-foreground">
+              The sample has no positive net result after costs and same-day
+              risk allocation. No size is suggested.
+            </p>
+          ) : !passing ? (
+            <p className="text-sm text-muted-foreground">
+              Every tested risk size exceeds the selected breach chance.
+            </p>
+          ) : null}
+          {combined && (
+            <p className="text-sm text-muted-foreground">
+              Sample mix · {fiveMinuteCount} 5m trades and{' '}
+              {sample.length - fiveMinuteCount} 15m trades.
+              {suggested &&
+                ` At ${percentage(suggested.risk)} per setup, the shared open-risk cap is ${percentage(2 * suggested.risk)} before costs.`}
+            </p>
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[360px] text-left text-sm">
+              <caption className="sr-only">
+                Drawdown scenarios by risk per trade
+              </caption>
+              <thead className="text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-2 py-2">
+                    Risk per trade
+                  </th>
+                  <th scope="col" className="px-2 py-2">
+                    Breach chance
+                  </th>
+                  <th scope="col" className="px-2 py-2">
+                    95th-percentile drawdown
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.scenarios.map((scenario) => (
+                  <tr
+                    key={scenario.risk}
+                    className={`border-t border-border ${scenario === suggested ? 'bg-primary/10 font-semibold' : ''}`}
+                  >
+                    <th scope="row" className="px-2 py-2 font-medium">
+                      {percentage(scenario.risk)}
+                    </th>
+                    <td className="px-2 py-2">
+                      {percentage(scenario.breachRate)}
+                      {scenario === suggested && (
+                        <span className="sr-only"> · highest passing size</span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2">
+                      {percentage(scenario.drawdown95)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {riskPathCount.toLocaleString('en-US')} simulated paths resample
+            blocks of up to five consecutive logged trade days. Trades on the
+            same date share a budget of {combined ? 'two' : 'one'} risk unit
+            {combined ? 's' : ''}, divided evenly if the budget would be
+            exceeded. The model counts losses before wins within each date
+            because entry and exit times are unavailable. Estimates depend on
+            the selected history and costs.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function CombinedBacktesting({
+  backtests,
+  loading,
+}: {
+  backtests: SavedBacktest[];
+  loading: boolean;
+}) {
   const [tab, setTab] = useState<CombinedBacktestTab>('analytics');
   const [year, setYear] = useState('all');
   const [calendarMonth, setCalendarMonth] = useState(() =>
@@ -2453,6 +2715,7 @@ function CombinedBacktesting({ backtests }: { backtests: SavedBacktest[] }) {
     { value: 'analytics', label: 'Analytics', icon: BarChart3 },
     { value: 'heatmap', label: 'Monthly Heatmap', icon: CalendarDays },
     { value: 'drawdown', label: 'Drawdown Lab', icon: TrendingDown },
+    { value: 'risk-sizing', label: 'Risk Sizing', icon: ShieldCheck },
   ];
 
   return (
@@ -2467,7 +2730,7 @@ function CombinedBacktesting({ backtests }: { backtests: SavedBacktest[] }) {
         aria-label="Combined backtesting sections"
         className="surface mb-5 overflow-x-auto p-1.5"
       >
-        <div className="grid min-w-[640px] grid-cols-4 gap-1">
+        <div className="grid min-w-[800px] grid-cols-5 gap-1">
           {tabs.map((item) => {
             const Icon = item.icon;
             const active = tab === item.value;
@@ -2487,7 +2750,10 @@ function CombinedBacktesting({ backtests }: { backtests: SavedBacktest[] }) {
           })}
         </div>
       </div>
-      {(tab === 'analytics' || tab === 'heatmap' || tab === 'drawdown') && (
+      {(tab === 'analytics' ||
+        tab === 'heatmap' ||
+        tab === 'drawdown' ||
+        tab === 'risk-sizing') && (
         <YearFilter value={year} years={years} onChange={setYear} />
       )}
       {tab === 'calendar' && (
@@ -2619,6 +2885,13 @@ function CombinedBacktesting({ backtests }: { backtests: SavedBacktest[] }) {
       )}
       {tab === 'drawdown' && (
         <BacktestDrawdownLab backtests={filteredBacktests} />
+      )}
+      {tab === 'risk-sizing' && (
+        <BacktestRiskSizing
+          backtests={filteredBacktests}
+          combined
+          loading={loading}
+        />
       )}
       <BacktestDayDialog
         date={selectedCalendarDate}
@@ -2941,10 +3214,12 @@ function ScenarioValue({
 function BacktestTabs({
   value,
   historyCount,
+  showRiskSizing,
   onChange,
 }: {
   value: BacktestTab;
   historyCount: number;
+  showRiskSizing: boolean;
   onChange: (tab: BacktestTab) => void;
 }) {
   const tabs = [
@@ -2954,6 +3229,7 @@ function BacktestTabs({
     { value: 'weekdays', label: 'Weekdays', icon: BarChart3 },
     { value: 'heatmap', label: 'Monthly Heatmap', icon: CalendarDays },
     { value: 'history', label: 'History', icon: BookOpenCheck },
+    { value: 'risk-sizing', label: 'Risk Sizing', icon: ShieldCheck },
   ] as const;
 
   return (
@@ -2962,31 +3238,35 @@ function BacktestTabs({
       aria-label="Backtesting sections"
       className="surface mb-5 overflow-x-auto p-1.5"
     >
-      <div className="grid min-w-[840px] grid-cols-6 gap-1">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = value === tab.value;
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onChange(tab.value)}
-              className={`tab-pill flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-medium ${active ? 'is-active bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
-            >
-              <Icon className="size-4" />
-              {tab.label}
-              {tab.value === 'history' && (
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[9px] ${active ? 'bg-primary-foreground/15' : 'bg-muted'}`}
-                >
-                  {historyCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <div
+        className={`grid gap-1 ${showRiskSizing ? 'min-w-[980px] grid-cols-7' : 'min-w-[840px] grid-cols-6'}`}
+      >
+        {tabs
+          .filter((tab) => showRiskSizing || tab.value !== 'risk-sizing')
+          .map((tab) => {
+            const Icon = tab.icon;
+            const active = value === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onChange(tab.value)}
+                className={`tab-pill flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-medium ${active ? 'is-active bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+              >
+                <Icon className="size-4" />
+                {tab.label}
+                {tab.value === 'history' && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[9px] ${active ? 'bg-primary-foreground/15' : 'bg-muted'}`}
+                  >
+                    {historyCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
       </div>
     </div>
   );
