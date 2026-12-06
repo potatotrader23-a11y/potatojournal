@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "oxlint",
+    "import:news": "node scripts/import-news.mjs",
     "format": "oxfmt"
   },
   "dependencies": {

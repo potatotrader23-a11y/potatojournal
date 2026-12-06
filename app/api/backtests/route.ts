@@ -7,6 +7,7 @@ import {
   cleanBacktestVariables,
   cleanResultR,
   parseVariables,
+  recordedResultR,
   validateBacktestImage,
 } from '@/lib/backtests';
 
@@ -24,17 +25,28 @@ export async function GET() {
   } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { data, error } = await supabase
-    .from('backtests')
-    .select(
-      'id, instrument, timeframe, variables, results, image_path, backtest_date, created_at',
-    )
-    .order('backtest_date', { ascending: false })
-    .order('created_at', { ascending: false });
+  const pageSize = 500;
+  const query = () =>
+    supabase
+      .from('backtests')
+      .select(
+        'id, instrument, timeframe, variables, results, image_path, backtest_date, created_at',
+      )
+      .eq('user_id', user.id)
+      .order('backtest_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false });
 
-  if (error) return Response.json({ error: error.message }, { status: 500 });
-
-  const rows = data ?? [];
+  const first = await query().range(0, pageSize - 1);
+  if (first.error)
+    return Response.json({ error: first.error.message }, { status: 500 });
+  const rows = first.data ?? [];
+  for (let from = pageSize; rows.length === from; from += pageSize) {
+    const { data, error } = await query().range(from, from + pageSize - 1);
+    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (!data?.length) break;
+    rows.push(...data);
+  }
   const signedImages = await Promise.all(
     rows.map(async (row) => {
       if (!row.image_path) return null;
@@ -57,6 +69,7 @@ export async function GET() {
         'resultR' in row.results
           ? Number(row.results.resultR) || 0
           : 0,
+      researchResultR: recordedResultR(row.results),
       imageUrl: signedImages[index],
       backtestDate: row.backtest_date,
       createdAt: row.created_at,

@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
+import dynamic from 'next/dynamic';
 import {
   CartesianGrid,
   Line,
@@ -117,7 +118,12 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 
+const NewsIntelligence = dynamic(() => import('./news-intelligence'), {
+  loading: () => <output>Loading News Intelligence…</output>,
+});
+
 type View =
+  | 'news-intelligence'
   | 'overview'
   | 'backtesting'
   | 'backtesting-15m'
@@ -143,6 +149,7 @@ type SavedBacktest = {
   instrument: 'GBPUSD' | 'ES1!';
   timeframe: BacktestTimeframe;
   resultR: number;
+  researchResultR: number | null;
   backtestDate: string;
   imageUrl: string | null;
   createdAt: string;
@@ -231,6 +238,7 @@ const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
     label: 'Combined Backtest',
     icon: BarChart3,
   },
+  { id: 'news-intelligence', label: 'News Intelligence', icon: CalendarDays },
 ];
 const money = (value: number, currency = 'USD') =>
   new Intl.NumberFormat('en-US', {
@@ -626,6 +634,13 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
               <CombinedBacktesting
                 backtests={forexBacktests}
                 loading={backtestsLoading}
+              />
+            )}
+            {view === 'news-intelligence' && (
+              <NewsIntelligence
+                backtests={forexBacktests}
+                loading={backtestsLoading}
+                unavailable={Boolean(loadErrors.backtests)}
               />
             )}
             {view === 'journal' && (
@@ -4284,6 +4299,7 @@ function Journal({
       instrument: 'GBPUSD',
       timeframe: item.timeframe,
       resultR: item.resultR,
+      researchResultR: null,
       backtestDate: item.tradeDate,
       imageUrl: item.imageUrl,
       createdAt: item.createdAt,

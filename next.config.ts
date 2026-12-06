@@ -1,6 +1,9 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    '/api/research/news': ['./data/research/gbpusd-news.json'],
+  },
   images: {
     remotePatterns: [
       {
