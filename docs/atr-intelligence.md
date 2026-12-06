@@ -41,4 +41,11 @@ The 1,020 research-period ATRs were independently recalculated using decimal ari
 | 2025-10-30            |  85.5907076070 |
 | 2026-12-04            |  73.8014992341 |
 
-External chart ATR parity has not been verified against a platform offering these exact source candles. A chart with a UTC-midnight boundary, a different quote source, or a first-range seed that does not require a prior close can produce different values.
+The [Candl Replay GBPUSD 1D replay chart](https://candlreplay.com/) showed the same OHLC and New York daily boundaries for both completed bars below. Its ATR retains the provider's Friday-close tails, while Potato Journal excludes them from its five-day series. Including those tails in a separate reference calculation reproduces the values shown in the chart at its one-decimal display precision. The tails remain excluded in Potato Journal's research data.
+
+| New York trading date | Candl chart (pips) | Same-data reference including Friday-close tails | Potato Journal (pips) |
+| --- | ---: | ---: | ---: |
+| 2024-03-08 | 71.0 | 71.0429315478 | 72.3638150088 |
+| 2024-03-11 | 70.8 | 70.7541507230 | 71.9806853653 |
+
+A chart using a UTC-midnight boundary, a different quote source, or a different first-range seed can also produce different ATR values.
