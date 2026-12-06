@@ -11,6 +11,8 @@
     "start": "next start",
     "lint": "oxlint",
     "import:news": "node scripts/import-news.mjs",
+    "sync:gbpusd": "node scripts/sync-gbpusd-daily.mjs",
+    "calculate:atr": "node scripts/calculate-gbpusd-atr.mjs",
     "format": "oxfmt"
   },
   "dependencies": {
