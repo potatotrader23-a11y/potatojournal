@@ -684,7 +684,7 @@ function Metric({
   icon: typeof Activity;
 }) {
   return (
-    <article className="surface p-4.5">
+    <article className="metric-cell p-4 sm:p-5">
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-medium text-muted-foreground">
           {label}
@@ -693,7 +693,7 @@ function Metric({
           className={`size-4 ${positive ? 'text-emerald-500' : 'text-primary'}`}
         />
       </div>
-      <p className="mt-3 text-[25px] font-semibold tracking-[-.045em]">
+      <p className="mt-2 font-mono text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">
         {value}
       </p>
       <p className="mt-1 text-[10px] text-muted-foreground">{detail}</p>
@@ -1364,7 +1364,7 @@ function Backtesting({
         <BacktestRiskSizing backtests={filteredBacktests} loading={loading} />
       )}
       {backtestTab === 'analytics' && (
-        <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="metric-strip mb-5 grid grid-cols-2 xl:grid-cols-4">
           <BacktestStat
             label="Total trades"
             value={`${filteredBacktests.length}`}
@@ -2039,7 +2039,7 @@ function BacktestRiskSizing({
         </output>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3" aria-live="polite">
+          <div className="metric-strip grid sm:grid-cols-3" aria-live="polite">
             <BacktestStat
               label="Highest tested risk within limits"
               value={suggested ? percentage(suggested.risk) : '—'}
@@ -2238,7 +2238,7 @@ function CombinedBacktesting({
       )}
       {tab === 'analytics' && (
         <div className="premium-enter space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="metric-strip grid grid-cols-2 xl:grid-cols-3">
             <BacktestStat
               label="Combined entries"
               value={`${filteredBacktests.length}`}
@@ -2263,8 +2263,6 @@ function CombinedBacktesting({
                   : `${stats.expectancy > 0 ? '+' : ''}${stats.expectancy.toFixed(2)}R`
               }
             />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
             <BacktestStat
               label={`5m strategy · ${fiveMinute.entries} entries`}
               value={formatStrategy(fiveMinute)}
@@ -2562,7 +2560,7 @@ function BacktestDrawdownLab({ backtests }: { backtests: SavedBacktest[] }) {
             </div>
           </section>
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="metric-strip grid grid-cols-2 xl:grid-cols-4">
             <BacktestStat
               label="Maximum drawdown"
               value={`${baselineStats.maxDrawdown.toFixed(1)}R → ${selected.maxDrawdown.toFixed(1)}R`}
@@ -2820,7 +2818,7 @@ function BacktestWeekdayAnalytics({
 
   return (
     <div className="premium-enter space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="metric-strip grid grid-cols-2 xl:grid-cols-4">
         <BacktestStat label="Best expectancy" value={formatDay(bestWeekday)} />
         <BacktestStat
           label="Highest win rate"
@@ -3084,7 +3082,7 @@ function BacktestMonthlyHeatmap({
 
   return (
     <div className="premium-enter space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="metric-strip grid grid-cols-2 xl:grid-cols-4">
         <BacktestStat label="Active months" value={`${activeMonths.length}`} />
         <BacktestStat
           label="Positive months"
@@ -3555,142 +3553,218 @@ function CalendarLegend({
 }
 function EquityCurveCard({
   values,
+  dates,
   title,
   description,
   countLabel,
 }: {
   values: number[];
+  dates: string[];
   title: string;
   description: string;
   countLabel: string;
 }) {
-  const gradientId = `equity-${useId().replaceAll(':', '')}`;
-  const curve = [0];
-  for (const result of values) curve.push(curve[curve.length - 1] + result);
-  const net = curve.at(-1) ?? 0;
-  const min = Math.min(...curve, 0) - 1;
-  const max = Math.max(...curve, 0) + 1;
-  const range = Math.max(max - min, 1);
-  const yFor = (value: number) => 210 - ((value - min) / range) * 185;
-  const points = curve
-    .map(
-      (value, index) =>
-        `${(index / Math.max(curve.length - 1, 1)) * 760},${yFor(value)}`,
-    )
-    .join(' ');
-  const areaPoints = `0,210 ${points} 760,210`;
-  let peak = 0;
-  let maxDrawdown = 0;
-  curve.forEach((point) => {
-    peak = Math.max(peak, point);
-    maxDrawdown = Math.max(maxDrawdown, peak - point);
-  });
+  const chartId = `equity-${useId().replaceAll(':', '')}`;
+  const [cursor, setCursor] = useState<number | null>(null);
+  const width = 1000;
+  const height = 300;
+  const chart = useMemo(() => {
+    const series = [{ equity: 0, drawdown: 0 }];
+    let equity = 0;
+    let peak = 0;
+    let min = 0;
+    let maxDrawdown = 0;
+    for (const result of values) {
+      equity += result;
+      peak = Math.max(peak, equity);
+      min = Math.min(min, equity);
+      const drawdown = peak - equity;
+      maxDrawdown = Math.max(maxDrawdown, drawdown);
+      series.push({ equity, drawdown });
+    }
+    const padding = Math.max(0.5, (peak - min) * 0.08);
+    const low = min - padding;
+    const high = peak + padding;
+    const xFor = (i: number) => (i / Math.max(1, values.length)) * width;
+    const yFor = (value: number) => ((high - value) / (high - low)) * height;
+    const ticks = Array.from(
+      { length: 5 },
+      (_, i) => high - ((high - low) * i) / 4,
+    );
+    const line = series
+      .map(
+        (point, i) => `${xFor(i).toFixed(1)},${yFor(point.equity).toFixed(1)}`,
+      )
+      .join(' ');
+    return { series, equity, peak, maxDrawdown, xFor, yFor, ticks, line };
+  }, [values]);
+  const { series, equity, peak, maxDrawdown, xFor, yFor, ticks, line } = chart;
+  const index = Math.min(cursor ?? values.length, values.length);
+  const selected = series[index];
+  const position =
+    index === 0
+      ? 'Start'
+      : `Trade ${index} of ${values.length} · ${formatBacktestDate(dates[index - 1])}`;
 
   return (
-    <article className="surface equity-card overflow-hidden p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <article className="surface equity-card overflow-hidden p-4 sm:p-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="mb-2 text-[9px] font-semibold uppercase tracking-[.18em] text-primary">
-            Growth profile
-          </p>
-          <h2 className="text-sm font-semibold">{title}</h2>
-          <p className="mt-1 max-w-xl text-xs text-muted-foreground">
+          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+          <p className="mt-1 max-w-xl text-sm text-muted-foreground">
             {description}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Badge
-            variant="outline"
-            className={net >= 0 ? 'text-emerald-500' : 'text-destructive'}
-          >
-            Net {net > 0 ? '+' : ''}
-            {net.toFixed(1)}R
-          </Badge>
-          <Badge variant="outline">Peak {peak.toFixed(1)}R</Badge>
-          <Badge variant="outline" className="text-destructive">
-            Max DD {maxDrawdown.toFixed(1)}R
-          </Badge>
-        </div>
-      </div>
-      <div className="relative mt-5 h-56 sm:h-72">
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex flex-col justify-between py-2 text-[9px] text-muted-foreground">
-          <span>{max.toFixed(1)}R</span>
-          <span>{min.toFixed(1)}R</span>
-        </div>
-        <svg
-          viewBox="0 0 760 230"
-          className="h-full w-full overflow-visible pl-8"
-          preserveAspectRatio="none"
-          aria-label={`${title} ending at ${net.toFixed(1)}R`}
-        >
-          <title>{title}</title>
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--primary)" stopOpacity=".34" />
-              <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
-            </linearGradient>
-            <filter
-              id={`${gradientId}-glow`}
-              x="-20%"
-              y="-20%"
-              width="140%"
-              height="140%"
+        {values.length > 0 && (
+          <dl className="flex flex-wrap gap-x-5 gap-y-2">
+            {[
+              {
+                label: 'Net',
+                value: signedResult(equity),
+                tone: resultTone(equity),
+              },
+              { label: 'Peak', value: signedResult(peak) },
+              { label: 'Max drawdown', value: `${maxDrawdown.toFixed(1)}R` },
+            ].map((metric) => (
+              <div key={metric.label} className="border-l border-border pl-3">
+                <dt className="text-xs text-muted-foreground">
+                  {metric.label}
+                </dt>
+                <dd
+                  className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${metric.tone ?? ''}`}
+                >
+                  {metric.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </header>
+      {values.length ? (
+        <>
+          <div className="mt-7 flex gap-3 sm:gap-4">
+            <div
+              aria-hidden="true"
+              className="-my-2 flex w-12 shrink-0 flex-col justify-between text-right font-mono text-[10px] tabular-nums text-muted-foreground"
             >
-              <feGaussianBlur stdDeviation="4" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-          {[25, 71, 117, 163, 209].map((y) => (
-            <line
-              key={y}
-              x1="0"
-              y1={y}
-              x2="760"
-              y2={y}
-              stroke="currentColor"
-              className="text-border"
-              strokeDasharray="3 7"
-            />
-          ))}
-          <line
-            x1="0"
-            y1={yFor(0)}
-            x2="760"
-            y2={yFor(0)}
-            stroke="var(--muted-foreground)"
-            strokeOpacity=".4"
-            strokeDasharray="8 8"
-          />
-          <polygon points={areaPoints} fill={`url(#${gradientId})`} />
-          <polyline
-            points={points}
-            pathLength={1}
-            fill="none"
-            stroke="var(--primary)"
-            strokeWidth="3.5"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            filter={`url(#${gradientId}-glow)`}
-            className="equity-line"
-          />
-          <circle
-            cx="760"
-            cy={yFor(net)}
-            r="5"
-            fill="var(--primary)"
-            stroke="var(--card)"
-            strokeWidth="3"
-            className="equity-endpoint"
-          />
-        </svg>
-      </div>
-      <div className="mt-2 flex justify-between text-[9px] text-muted-foreground">
-        <span>0R starting point</span>
-        <span>{countLabel}</span>
-      </div>
+              {ticks.map((tick) => (
+                <span key={tick}>{tick.toFixed(1)}R</span>
+              ))}
+            </div>
+            <div
+              className="relative h-64 min-w-0 flex-1 cursor-crosshair sm:h-80 xl:h-96"
+              onPointerMove={(event) => {
+                const { left, width: plotWidth } =
+                  event.currentTarget.getBoundingClientRect();
+                if (!plotWidth) return;
+                const progress = Math.min(
+                  1,
+                  Math.max(0, (event.clientX - left) / plotWidth),
+                );
+                setCursor(Math.round(progress * values.length));
+              }}
+            >
+              <svg
+                viewBox={`0 0 ${width} ${height}`}
+                className="h-full w-full overflow-visible"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id={chartId} x1="0" y1="0" x2="0" y2="1">
+                    <stop
+                      offset="0%"
+                      stopColor="var(--primary)"
+                      stopOpacity=".18"
+                    />
+                    <stop
+                      offset="100%"
+                      stopColor="var(--primary)"
+                      stopOpacity="0"
+                    />
+                  </linearGradient>
+                </defs>
+                {ticks.map((tick) => (
+                  <line
+                    key={tick}
+                    x1="0"
+                    x2={width}
+                    y1={yFor(tick)}
+                    y2={yFor(tick)}
+                    stroke="var(--border)"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+                <line
+                  x1="0"
+                  x2={width}
+                  y1={yFor(0)}
+                  y2={yFor(0)}
+                  stroke="var(--muted-foreground)"
+                  strokeOpacity=".4"
+                  strokeDasharray="3 5"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <polygon
+                  points={`0,${height} ${line} ${width},${height}`}
+                  fill={`url(#${chartId})`}
+                />
+                <polyline
+                  points={line}
+                  pathLength={1}
+                  fill="none"
+                  stroke="var(--primary)"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                  className="equity-line"
+                />
+                <line
+                  x1={xFor(index)}
+                  x2={xFor(index)}
+                  y1="0"
+                  y2={height}
+                  stroke="var(--primary)"
+                  strokeOpacity=".55"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-primary"
+                style={{
+                  left: `${(xFor(index) / width) * 100}%`,
+                  top: `${(yFor(selected.equity) / height) * 100}%`,
+                }}
+              />
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+            <label className="flex min-w-36 flex-1 items-center gap-3 text-xs text-muted-foreground sm:max-w-72">
+              Trade position
+              <input
+                type="range"
+                min={0}
+                max={values.length}
+                value={index}
+                aria-valuetext={`${position}, equity ${signedResult(selected.equity)}, drawdown ${selected.drawdown.toFixed(1)}R`}
+                onChange={(event) => setCursor(Number(event.target.value))}
+                className="min-w-0 flex-1 accent-primary"
+              />
+            </label>
+            <p className="font-mono text-xs tabular-nums text-muted-foreground">
+              <span className="text-foreground">{position}</span> · Equity{' '}
+              {signedResult(selected.equity)} · Drawdown{' '}
+              {selected.drawdown.toFixed(1)}R
+            </p>
+          </div>
+        </>
+      ) : (
+        <p className="mt-5 grid min-h-36 place-items-center border-t border-border text-sm text-muted-foreground">
+          {countLabel}
+        </p>
+      )}
     </article>
   );
 }
@@ -3712,6 +3786,7 @@ function BacktestEquityCurve({
   return (
     <EquityCurveCard
       values={chronological.map((item) => item.resultR)}
+      dates={chronological.map((item) => item.backtestDate)}
       title={title}
       description={description}
       countLabel={
@@ -3739,6 +3814,7 @@ function LiveEquityCurve({ trades }: { trades: SavedTrade[] }) {
   return (
     <EquityCurveCard
       values={chronological.map((trade) => trade.resultR)}
+      dates={chronological.map((trade) => trade.tradeDate)}
       title="Live equity curve"
       description="Cumulative RR from completed live entries, ordered by London date and time."
       countLabel={
@@ -3752,11 +3828,11 @@ function LiveEquityCurve({ trades }: { trades: SavedTrade[] }) {
 
 function BacktestStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="surface p-4">
-      <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-muted-foreground">
-        {label}
+    <div className="metric-cell p-4 sm:p-5">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="mt-2 break-words font-mono text-lg font-semibold tracking-tight tabular-nums sm:text-xl">
+        {value}
       </p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>
     </div>
   );
 }
@@ -3950,7 +4026,7 @@ function Journal({
       ) : null}
       {journalTab === 'analytics' ? (
         <>
-          <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="metric-strip mb-4 grid grid-cols-2 xl:grid-cols-4">
             <Metric
               label="Live trades"
               value={loading ? '…' : `${filteredTrades.length}`}
@@ -4226,7 +4302,9 @@ function JournalDayDialog({
                         {trade.outcome ?? 'Open'}
                       </Badge>
                     </div>
-                    <span className="text-xs text-muted-foreground">
+                    <span
+                      className={`font-mono text-xs tabular-nums ${resultTone(trade.resultR) || 'text-muted-foreground'}`}
+                    >
                       {trade.resultR > 0 ? '+' : ''}
                       {trade.resultR}R
                       {trade.outcome === 'Loss' || trade.maePips === null
@@ -4245,7 +4323,7 @@ function JournalDayDialog({
                             <button
                               type="button"
                               aria-label={`View full ${label}`}
-                              className="relative block aspect-video w-full overflow-hidden rounded-lg bg-muted"
+                              className="review-frame"
                               onClick={() =>
                                 setImagePreview({
                                   url: screenshot.url,
@@ -4496,7 +4574,7 @@ function LiveTradeHistory({
       >
         <SheetContent
           side="right"
-          className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl motion-reduce:transition-none"
+          className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[46rem] motion-reduce:transition-none"
         >
           {selected && (
             <>
@@ -4541,13 +4619,13 @@ function LiveTradeHistory({
                           type="button"
                           aria-label={`Enlarge ${label.toLowerCase()}`}
                           onClick={() => setImagePreview({ url, label })}
-                          className="relative block aspect-video w-full overflow-hidden rounded-lg border border-border bg-muted hover:border-primary/50"
+                          className="review-frame"
                         >
                           <Image
                             src={url}
                             alt={label}
                             fill
-                            sizes="(max-width: 639px) 90vw, 260px"
+                            sizes="(max-width: 639px) 90vw, 345px"
                             className="object-contain"
                           />
                         </button>
@@ -4561,7 +4639,7 @@ function LiveTradeHistory({
                 </div>
                 <div>
                   <h3 className="text-xs font-medium">Notes</h3>
-                  <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-muted/45 p-3 text-sm text-muted-foreground">
+                  <p className="mt-2 whitespace-pre-wrap break-words border-l-2 border-accent pl-3 text-sm leading-relaxed text-muted-foreground">
                     {selected.notes || 'No notes for this trade.'}
                   </p>
                 </div>
@@ -5066,7 +5144,7 @@ function AnalyticsRow({
     <div className="flex items-center justify-between text-xs">
       <span className="text-muted-foreground">{label}</span>
       <span
-        className={`font-semibold ${tone === 'win' ? 'text-emerald-500' : tone === 'loss' ? 'text-destructive' : ''}`}
+        className={`text-right font-mono font-semibold tabular-nums ${tone === 'win' ? 'text-emerald-700 dark:text-emerald-400' : tone === 'loss' ? 'text-destructive' : ''}`}
       >
         {value}
       </span>
