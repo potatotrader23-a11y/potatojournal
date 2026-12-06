@@ -166,20 +166,6 @@ body {
     background-size: 48px 48px;
   }
 
-  .workspace-main {
-    min-width: 0;
-  }
-  @media (min-width: 1024px) {
-    .workspace-main {
-      padding-left: var(--rail-width);
-      transition: padding-left 180ms ease;
-    }
-    .workspace-rail {
-      width: var(--rail-width);
-      transition: width 180ms ease;
-    }
-  }
-
   .workspace-skeleton {
     @apply animate-pulse rounded-md bg-muted motion-reduce:animate-none;
   }

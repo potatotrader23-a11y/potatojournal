@@ -426,12 +426,7 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
   }, []);
   const activeSection = nav.find((item) => item.id === view)!;
   return (
-    <main
-      className="min-h-screen bg-background text-foreground transition-colors duration-150"
-      style={
-        { '--rail-width': collapsed ? '72px' : '224px' } as React.CSSProperties
-      }
-    >
+    <main className="flex min-h-screen items-start bg-background text-foreground transition-colors duration-150">
       <a
         href="#workspace-content"
         onClick={(event) => {
@@ -448,7 +443,7 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
         collapsed={collapsed}
         onToggle={() => setRailPreference(collapsed ? 'expanded' : 'compact')}
       />
-      <section className="workspace-main">
+      <section className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 flex h-16 items-center border-b border-border bg-background/86 px-4 backdrop-blur-xl sm:px-6">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger
@@ -781,7 +776,10 @@ function DesktopSidebar({
   onToggle: () => void;
 }) {
   return (
-    <aside className="workspace-rail fixed inset-y-0 left-0 z-40 hidden border-r border-border bg-sidebar p-3 lg:flex lg:flex-col motion-reduce:transition-none">
+    <aside
+      className="sticky top-0 z-40 hidden h-dvh shrink-0 flex-col border-r border-border bg-sidebar p-3 transition-[width] duration-150 lg:flex motion-reduce:transition-none"
+      style={{ width: collapsed ? 72 : 224 }}
+    >
       <div className="flex h-12 items-center gap-2.5 px-1">
         <Logo />
         {!collapsed && (
