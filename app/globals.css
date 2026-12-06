@@ -175,6 +175,26 @@ body {
     @apply relative block aspect-video w-full overflow-hidden rounded-xl border border-border bg-muted/65 transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-primary;
   }
 
+  .review-workspace {
+    @apply grid min-w-0 items-start gap-4;
+  }
+
+  @media (min-width: 1280px) {
+    .trades-workspace {
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    }
+
+    .calendar-workspace {
+      grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem);
+    }
+
+    .review-sidebar {
+      position: sticky;
+      top: 5rem;
+      max-height: calc(100dvh - 6rem);
+    }
+  }
+
   .workspace-select {
     @apply h-9 rounded-lg border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary;
   }

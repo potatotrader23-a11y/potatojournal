@@ -220,6 +220,19 @@ function getLightTheme() {
   }
 }
 const defaultLightTheme = () => false;
+const reviewMedia = '(min-width: 1280px)';
+function subscribeToReviewWidth(change: () => void) {
+  const media = window.matchMedia(reviewMedia);
+  media.addEventListener('change', change);
+  return () => media.removeEventListener('change', change);
+}
+function useWideReview() {
+  return useSyncExternalStore(
+    subscribeToReviewWidth,
+    () => window.matchMedia(reviewMedia).matches,
+    () => false,
+  );
+}
 
 export default function TradingDashboard({ userEmail }: { userEmail: string }) {
   const [view, setView] = useState<View>('overview');
@@ -1177,9 +1190,6 @@ function Backtesting({
     url: string;
     label: string;
   } | null>(null);
-  const [selectedCalendarDate, setSelectedCalendarDate] = useState<
-    string | null
-  >(null);
   const [saveState, setSaveState] = useState<
     'idle' | 'saving' | 'saved' | 'error'
   >('idle');
@@ -1273,7 +1283,6 @@ function Backtesting({
       setBacktests((current) =>
         current.filter((item) => item.timeframe !== timeframe),
       );
-      setSelectedCalendarDate(null);
       setDeleteAllOpen(false);
     } catch {
       setDeleteAllError('Could not delete the backtest history. Try again.');
@@ -1391,7 +1400,7 @@ function Backtesting({
         />
       )}
       {backtestTab === 'calendar' && (
-        <BacktestCalendar
+        <CalendarWorkspace
           backtests={backtests}
           instrument={instrument}
           month={calendarMonth}
@@ -1402,7 +1411,6 @@ function Backtesting({
             setSaveState('idle');
             setBacktestTab('log');
           }}
-          onResultSelect={setSelectedCalendarDate}
         />
       )}
       {backtestTab === 'analytics' && (
@@ -1807,13 +1815,6 @@ function Backtesting({
           )}
         </section>
       )}
-      <BacktestDayDialog
-        date={selectedCalendarDate}
-        backtests={backtests.filter(
-          (item) => item.backtestDate === selectedCalendarDate,
-        )}
-        onOpenChange={(open) => !open && setSelectedCalendarDate(null)}
-      />
       <Dialog
         open={Boolean(historyImagePreview)}
         onOpenChange={(open) => !open && setHistoryImagePreview(null)}
@@ -2147,9 +2148,6 @@ function CombinedBacktesting({
   const [calendarMonth, setCalendarMonth] = useState(() =>
     manilaToday().slice(0, 7),
   );
-  const [selectedCalendarDate, setSelectedCalendarDate] = useState<
-    string | null
-  >(null);
   const years = availableYears(backtests.map((item) => item.backtestDate));
   const filteredBacktests = backtests.filter((item) =>
     isInYear(item.backtestDate, year),
@@ -2227,12 +2225,11 @@ function CombinedBacktesting({
         <YearFilter value={year} years={years} onChange={setYear} />
       )}
       {tab === 'calendar' && (
-        <BacktestCalendar
+        <CalendarWorkspace
           backtests={backtests}
           month={calendarMonth}
           selectedDate=""
           onMonthChange={setCalendarMonth}
-          onResultSelect={setSelectedCalendarDate}
           mode="combined"
         />
       )}
@@ -2361,13 +2358,6 @@ function CombinedBacktesting({
           loading={loading}
         />
       )}
-      <BacktestDayDialog
-        date={selectedCalendarDate}
-        backtests={backtests.filter(
-          (item) => item.backtestDate === selectedCalendarDate,
-        )}
-        onOpenChange={(open) => !open && setSelectedCalendarDate(null)}
-      />
     </>
   );
 }
@@ -3212,6 +3202,189 @@ type CalendarDayResult = {
   losses: number;
   netR: number;
 };
+function CalendarWorkspace({
+  liveTrades,
+  ...calendar
+}: Omit<React.ComponentProps<typeof BacktestCalendar>, 'onResultSelect'> & {
+  liveTrades?: SavedTrade[];
+}) {
+  const wide = useWideReview();
+  const [day, setDay] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ url: string; label: string } | null>(
+    null,
+  );
+  const date = day?.startsWith(`${calendar.month}-`) ? day : null;
+  const entries = liveTrades
+    ? liveTrades
+        .filter((trade) => trade.tradeDate === date)
+        .map((trade) => ({
+          id: trade.id,
+          title: `${trade.timeframe} · ${trade.direction} · ${trade.tradeTime}`,
+          result: trade.outcome ? signedResult(trade.resultR) : 'Open',
+          resultR: trade.outcome ? trade.resultR : undefined,
+          maePips: trade.outcome === 'Loss' ? null : trade.maePips,
+          notes: trade.notes,
+          screenshots: [
+            { label: 'Entry', url: trade.imageUrl },
+            { label: 'Exit', url: trade.postImageUrl },
+          ],
+        }))
+    : calendar.backtests
+        .filter((item) => item.backtestDate === date)
+        .map((item) => ({
+          id: item.id,
+          title: `${item.timeframe} backtest`,
+          result: signedResult(item.resultR),
+          resultR: item.resultR,
+          maePips: null,
+          notes: null,
+          screenshots: [{ label: 'Chart', url: item.imageUrl }],
+        }));
+  const total = entries.reduce((sum, trade) => sum + (trade.resultR ?? 0), 0);
+  const title = date ? formatBacktestDate(date) : 'Day inspector';
+  const summary = date
+    ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} · ${signedResult(total)} total`
+    : 'Select a day with results to review it.';
+  const content = (
+    <>
+      <div key={date} className="divide-y divide-border">
+        {entries.map((entry) => (
+          <article key={entry.id} className="space-y-3 px-4 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-medium">{entry.title}</h3>
+              <span
+                className={`font-mono text-sm ${resultTone(entry.resultR)}`}
+              >
+                {entry.result}
+              </span>
+            </div>
+            {entry.maePips !== null && (
+              <p className="text-xs text-muted-foreground">
+                MAE {entry.maePips} pips
+              </p>
+            )}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {entry.screenshots.map(
+                ({ label, url }) =>
+                  url && (
+                    <figure
+                      key={label}
+                      className={
+                        entry.screenshots.length === 1 ? 'sm:col-span-2' : ''
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="review-frame"
+                        aria-label={`Enlarge ${label.toLowerCase()} screenshot`}
+                        onClick={() =>
+                          setPreview({ url, label: `${label} · ${title}` })
+                        }
+                      >
+                        <Image
+                          src={url}
+                          alt={`${label} trade screenshot`}
+                          fill
+                          sizes={
+                            wide ? '320px' : '(min-width: 640px) 380px, 85vw'
+                          }
+                          className="object-contain"
+                        />
+                      </button>
+                      <figcaption className="mt-1 text-xs text-muted-foreground">
+                        {label}
+                      </figcaption>
+                    </figure>
+                  ),
+              )}
+            </div>
+            {entry.screenshots.every(({ url }) => !url) && (
+              <p className="text-xs text-muted-foreground">
+                No screenshots saved.
+              </p>
+            )}
+            {entry.notes && (
+              <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
+                {entry.notes}
+              </p>
+            )}
+          </article>
+        ))}
+      </div>
+      <Dialog
+        open={Boolean(preview)}
+        onOpenChange={(open) => !open && setPreview(null)}
+      >
+        <DialogContent className="max-h-[92vh] overflow-hidden p-3 sm:max-w-5xl">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Trade screenshot</DialogTitle>
+            <DialogDescription>{preview?.label}</DialogDescription>
+          </DialogHeader>
+          {preview && (
+            <div className="relative min-h-52 w-full overflow-hidden rounded-xl bg-muted sm:min-h-[70vh]">
+              <Image
+                src={preview.url}
+                alt={preview.label}
+                fill
+                sizes="(max-width: 1024px) 95vw, 960px"
+                className="object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+
+  return (
+    <div className="review-workspace calendar-workspace">
+      <BacktestCalendar
+        {...calendar}
+        selectedDate={date ?? calendar.selectedDate}
+        onMonthChange={(month) => {
+          setDay(null);
+          setPreview(null);
+          calendar.onMonthChange(month);
+        }}
+        onResultSelect={(selected) => {
+          setDay(selected);
+          setPreview(null);
+        }}
+      />
+      {wide ? (
+        <aside
+          className="surface review-sidebar min-w-0 overflow-y-auto"
+          aria-label="Day inspector"
+        >
+          <header className="border-b border-border px-4 py-4">
+            <h2 className="text-base font-semibold">{title}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">{summary}</p>
+          </header>
+          {content}
+        </aside>
+      ) : (
+        <Dialog
+          open={Boolean(date)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setDay(null);
+              setPreview(null);
+            }
+          }}
+        >
+          <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+              <DialogDescription>{summary}</DialogDescription>
+            </DialogHeader>
+            {content}
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
 function BacktestCalendar({
   backtests,
   month,
@@ -3396,6 +3569,7 @@ function BacktestCalendar({
               key={date}
               type="button"
               disabled={mode === 'combined' && !result}
+              aria-pressed={result ? selectedDate === date : undefined}
               aria-label={`${formatBacktestDate(date)}${result ? `, ${result.wins} wins, ${result.losses} losses, ${result.netR.toFixed(1)} R` : ', no trades'}`}
               onClick={() =>
                 result && onResultSelect
@@ -3428,93 +3602,6 @@ function BacktestCalendar({
         <CalendarLegend className="bg-muted-foreground" label="Breakeven" />
       </div>
     </section>
-  );
-}
-function BacktestDayDialog({
-  date,
-  backtests,
-  onOpenChange,
-}: {
-  date: string | null;
-  backtests: SavedBacktest[];
-  onOpenChange: (open: boolean) => void;
-}) {
-  const netR = backtests.reduce((total, item) => total + item.resultR, 0);
-
-  return (
-    <Dialog open={Boolean(date)} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
-        <DialogHeader>
-          <DialogTitle>
-            {date ? formatBacktestDate(date) : 'Backtest screenshots'}
-          </DialogTitle>
-          <DialogDescription>
-            {backtests.length}{' '}
-            {backtests.length === 1 ? 'backtest' : 'backtests'}
-            {' · '}
-            {netR > 0 ? '+' : ''}
-            {netR.toFixed(1)}R total
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
-          {backtests.map((backtest, index) => (
-            <article
-              key={backtest.id}
-              className="overflow-hidden rounded-xl border border-border bg-card"
-            >
-              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-                <div>
-                  <p className="text-sm font-semibold">{backtest.instrument}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {backtest.instrument === 'GBPUSD' &&
-                      `${backtest.timeframe} `}
-                    Backtest {index + 1}
-                  </p>
-                </div>
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Badge
-                    variant="secondary"
-                    className={
-                      backtest.resultR > 0
-                        ? 'bg-emerald-500/10 text-emerald-500'
-                        : backtest.resultR < 0
-                          ? 'bg-destructive/10 text-destructive'
-                          : ''
-                    }
-                  >
-                    {backtest.resultR > 0 ? '+' : ''}
-                    {backtest.resultR}R
-                  </Badge>
-                  {backtest.instrument === 'GBPUSD' && (
-                    <Badge variant="outline">{backtest.timeframe}</Badge>
-                  )}
-                </div>
-              </div>
-              {backtest.imageUrl ? (
-                <figure className="p-3">
-                  <div className="relative aspect-video overflow-hidden rounded-lg bg-muted">
-                    <Image
-                      src={backtest.imageUrl}
-                      alt={`${backtest.instrument} backtest chart from ${date ? formatBacktestDate(date) : 'selected day'}`}
-                      fill
-                      sizes="(max-width: 768px) 90vw, 820px"
-                      className="object-contain"
-                    />
-                  </div>
-                  <figcaption className="mt-2 text-center text-xs font-medium text-muted-foreground">
-                    Backtest chart screenshot
-                  </figcaption>
-                </figure>
-              ) : (
-                <p className="p-8 text-center text-xs text-muted-foreground">
-                  No screenshot was saved for this backtest.
-                </p>
-              )}
-            </article>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 function CalendarSummary({
@@ -3898,7 +3985,6 @@ function Journal({
     londonToday().slice(0, 7),
   );
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [completeTarget, setCompleteTarget] = useState<SavedTrade | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedTrade | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -4008,16 +4094,13 @@ function Journal({
         />
       ) : null}
       {journalTab === 'calendar' ? (
-        <BacktestCalendar
+        <CalendarWorkspace
           backtests={calendarTrades}
+          liveTrades={trades}
           month={calendarMonth}
           selectedDate={journalDate}
           onMonthChange={setCalendarMonth}
           mode="live"
-          onResultSelect={(date) => {
-            setJournalDate(date);
-            setSelectedDay(date);
-          }}
           onDateSelect={(date) => {
             setJournalTab('trades');
             openTrade(date);
@@ -4184,11 +4267,6 @@ function Journal({
         onOpenChange={(open) => !open && setCompleteTarget(null)}
         onSaved={onChanged}
       />
-      <JournalDayDialog
-        date={selectedDay}
-        trades={trades.filter((trade) => trade.tradeDate === selectedDay)}
-        onOpenChange={(open) => !open && setSelectedDay(null)}
-      />
       <AlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
@@ -4240,149 +4318,6 @@ function JournalTabs({
   );
 }
 
-function JournalDayDialog({
-  date,
-  trades,
-  onOpenChange,
-}: {
-  date: string | null;
-  trades: SavedTrade[];
-  onOpenChange: (open: boolean) => void;
-}) {
-  const [imagePreview, setImagePreview] = useState<{
-    url: string;
-    label: string;
-  } | null>(null);
-  return (
-    <>
-      <Dialog
-        open={Boolean(date)}
-        onOpenChange={(open) => {
-          if (!open) setImagePreview(null);
-          onOpenChange(open);
-        }}
-      >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>
-              {date ? formatBacktestDate(date) : 'Trade screenshots'}
-            </DialogTitle>
-            <DialogDescription>
-              Entry and post-trade charts saved for this trading day.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-5">
-            {trades.map((trade) => {
-              const screenshots = [
-                { label: 'Entry', url: trade.imageUrl },
-                { label: 'Post-trade', url: trade.postImageUrl },
-              ].filter((item): item is { label: string; url: string } =>
-                Boolean(item.url),
-              );
-              return (
-                <article
-                  key={trade.id}
-                  className="overflow-hidden rounded-xl border border-border bg-card"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold">GBPUSD</span>
-                      <Badge variant="outline">{trade.tradeTime}</Badge>
-                      <Badge variant="secondary">{trade.timeframe}</Badge>
-                      <Badge
-                        variant="outline"
-                        className={
-                          trade.outcome === 'Win'
-                            ? 'text-emerald-500'
-                            : trade.outcome === 'Loss'
-                              ? 'text-destructive'
-                              : ''
-                        }
-                      >
-                        {trade.outcome ?? 'Open'}
-                      </Badge>
-                    </div>
-                    <span
-                      className={`font-mono text-xs tabular-nums ${resultTone(trade.resultR) || 'text-muted-foreground'}`}
-                    >
-                      {trade.resultR > 0 ? '+' : ''}
-                      {trade.resultR}R
-                      {trade.outcome === 'Loss' || trade.maePips === null
-                        ? ''
-                        : ` · MAE ${trade.maePips} pips`}
-                    </span>
-                  </div>
-                  {screenshots.length ? (
-                    <div
-                      className={`grid gap-3 p-3 ${screenshots.length > 1 ? 'md:grid-cols-2' : ''}`}
-                    >
-                      {screenshots.map((screenshot) => {
-                        const label = `${screenshot.label} GBPUSD chart from ${date ? formatBacktestDate(date) : 'trade day'}`;
-                        return (
-                          <figure key={screenshot.label}>
-                            <button
-                              type="button"
-                              aria-label={`View full ${label}`}
-                              className="review-frame"
-                              onClick={() =>
-                                setImagePreview({
-                                  url: screenshot.url,
-                                  label,
-                                })
-                              }
-                            >
-                              <Image
-                                src={screenshot.url}
-                                alt={label}
-                                fill
-                                sizes="(max-width: 768px) 90vw, 420px"
-                                className="object-contain transition duration-200 hover:scale-[1.02]"
-                              />
-                            </button>
-                            <figcaption className="mt-2 text-center text-xs font-medium text-muted-foreground">
-                              {screenshot.label} screenshot
-                            </figcaption>
-                          </figure>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="p-6 text-center text-xs text-muted-foreground">
-                      No screenshot was saved for this trade.
-                    </p>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={Boolean(imagePreview)}
-        onOpenChange={(open) => !open && setImagePreview(null)}
-      >
-        <DialogContent className="max-h-[92vh] overflow-hidden p-3 sm:max-w-5xl">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Trade screenshot</DialogTitle>
-            <DialogDescription>{imagePreview?.label}</DialogDescription>
-          </DialogHeader>
-          {imagePreview ? (
-            <div className="relative min-h-52 w-full overflow-hidden rounded-xl bg-muted sm:min-h-[70vh]">
-              <Image
-                src={imagePreview.url}
-                alt={imagePreview.label}
-                fill
-                sizes="(max-width: 1024px) 95vw, 960px"
-                className="object-contain"
-              />
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
 function LiveTradeHistory({
   trades,
   loading,
@@ -4396,12 +4331,9 @@ function LiveTradeHistory({
   onComplete: (trade: SavedTrade) => void;
   onDelete: (trade: SavedTrade) => void;
 }) {
+  const wide = useWideReview();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [imagePreview, setImagePreview] = useState<{
-    url: string;
-    label: string;
-  } | null>(null);
-  const selected = trades.find((trade) => trade.id === selectedId);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [strategyFilter, setStrategyFilter] = useState('all');
   const [outcomeFilter, setOutcomeFilter] = useState('all');
   const visibleTrades = trades.filter(
@@ -4409,10 +4341,31 @@ function LiveTradeHistory({
       (strategyFilter === 'all' || strategyFilter === trade.timeframe) &&
       (outcomeFilter === 'all' || outcomeFilter === (trade.outcome ?? 'Open')),
   );
+  const selected =
+    visibleTrades.find((trade) => trade.id === selectedId) ??
+    (wide ? visibleTrades[0] : undefined);
+  const selectTrade = (id: string) => {
+    setSelectedId(id);
+    if (!wide) setMobileOpen(true);
+  };
+  const review = selected && (
+    <TradeReview
+      key={selected.id}
+      trade={selected}
+      onComplete={(trade) => {
+        setMobileOpen(false);
+        onComplete(trade);
+      }}
+      onDelete={(trade) => {
+        setMobileOpen(false);
+        onDelete(trade);
+      }}
+    />
+  );
 
   return (
-    <>
-      <section className="surface overflow-hidden">
+    <div className="review-workspace trades-workspace">
+      <section className="surface min-w-0 overflow-hidden">
         <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
           <h2 className="text-base font-semibold">Trade history</h2>
           <p className="text-xs text-muted-foreground">
@@ -4497,14 +4450,17 @@ function LiveTradeHistory({
               {visibleTrades.map((trade) => (
                 <tr
                   key={trade.id}
-                  className="transition-colors hover:bg-muted/40"
+                  className={`transition-colors hover:bg-muted/40 ${wide && selected?.id === trade.id ? 'bg-accent/65' : ''}`}
                 >
                   <th scope="row" className="px-4 py-3 font-medium sm:px-6">
                     <button
                       type="button"
                       aria-label={`Review ${trade.timeframe} trade on ${formatBacktestDate(trade.tradeDate)} at ${trade.tradeTime}`}
-                      aria-haspopup="dialog"
-                      onClick={() => setSelectedId(trade.id)}
+                      aria-haspopup={wide ? undefined : 'dialog'}
+                      aria-pressed={
+                        wide ? selected?.id === trade.id : undefined
+                      }
+                      onClick={() => selectTrade(trade.id)}
                       className="rounded-sm text-left hover:text-primary"
                     >
                       <span className="block">
@@ -4536,8 +4492,8 @@ function LiveTradeHistory({
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Open trade details for ${trade.tradeTime}`}
-                      aria-haspopup="dialog"
-                      onClick={() => setSelectedId(trade.id)}
+                      aria-haspopup={wide ? undefined : 'dialog'}
+                      onClick={() => selectTrade(trade.id)}
                     >
                       <ChevronRight />
                     </Button>
@@ -4563,135 +4519,170 @@ function LiveTradeHistory({
           </div>
         )}
       </section>
-      <Sheet
-        open={Boolean(selected)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedId(null);
-            setImagePreview(null);
-          }
-        }}
-      >
-        <SheetContent
-          side="right"
-          className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[46rem] motion-reduce:transition-none"
+      {wide ? (
+        <aside
+          className="surface review-sidebar flex min-h-64 min-w-0 flex-col overflow-hidden"
+          aria-label="Trade review"
         >
-          {selected && (
+          {selected ? (
             <>
-              <SheetHeader className="border-b border-border px-5 py-5 pr-14 sm:px-6">
-                <SheetTitle className="text-lg font-semibold">
+              <header className="border-b border-border px-6 py-5">
+                <h2 className="text-base font-semibold">
                   GBPUSD · {selected.timeframe} {selected.direction}
-                </SheetTitle>
-                <SheetDescription>
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
                   {formatBacktestDate(selected.tradeDate)} ·{' '}
                   {selected.tradeTime} London time
-                </SheetDescription>
-              </SheetHeader>
-              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
-                <div className="grid grid-cols-2 gap-3">
-                  <TradeValue
-                    label="Result"
-                    value={
-                      selected.outcome
-                        ? `${signedResult(selected.resultR)} · ${selected.outcome}`
-                        : 'Open'
-                    }
-                    tone={selected.outcome ? selected.resultR : undefined}
-                  />
-                  <TradeValue
-                    label="MAE"
-                    value={
-                      selected.maePips === null
-                        ? '—'
-                        : `${selected.maePips} pips`
-                    }
-                  />
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {[
-                    { label: 'Entry screenshot', url: selected.imageUrl },
-                    { label: 'Exit screenshot', url: selected.postImageUrl },
-                  ].map(({ label, url }) => (
-                    <div key={label} className="space-y-2">
-                      <h3 className="text-xs font-medium">{label}</h3>
-                      {url ? (
-                        <button
-                          type="button"
-                          aria-label={`Enlarge ${label.toLowerCase()}`}
-                          onClick={() => setImagePreview({ url, label })}
-                          className="review-frame"
-                        >
-                          <Image
-                            src={url}
-                            alt={label}
-                            fill
-                            sizes="(max-width: 639px) 90vw, 345px"
-                            className="object-contain"
-                          />
-                        </button>
-                      ) : (
-                        <p className="grid aspect-video place-items-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
-                          No screenshot
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <div>
-                  <h3 className="text-xs font-medium">Notes</h3>
-                  <p className="mt-2 whitespace-pre-wrap break-words border-l-2 border-accent pl-3 text-sm leading-relaxed text-muted-foreground">
-                    {selected.notes || 'No notes for this trade.'}
-                  </p>
-                </div>
-              </div>
-              <footer className="flex flex-wrap justify-between gap-2 border-t border-border p-4 sm:px-6">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setSelectedId(null);
-                    onDelete(selected);
-                  }}
-                >
-                  <Trash2 /> Delete trade
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setSelectedId(null);
-                    onComplete(selected);
-                  }}
-                >
-                  {selected.outcome ? <Pencil /> : <Check />}
-                  {selected.outcome ? 'Edit result' : 'Complete trade'}
-                </Button>
-              </footer>
+                </p>
+              </header>
+              {review}
             </>
+          ) : (
+            <p className="m-auto p-5 text-sm text-muted-foreground">
+              Select a trade to review.
+            </p>
           )}
-          <Dialog
-            open={Boolean(imagePreview)}
-            onOpenChange={(open) => !open && setImagePreview(null)}
+        </aside>
+      ) : (
+        <Sheet
+          open={mobileOpen && Boolean(selected)}
+          onOpenChange={setMobileOpen}
+        >
+          <SheetContent
+            side="right"
+            className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[46rem] motion-reduce:transition-none"
           >
-            <DialogContent className="max-h-[92vh] overflow-hidden p-3 sm:max-w-5xl">
-              <DialogHeader className="sr-only">
-                <DialogTitle>Trade screenshot</DialogTitle>
-                <DialogDescription>{imagePreview?.label}</DialogDescription>
-              </DialogHeader>
-              {imagePreview ? (
-                <div className="relative min-h-52 w-full overflow-hidden rounded-xl bg-muted sm:min-h-[70vh]">
+            {selected && (
+              <>
+                <SheetHeader className="border-b border-border px-5 py-5 pr-14 sm:px-6">
+                  <SheetTitle className="text-lg font-semibold">
+                    GBPUSD · {selected.timeframe} {selected.direction}
+                  </SheetTitle>
+                  <SheetDescription>
+                    {formatBacktestDate(selected.tradeDate)} ·{' '}
+                    {selected.tradeTime} London time
+                  </SheetDescription>
+                </SheetHeader>
+                {review}
+              </>
+            )}
+          </SheetContent>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+function TradeReview({
+  trade,
+  onComplete,
+  onDelete,
+}: {
+  trade: SavedTrade;
+  onComplete: (trade: SavedTrade) => void;
+  onDelete: (trade: SavedTrade) => void;
+}) {
+  const [imagePreview, setImagePreview] = useState<{
+    url: string;
+    label: string;
+  } | null>(null);
+  return (
+    <>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+        <div className="grid grid-cols-2 gap-3">
+          <TradeValue
+            label="Result"
+            value={
+              trade.outcome
+                ? `${signedResult(trade.resultR)} · ${trade.outcome}`
+                : 'Open'
+            }
+            tone={trade.outcome ? trade.resultR : undefined}
+          />
+          <TradeValue
+            label="MAE"
+            value={trade.maePips === null ? '—' : `${trade.maePips} pips`}
+          />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {[
+            { label: 'Entry screenshot', url: trade.imageUrl },
+            { label: 'Exit screenshot', url: trade.postImageUrl },
+          ].map(({ label, url }) => (
+            <div key={label} className="space-y-2">
+              <h3 className="text-xs font-medium">{label}</h3>
+              {url ? (
+                <button
+                  type="button"
+                  aria-label={`Enlarge ${label.toLowerCase()}`}
+                  onClick={() => setImagePreview({ url, label })}
+                  className="review-frame"
+                >
                   <Image
-                    src={imagePreview.url}
-                    alt={imagePreview.label}
+                    src={url}
+                    alt={label}
                     fill
-                    sizes="(max-width: 1024px) 95vw, 960px"
+                    sizes="(max-width: 639px) 90vw, 345px"
                     className="object-contain"
                   />
-                </div>
-              ) : null}
-            </DialogContent>
-          </Dialog>
-        </SheetContent>
-      </Sheet>
+                </button>
+              ) : (
+                <p className="grid aspect-video place-items-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
+                  No screenshot
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+        <div>
+          <h3 className="text-xs font-medium">Notes</h3>
+          <p className="mt-2 whitespace-pre-wrap break-words border-l-2 border-accent pl-3 text-sm leading-relaxed text-muted-foreground">
+            {trade.notes || 'No notes for this trade.'}
+          </p>
+        </div>
+      </div>
+      <footer className="flex flex-wrap justify-between gap-2 border-t border-border p-4 sm:px-6">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            onDelete(trade);
+          }}
+        >
+          <Trash2 /> Delete trade
+        </Button>
+        <Button
+          type="button"
+          onClick={() => {
+            onComplete(trade);
+          }}
+        >
+          {trade.outcome ? <Pencil /> : <Check />}
+          {trade.outcome ? 'Edit result' : 'Complete trade'}
+        </Button>
+      </footer>
+      <Dialog
+        open={Boolean(imagePreview)}
+        onOpenChange={(open) => !open && setImagePreview(null)}
+      >
+        <DialogContent className="max-h-[92vh] overflow-hidden p-3 sm:max-w-5xl">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Trade screenshot</DialogTitle>
+            <DialogDescription>{imagePreview?.label}</DialogDescription>
+          </DialogHeader>
+          {imagePreview ? (
+            <div className="relative min-h-52 w-full overflow-hidden rounded-xl bg-muted sm:min-h-[70vh]">
+              <Image
+                src={imagePreview.url}
+                alt={imagePreview.label}
+                fill
+                sizes="(max-width: 1024px) 95vw, 960px"
+                className="object-contain"
+              />
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
