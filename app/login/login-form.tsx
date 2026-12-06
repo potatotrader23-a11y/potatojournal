@@ -8,10 +8,9 @@ import {
   Check,
   Eye,
   EyeOff,
-  LineChart,
+  Activity,
   LockKeyhole,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -71,7 +70,7 @@ export function LoginForm({
 
   return (
     <main className="app-canvas grid min-h-screen bg-background text-foreground lg:grid-cols-[1.08fr_.92fr]">
-      <section className="relative hidden overflow-hidden border-r border-border p-12 lg:flex lg:flex-col lg:justify-between xl:p-16">
+      <section className="login-brand relative hidden overflow-hidden border-r border-border p-12 lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div className="absolute -left-32 top-24 size-[420px] rounded-full bg-primary/15 blur-3xl" />
         <div className="absolute -bottom-32 right-0 size-[420px] rounded-full bg-secondary/15 blur-3xl" />
         <div className="relative flex items-center gap-3">
@@ -89,49 +88,46 @@ export function LoginForm({
           <div>
             <p className="font-semibold">Potato Journal</p>
             <p className="text-[10px] uppercase tracking-[.22em] text-muted-foreground">
-              Trading OS
+              GBPUSD trading journal
             </p>
           </div>
         </div>
 
         <div className="relative max-w-2xl">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-secondary/25 bg-secondary/10 px-3 py-1.5 text-xs text-secondary">
-            <Sparkles className="size-3.5" /> Built for disciplined execution
-          </div>
-          <h1 className="max-w-xl text-5xl font-semibold leading-[1.04] tracking-[-.05em] xl:text-6xl">
-            Every account. Every rule. One clear edge.
-          </h1>
+          <p className="mb-4 font-mono text-xs tracking-widest text-primary">
+            GBPUSD / LONDON SESSION
+          </p>
+          <p className="max-w-xl text-5xl font-semibold leading-[1.04] tracking-[-.05em] xl:text-6xl">
+            Review your trades. Compare your strategies.
+          </p>
           <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground">
-            Keep prop-firm limits, personal capital, backtests, and live results
-            separate—then compare what actually compounds.
+            Track live execution alongside your 5m and 15m backtests, with
+            charts, notes, and risk sizing in one workspace.
           </p>
           <div className="mt-10 grid max-w-xl grid-cols-3 gap-3">
             {[
-              [LineChart, 'Equity curves'],
-              [ShieldCheck, 'Risk controls'],
-              [BarChart3, 'Backtesting'],
-            ].map(([Icon, label]) => {
-              const FeatureIcon = Icon as typeof LineChart;
-              return (
-                <div
-                  key={label as string}
-                  className="rounded-2xl border border-border bg-card/60 p-4 backdrop-blur"
-                >
-                  <FeatureIcon className="mb-6 size-5 text-primary" />
-                  <p className="text-xs font-medium">{label as string}</p>
-                </div>
-              );
-            })}
+              { Icon: Activity, label: 'Live journal' },
+              { Icon: ShieldCheck, label: 'Risk sizing' },
+              { Icon: BarChart3, label: 'Backtesting' },
+            ].map(({ Icon, label }) => (
+              <div
+                key={label}
+                className="rounded-2xl border border-border bg-card/60 p-4 backdrop-blur"
+              >
+                <Icon className="mb-4 size-5 text-primary" />
+                <p className="text-xs font-medium">{label}</p>
+              </div>
+            ))}
           </div>
         </div>
 
         <p className="relative text-xs text-muted-foreground">
-          Private by default · Your journal rows are protected per user
+          Private journal
         </p>
       </section>
 
       <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
-        <div className="w-full max-w-[430px]">
+        <div className="surface w-full max-w-[460px] p-5 sm:p-8">
           <div className="mb-9 flex items-center gap-3 lg:hidden">
             <span className="relative block size-11 shrink-0 overflow-hidden rounded-xl">
               <Image
@@ -148,16 +144,13 @@ export function LoginForm({
           </div>
 
           <div className="mb-8">
-            <p className="mb-2 text-xs font-medium uppercase tracking-[.18em] text-primary">
-              Secure workspace
-            </p>
-            <h2 className="text-3xl font-semibold tracking-[-.035em]">
+            <h1 className="text-3xl font-semibold tracking-[-.035em]">
               {mode === 'sign-in' ? 'Welcome back' : 'Create your journal'}
-            </h2>
+            </h1>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {mode === 'sign-in'
-                ? 'Sign in to your accounts, rules, and performance history.'
-                : 'Start with one account and build your trading operating system.'}
+                ? 'Sign in to review your trades and backtests.'
+                : 'Create an account to start tracking your GBPUSD trades.'}
             </p>
           </div>
 
@@ -197,7 +190,7 @@ export function LoginForm({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
-                {mode === 'sign-in' && (
+                {mode === 'sign-up' && (
                   <span className="text-xs text-muted-foreground">
                     Minimum 8 characters
                   </span>
@@ -210,7 +203,7 @@ export function LoginForm({
                   autoComplete={
                     mode === 'sign-in' ? 'current-password' : 'new-password'
                   }
-                  minLength={8}
+                  minLength={mode === 'sign-up' ? 8 : undefined}
                   className="h-12 rounded-xl bg-card pr-12"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}

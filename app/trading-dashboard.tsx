@@ -7,6 +7,7 @@ import {
   useId,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
 import {
@@ -201,6 +202,25 @@ const money = (value: number, currency = 'USD') =>
     maximumFractionDigits: 0,
   }).format(value);
 
+const themeKey = 'potato-journal-theme';
+const themeEvent = 'potato-journal-theme-change';
+function subscribeToTheme(change: () => void) {
+  window.addEventListener('storage', change);
+  window.addEventListener(themeEvent, change);
+  return () => {
+    window.removeEventListener('storage', change);
+    window.removeEventListener(themeEvent, change);
+  };
+}
+function getLightTheme() {
+  try {
+    return localStorage.getItem(themeKey) === 'light';
+  } catch {
+    return !document.documentElement.classList.contains('dark');
+  }
+}
+const defaultLightTheme = () => false;
+
 export default function TradingDashboard({ userEmail }: { userEmail: string }) {
   const [view, setView] = useState<View>('overview');
   const [backtests, setBacktests] = useState<SavedBacktest[]>([]);
@@ -211,13 +231,30 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
   const [backtestsLoading, setBacktestsLoading] = useState(true);
   const [trades, setTrades] = useState<SavedTrade[]>([]);
   const [tradesLoading, setTradesLoading] = useState(true);
-  const [light, setLight] = useState(false);
+  const light = useSyncExternalStore(
+    subscribeToTheme,
+    getLightTheme,
+    defaultLightTheme,
+  );
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [loadErrors, setLoadErrors] = useState<{
+    trades?: boolean;
+    backtests?: boolean;
+  }>({});
+  const changeView = (next: View) => {
+    setMenuOpen(false);
+    if (next === view) return;
+    window.history.pushState(null, '', next === 'overview' ? '/' : `#${next}`);
+    setView(next);
+    window.scrollTo(0, 0);
+  };
   const toggleTheme = () => {
-    setLight((current) => {
-      const next = !current;
-      document.documentElement.classList.toggle('dark', !next);
-      return next;
-    });
+    const next = !light;
+    document.documentElement.classList.toggle('dark', !next);
+    try {
+      localStorage.setItem(themeKey, next ? 'light' : 'dark');
+    } catch {}
+    window.dispatchEvent(new Event(themeEvent));
   };
   const signOut = async () => {
     const supabase = createClient();
@@ -228,21 +265,50 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
     setTrades(await fetchTrades());
   };
   useEffect(() => {
+    const syncView = () => {
+      const hash = window.location.hash.slice(1);
+      setView(nav.find((item) => item.id === hash)?.id ?? 'overview');
+    };
+    syncView();
+    window.addEventListener('popstate', syncView);
+    window.addEventListener('hashchange', syncView);
+    return () => {
+      window.removeEventListener('popstate', syncView);
+      window.removeEventListener('hashchange', syncView);
+    };
+  }, []);
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', !light);
+  }, [light]);
+  useEffect(() => {
     void fetchBacktests()
       .then(setBacktests)
-      .catch(() => setBacktests([]))
+      .catch(() =>
+        setLoadErrors((current) => ({ ...current, backtests: true })),
+      )
       .finally(() => setBacktestsLoading(false));
     void fetchTrades()
       .then(setTrades)
-      .catch(() => setTrades([]))
+      .catch(() => setLoadErrors((current) => ({ ...current, trades: true })))
       .finally(() => setTradesLoading(false));
   }, []);
+  const activeSection = nav.find((item) => item.id === view)!;
   return (
     <main className="app-canvas min-h-screen bg-background text-foreground transition-colors duration-300">
-      <DesktopSidebar view={view} onView={setView} />
+      <a
+        href="#workspace-content"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById('workspace-content')?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3"
+      >
+        Skip to workspace
+      </a>
+      <DesktopSidebar view={view} onView={changeView} />
       <section className="lg:pl-[232px]">
         <header className="sticky top-0 z-30 flex h-16 items-center border-b border-border bg-background/86 px-4 backdrop-blur-xl sm:px-6">
-          <Sheet>
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger
               render={
                 <Button
@@ -262,17 +328,7 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
                 </SheetTitle>
               </SheetHeader>
               <div className="space-y-1 px-3">
-                {nav.map((item) => (
-                  <Button
-                    key={item.id}
-                    variant={view === item.id ? 'secondary' : 'ghost'}
-                    className="h-11 w-full justify-start gap-3"
-                    onClick={() => setView(item.id)}
-                  >
-                    <item.icon />
-                    {item.label}
-                  </Button>
-                ))}
+                <WorkspaceNav view={view} onView={changeView} />
                 <div className="mt-5 border-t border-border pt-4">
                   <p className="truncate px-3 text-xs text-muted-foreground">
                     {userEmail}
@@ -288,18 +344,14 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
               </div>
             </SheetContent>
           </Sheet>
-          <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
-            <Activity className="size-4 text-primary" />
-            GBPUSD ·{' '}
-            {view === 'backtesting'
-              ? '5m research'
-              : view === 'backtesting-15m'
-                ? '15m research'
-                : view === 'backtesting-combined'
-                  ? '5m + 15m research'
-                  : view === 'journal'
-                    ? 'London · 5m + 15m'
-                    : 'London journal'}
+          <div className="flex min-w-0 items-center gap-3">
+            <activeSection.icon className="hidden size-4 text-primary sm:block" />
+            <span className="truncate text-sm font-semibold">
+              {activeSection.label}
+            </span>
+            <span className="hidden border-l border-border pl-3 font-mono text-xs text-muted-foreground md:block">
+              GBPUSD
+            </span>
           </div>
           <div className="ml-auto flex items-center gap-1">
             <Button
@@ -338,7 +390,31 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
             </button>
           </div>
         </header>
-        <div className="mx-auto max-w-[1480px] px-4 py-6 sm:px-7 sm:py-8">
+        <div
+          id="workspace-content"
+          tabIndex={-1}
+          className="mx-auto max-w-[1480px] scroll-mt-20 px-4 py-6 sm:px-7 sm:py-8"
+        >
+          {(loadErrors.trades || loadErrors.backtests) && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+              <p role="alert">
+                Couldn’t load{' '}
+                {loadErrors.trades && loadErrors.backtests
+                  ? 'trades or backtests'
+                  : loadErrors.trades
+                    ? 'live trades'
+                    : 'backtests'}
+                .
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => window.location.reload()}
+              >
+                Reload
+              </Button>
+            </div>
+          )}
           <div key={view} className="premium-enter">
             {view === 'overview' && (
               <Overview
@@ -346,8 +422,8 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
                 trades={trades}
                 loading={tradesLoading}
                 backtestsLoading={backtestsLoading}
-                onOpenJournal={() => setView('journal')}
-                onOpenBacktests={() => setView('backtesting-combined')}
+                onOpenJournal={() => changeView('journal')}
+                onOpenBacktests={() => changeView('backtesting-combined')}
               />
             )}
             {view === 'backtesting' && (
@@ -404,6 +480,41 @@ function Logo() {
     </span>
   );
 }
+function WorkspaceNav({
+  view,
+  onView,
+}: {
+  view: View;
+  onView: (view: View) => void;
+}) {
+  return (
+    <nav aria-label="Workspace" className="space-y-5">
+      {[
+        { label: 'Workspace', items: nav.slice(0, 2) },
+        { label: 'Research', items: nav.slice(2) },
+      ].map(({ label, items }) => (
+        <div className="space-y-1" key={label}>
+          <p className="px-3 pb-1 font-mono text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
+            {label}
+          </p>
+          {items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={view === item.id ? 'page' : undefined}
+              onClick={() => onView(item.id)}
+              className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground aria-[current=page]:bg-primary/12 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
+            >
+              <item.icon className="size-4 shrink-0" />
+              {item.label}
+            </button>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
 function DesktopSidebar({
   view,
   onView,
@@ -422,21 +533,9 @@ function DesktopSidebar({
           </p>
         </div>
       </div>
-      <nav className="mt-7 space-y-1">
-        {nav.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => onView(item.id)}
-            className={`flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] transition ${view === item.id ? 'bg-primary/12 font-medium text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
-          >
-            <item.icon className="size-4" />
-            {item.label}
-            {view === item.id && (
-              <span className="ml-auto size-1.5 rounded-full bg-primary shadow-[0_0_10px_var(--primary)]" />
-            )}
-          </button>
-        ))}
-      </nav>
+      <div className="mt-7">
+        <WorkspaceNav view={view} onView={onView} />
+      </div>
       <div className="mt-auto rounded-2xl border border-accent/20 bg-accent/5 p-3.5">
         <div className="mb-3 flex items-center gap-2 text-accent-foreground dark:text-accent">
           <Sparkles className="size-4" />
@@ -1058,6 +1157,7 @@ function Backtesting({
   const reward = backtestReward(timeframe);
   const [backtestTab, setBacktestTab] = useState<BacktestTab>('log');
   const [backtestYear, setBacktestYear] = useState('all');
+  const [historyOutcome, setHistoryOutcome] = useState('all');
   const [resultRInput, setResultRInput] = useState<'-1' | '2' | '3'>(
     reward === 2 ? '2' : '3',
   );
@@ -1188,6 +1288,12 @@ function Backtesting({
   const filteredBacktests = backtests.filter((item) =>
     isInYear(item.backtestDate, backtestYear),
   );
+  const historyEntries =
+    historyOutcome === 'all'
+      ? filteredBacktests
+      : filteredBacktests.filter((item) =>
+          historyOutcome === 'wins' ? item.resultR > 0 : item.resultR < 0,
+        );
   const winCount = filteredBacktests.filter((item) => item.resultR > 0).length;
   const lossCount = filteredBacktests.filter((item) => item.resultR < 0).length;
   const netR = filteredBacktests.reduce(
@@ -1568,8 +1674,8 @@ function Backtesting({
         </form>
       )}
       {backtestTab === 'history' && (
-        <section className="surface mx-auto max-w-3xl p-5 sm:p-7">
-          <div className="flex items-center justify-between gap-3">
+        <section className="surface p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold">Backtest history</h2>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -1577,14 +1683,13 @@ function Backtesting({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant="outline">
-                {filteredBacktests.length} entries
-              </Badge>
+              <Badge variant="outline">{historyEntries.length} entries</Badge>
               {backtests.length ? (
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="ghost"
                   size="sm"
+                  className="text-destructive"
                   onClick={() => {
                     setDeleteAllError('');
                     setDeleteAllOpen(true);
@@ -1595,15 +1700,31 @@ function Backtesting({
               ) : null}
             </div>
           </div>
+          {filteredBacktests.length > 0 && (
+            <label className="mt-4 flex flex-wrap items-center gap-2 text-xs font-medium">
+              Result
+              <select
+                value={historyOutcome}
+                onChange={(event) => setHistoryOutcome(event.target.value)}
+                className="workspace-select"
+              >
+                <option value="all">All results</option>
+                <option value="wins">Wins</option>
+                <option value="losses">Losses</option>
+              </select>
+            </label>
+          )}
           {loading ? (
             <div className="flex min-h-28 items-center justify-center">
               <Activity className="size-4 animate-spin text-primary" />
             </div>
-          ) : filteredBacktests.length === 0 ? (
+          ) : historyEntries.length === 0 ? (
             <div className="mt-5 rounded-xl border border-dashed border-border p-8 text-center">
               <BarChart3 className="mx-auto size-6 text-primary" />
               <p className="mt-3 text-sm font-medium">
-                No backtests in this period
+                {filteredBacktests.length
+                  ? 'No backtests match this result filter'
+                  : 'No backtests in this period'}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Save a result above and your analytics will appear here.
@@ -1611,7 +1732,7 @@ function Backtesting({
             </div>
           ) : (
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {filteredBacktests.map((item) => (
+              {historyEntries.map((item) => (
                 <article
                   key={item.id}
                   className="overflow-hidden rounded-xl border border-border bg-card"
@@ -1867,7 +1988,7 @@ function BacktestRiskSizing({
           <label key={label} className="grid gap-2 text-xs font-medium">
             {label}
             <select
-              className="h-10 rounded-lg border border-input bg-card px-3 text-sm"
+              className="workspace-select h-10"
               value={value}
               onChange={(event) => change(Number(event.target.value))}
             >
@@ -2093,31 +2214,12 @@ function CombinedBacktesting({
         title="Combined backtesting"
         description="One read-only performance view merging every saved GBPUSD 5m and 15m backtest."
       />
-      <div
-        role="tablist"
-        aria-label="Combined backtesting sections"
-        className="surface mb-5 overflow-x-auto p-1.5"
-      >
-        <div className="flex flex-wrap gap-1">
-          {tabs.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.value;
-            return (
-              <button
-                key={item.value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTab(item.value)}
-                className={`tab-pill flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-medium ${active ? 'is-active bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
-              >
-                <Icon className="size-4" />
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <SectionSwitcher
+        label="Combined backtesting sections"
+        items={tabs}
+        value={tab}
+        onChange={setTab}
+      />
       {(tab === 'analytics' ||
         tab === 'heatmap' ||
         tab === 'drawdown' ||
@@ -2599,38 +2701,15 @@ function BacktestTabs({
   ] as const;
 
   return (
-    <div
-      role="tablist"
-      aria-label="Backtesting sections"
-      className="surface mb-5 overflow-x-auto p-1.5"
-    >
-      <div className="flex flex-wrap gap-1">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = value === tab.value;
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onChange(tab.value)}
-              className={`tab-pill flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-medium ${active ? 'is-active bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
-            >
-              <Icon className="size-4" />
-              {tab.label}
-              {tab.value === 'history' && (
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[9px] ${active ? 'bg-primary-foreground/15' : 'bg-muted'}`}
-                >
-                  {historyCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    <SectionSwitcher
+      label="Backtesting sections"
+      items={tabs.map((tab) => ({
+        ...tab,
+        count: tab.value === 'history' ? historyCount : undefined,
+      }))}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 type WeekdayBacktestStats = {
@@ -3154,6 +3233,10 @@ function BacktestCalendar({
   mode?: 'backtest' | 'live' | 'combined';
   instrument?: SavedBacktest['instrument'];
 }) {
+  const currentMonth = (mode === 'live' ? londonToday() : manilaToday()).slice(
+    0,
+    7,
+  );
   const [year, monthNumber] = month.split('-').map(Number);
   const firstWeekday = new Date(year, monthNumber - 1, 1).getDay();
   const daysInMonth = new Date(year, monthNumber, 0).getDate();
@@ -3219,7 +3302,17 @@ function BacktestCalendar({
               : `Daily ${instrument} results. Select a result day to review it, or an empty day to log another ${mode === 'live' ? 'trade' : 'backtest'}.`}
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {month !== currentMonth && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onMonthChange(currentMonth)}
+            >
+              This month
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -3230,7 +3323,10 @@ function BacktestCalendar({
           >
             <ChevronLeft />
           </Button>
-          <div className="min-w-36 text-center text-sm font-semibold">
+          <div
+            aria-live="polite"
+            className="min-w-28 text-center text-sm font-semibold sm:min-w-36"
+          >
             {monthLabel}
           </div>
           <Button
@@ -3269,9 +3365,12 @@ function BacktestCalendar({
           }
         />
       </div>
-      <div className="mt-5 grid grid-cols-7 border-l border-t border-border text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="mt-5 grid grid-cols-7 overflow-hidden rounded-xl border-l border-t border-border text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-          <div key={day} className="border-b border-r border-border py-2">
+          <div
+            key={day}
+            className="border-b border-r border-border bg-muted/45 py-2.5"
+          >
             <span className="sm:hidden">{day.charAt(0)}</span>
             <span className="hidden sm:inline">{day}</span>
           </div>
@@ -3466,10 +3565,8 @@ function EquityCurveCard({
   countLabel: string;
 }) {
   const gradientId = `equity-${useId().replaceAll(':', '')}`;
-  const curve = values.reduce<number[]>(
-    (points, value) => [...points, points.at(-1)! + value],
-    [0],
-  );
+  const curve = [0];
+  for (const result of values) curve.push(curve[curve.length - 1] + result);
   const net = curve.at(-1) ?? 0;
   const min = Math.min(...curve, 0) - 1;
   const max = Math.max(...curve, 0) + 1;
@@ -3570,6 +3667,7 @@ function EquityCurveCard({
           <polygon points={areaPoints} fill={`url(#${gradientId})`} />
           <polyline
             points={points}
+            pathLength={1}
             fill="none"
             stroke="var(--primary)"
             strokeWidth="3.5"
@@ -4054,38 +4152,15 @@ function JournalTabs({
   ] as const;
 
   return (
-    <div
-      role="tablist"
-      aria-label="Journal sections"
-      className="surface mb-5 overflow-x-auto p-1.5"
-    >
-      <div className="grid min-w-[420px] grid-cols-3 gap-1">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = value === tab.value;
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onChange(tab.value)}
-              className={`tab-pill flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-medium ${active ? 'is-active bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
-            >
-              <Icon className="size-4" />
-              {tab.label}
-              {tab.value === 'trades' ? (
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[9px] ${active ? 'bg-primary-foreground/15' : 'bg-muted'}`}
-                >
-                  {tradeCount}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    <SectionSwitcher
+      label="Journal sections"
+      items={tabs.map((tab) => ({
+        ...tab,
+        count: tab.value === 'trades' ? tradeCount : undefined,
+      }))}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
@@ -4249,6 +4324,13 @@ function LiveTradeHistory({
     label: string;
   } | null>(null);
   const selected = trades.find((trade) => trade.id === selectedId);
+  const [strategyFilter, setStrategyFilter] = useState('all');
+  const [outcomeFilter, setOutcomeFilter] = useState('all');
+  const visibleTrades = trades.filter(
+    (trade) =>
+      (strategyFilter === 'all' || strategyFilter === trade.timeframe) &&
+      (outcomeFilter === 'all' || outcomeFilter === (trade.outcome ?? 'Open')),
+  );
 
   return (
     <>
@@ -4256,15 +4338,59 @@ function LiveTradeHistory({
         <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
           <h2 className="text-base font-semibold">Trade history</h2>
           <p className="text-xs text-muted-foreground">
-            {loading ? 'Loading…' : `${trades.length} entries`}
+            {loading
+              ? 'Loading…'
+              : `${visibleTrades.length} of ${trades.length} entries`}
           </p>
         </header>
+        {!loading && trades.length > 0 && (
+          <div className="flex flex-wrap items-end gap-3 border-b border-border px-4 py-3 sm:px-6">
+            <label className="grid gap-1 text-xs font-medium">
+              Strategy
+              <select
+                value={strategyFilter}
+                onChange={(event) => setStrategyFilter(event.target.value)}
+                className="workspace-select"
+              >
+                <option value="all">All strategies</option>
+                <option value="5m">5m</option>
+                <option value="15m">15m</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium">
+              Result
+              <select
+                value={outcomeFilter}
+                onChange={(event) => setOutcomeFilter(event.target.value)}
+                className="workspace-select"
+              >
+                <option value="all">All results</option>
+                <option value="Open">Open</option>
+                <option value="Win">Wins</option>
+                <option value="Loss">Losses</option>
+                <option value="Breakeven">Breakeven</option>
+              </select>
+            </label>
+            {(strategyFilter !== 'all' || outcomeFilter !== 'all') && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setStrategyFilter('all');
+                  setOutcomeFilter('all');
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
+        )}
         {loading ? (
           <div className="grid min-h-52 place-items-center">
             <Activity className="size-4 animate-spin text-primary" />
             <span className="sr-only">Loading trades</span>
           </div>
-        ) : trades.length ? (
+        ) : visibleTrades.length ? (
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Live trades, newest first</caption>
             <thead className="bg-muted/35 text-xs text-muted-foreground">
@@ -4290,7 +4416,7 @@ function LiveTradeHistory({
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {trades.map((trade) => (
+              {visibleTrades.map((trade) => (
                 <tr
                   key={trade.id}
                   className="transition-colors hover:bg-muted/40"
@@ -4342,6 +4468,10 @@ function LiveTradeHistory({
               ))}
             </tbody>
           </table>
+        ) : trades.length ? (
+          <p className="px-5 py-12 text-center text-sm text-muted-foreground">
+            No trades match these filters.
+          </p>
         ) : (
           <div className="px-5 py-12 text-center">
             <BookOpenCheck className="mx-auto size-6 text-primary" />
@@ -4955,12 +5085,12 @@ function PageHeading({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <header className="workspace-heading mb-5 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border px-4 py-5 sm:px-6 sm:py-6">
       <div>
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-[.18em] text-secondary-foreground dark:text-secondary">
+        <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[.15em] text-primary">
           {eyebrow}
         </p>
-        <h1 className="text-2xl font-semibold tracking-[-.04em] sm:text-[32px]">
+        <h1 className="text-2xl font-semibold tracking-[-.045em] sm:text-[34px]">
           {title}
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
@@ -4968,7 +5098,47 @@ function PageHeading({
         </p>
       </div>
       {action}
-    </div>
+    </header>
+  );
+}
+
+function SectionSwitcher<T extends string>({
+  label,
+  items,
+  value,
+  onChange,
+}: {
+  label: string;
+  items: readonly {
+    value: T;
+    label: string;
+    icon: typeof CalendarDays;
+    count?: number;
+  }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <fieldset className="mb-5 flex min-w-0 flex-wrap gap-1 rounded-xl border border-border bg-card p-1.5">
+      <legend className="sr-only">{label}</legend>
+      {items.map(({ value: key, label: name, icon: Icon, count }) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={value === key}
+          onClick={() => onChange(key)}
+          className="workspace-section flex min-h-11 items-center gap-2 rounded-lg px-3 text-xs font-medium sm:text-sm"
+        >
+          <Icon className="size-4 shrink-0" />
+          {name}
+          {count !== undefined && (
+            <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+              {count}
+            </span>
+          )}
+        </button>
+      ))}
+    </fieldset>
   );
 }
 function Field({
