@@ -1,6 +1,6 @@
 'use client';
 
-import { type SyntheticEvent, useState } from 'react';
+import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   ArrowRight,
@@ -35,44 +35,66 @@ export function LoginForm({
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(initialError ?? '');
+  const sending = useRef(false);
+  useEffect(() => {
+    try {
+      document.documentElement.classList.toggle(
+        'dark',
+        localStorage.getItem('potato-journal-theme') !== 'light',
+      );
+    } catch {}
+  }, []);
 
   const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!configured) return;
+    if (!configured || sending.current) return;
+    sending.current = true;
     setLoading(true);
     setMessage('');
 
-    const supabase = createClient();
-    const result =
-      mode === 'sign-in'
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-              emailRedirectTo: `${window.location.origin}/auth/callback`,
-            },
-          });
+    try {
+      const supabase = createClient();
+      const result =
+        mode === 'sign-in'
+          ? await supabase.auth.signInWithPassword({ email, password })
+          : await supabase.auth.signUp({
+              email,
+              password,
+              options: {
+                emailRedirectTo: `${window.location.origin}/auth/callback`,
+              },
+            });
 
-    setLoading(false);
-    if (result.error) {
-      setMessage(result.error.message);
-      return;
+      if (result.error) {
+        setMessage(
+          result.error.code === 'email_not_confirmed'
+            ? 'Confirm your email before signing in.'
+            : result.error.status === 429
+              ? 'Too many attempts. Wait a moment and try again.'
+              : mode === 'sign-in'
+                ? 'Unable to sign in. Check your email and password, then try again.'
+                : 'Unable to create your journal. Check the details and try again.',
+        );
+        return;
+      }
+
+      if (mode === 'sign-up' && !result.data.session) {
+        setMessage('Check your inbox to confirm your account, then sign in.');
+        return;
+      }
+
+      window.location.assign('/');
+    } catch {
+      setMessage('Could not connect. Check your connection and try again.');
+    } finally {
+      sending.current = false;
+      setLoading(false);
     }
-
-    if (mode === 'sign-up' && !result.data.session) {
-      setMessage('Check your inbox to confirm your account, then sign in.');
-      return;
-    }
-
-    window.location.assign('/');
   };
 
   return (
     <main className="app-canvas grid min-h-screen bg-background text-foreground lg:grid-cols-[1.08fr_.92fr]">
       <section className="login-brand relative hidden overflow-hidden border-r border-border p-12 lg:flex lg:flex-col lg:justify-between xl:p-16">
-        <div className="absolute -left-32 top-24 size-[420px] rounded-full bg-primary/15 blur-3xl" />
-        <div className="absolute -bottom-32 right-0 size-[420px] rounded-full bg-secondary/15 blur-3xl" />
         <div className="relative flex items-center gap-3">
           <span className="relative block size-12 shrink-0 overflow-hidden rounded-2xl shadow-[0_14px_40px_rgba(58,134,255,.3)]">
             <Image

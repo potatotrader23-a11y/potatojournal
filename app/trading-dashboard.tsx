@@ -6,10 +6,21 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
+import {
+  CartesianGrid,
+  Line,
+  LineChart as ResearchLineChart,
+  ResponsiveContainer,
+  Tooltip as ChartTooltip,
+  XAxis,
+  YAxis,
+  ReferenceLine,
+} from 'recharts';
 import {
   Activity,
   BarChart3,
@@ -24,6 +35,9 @@ import {
   ImagePlus,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
   Moon,
   MoreHorizontal,
   Pencil,
@@ -39,6 +53,23 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { backtestReward, type BacktestTimeframe } from '@/lib/backtests';
+import {
+  allDates,
+  inDateRange,
+  monthlyNet,
+  periodRange,
+  performanceStats,
+  strategySeries,
+  type DateRange,
+} from '@/lib/journal-analytics';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import { riskPathCount, simulateBacktestRisk } from '@/lib/backtest-risk';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -52,6 +83,15 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { toast, Toaster } from '@/components/ui/toast';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
@@ -141,6 +181,7 @@ type BacktestTab =
 type CombinedBacktestTab =
   | 'calendar'
   | 'analytics'
+  | 'comparison'
   | 'heatmap'
   | 'drawdown'
   | 'risk-sizing';
@@ -175,13 +216,18 @@ const isInYear = (date: string, year: string) =>
   year === 'all' || date.startsWith(`${year}-`);
 async function fetchBacktests() {
   const response = await fetch('/api/backtests', { cache: 'no-store' });
-  if (!response.ok) throw new Error('Unable to load backtests');
+  if (!response.ok) throw new JournalRequestError(response.status);
   return (await response.json()) as SavedBacktest[];
 }
 async function fetchTrades() {
   const response = await fetch('/api/trades');
-  if (!response.ok) throw new Error('Unable to load trades');
+  if (!response.ok) throw new JournalRequestError(response.status);
   return (await response.json()) as SavedTrade[];
+}
+class JournalRequestError extends Error {
+  constructor(readonly status: number) {
+    super('Unable to load journal data');
+  }
 }
 
 const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
@@ -220,6 +266,28 @@ function getLightTheme() {
   }
 }
 const defaultLightTheme = () => false;
+function useWorkspacePreference(key: string) {
+  const value = useSyncExternalStore(
+    subscribeToTheme,
+    () => {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+  const [fallback, setFallback] = useState<string | null>(null);
+  const write = (next: string) => {
+    setFallback(next);
+    try {
+      localStorage.setItem(key, next);
+    } catch {}
+    window.dispatchEvent(new Event(themeEvent));
+  };
+  return [value ?? fallback, write] as const;
+}
 const reviewMedia = '(min-width: 1280px)';
 function subscribeToReviewWidth(change: () => void) {
   const media = window.matchMedia(reviewMedia);
@@ -250,6 +318,13 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
     defaultLightTheme,
   );
   const [menuOpen, setMenuOpen] = useState(false);
+  const [railPreference, setRailPreference] =
+    useWorkspacePreference('potato-sidebar');
+  const collapsed = railPreference === 'compact';
+  const [commandsOpen, setCommandsOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [loadErrors, setLoadErrors] = useState<{
     trades?: boolean;
     backtests?: boolean;
@@ -275,7 +350,14 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
     window.location.assign('/login');
   };
   const refreshLiveJournal = async () => {
-    setTrades(await fetchTrades());
+    try {
+      setTrades(await fetchTrades());
+      setLoadErrors((current) => ({ ...current, trades: false }));
+    } catch (error) {
+      if (error instanceof JournalRequestError && error.status === 401)
+        setSessionExpired(true);
+      setLoadErrors((current) => ({ ...current, trades: true }));
+    }
   };
   useEffect(() => {
     const syncView = () => {
@@ -294,20 +376,62 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
     document.documentElement.classList.toggle('dark', !light);
   }, [light]);
   useEffect(() => {
+    let canceled = false;
+    const handleError = (key: 'backtests' | 'trades', error: unknown) => {
+      if (canceled) return;
+      if (error instanceof JournalRequestError && error.status === 401)
+        setSessionExpired(true);
+      setLoadErrors((current) => ({ ...current, [key]: true }));
+    };
     void fetchBacktests()
-      .then(setBacktests)
-      .catch(() =>
-        setLoadErrors((current) => ({ ...current, backtests: true })),
-      )
-      .finally(() => setBacktestsLoading(false));
+      .then((data) => {
+        if (!canceled) setBacktests(data);
+      })
+      .catch((error: unknown) => handleError('backtests', error))
+      .finally(() => {
+        if (!canceled) setBacktestsLoading(false);
+      });
     void fetchTrades()
-      .then(setTrades)
-      .catch(() => setLoadErrors((current) => ({ ...current, trades: true })))
-      .finally(() => setTradesLoading(false));
+      .then((data) => {
+        if (!canceled) setTrades(data);
+      })
+      .catch((error: unknown) => handleError('trades', error))
+      .finally(() => {
+        if (!canceled) setTradesLoading(false);
+      });
+    return () => {
+      canceled = true;
+    };
+  }, [loadAttempt]);
+  useEffect(() => {
+    const openSearch = (event: KeyboardEvent) => {
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'k' ||
+        event.repeat
+      )
+        return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.closest('input, textarea, select, [role="dialog"]'))
+      )
+        return;
+      event.preventDefault();
+      setCommandsOpen((open) => !open);
+    };
+    window.addEventListener('keydown', openSearch);
+    return () => window.removeEventListener('keydown', openSearch);
   }, []);
   const activeSection = nav.find((item) => item.id === view)!;
   return (
-    <main className="app-canvas min-h-screen bg-background text-foreground transition-colors duration-300">
+    <main
+      className="min-h-screen bg-background text-foreground transition-colors duration-150"
+      style={
+        { '--rail-width': collapsed ? '72px' : '224px' } as React.CSSProperties
+      }
+    >
       <a
         href="#workspace-content"
         onClick={(event) => {
@@ -318,8 +442,13 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
       >
         Skip to workspace
       </a>
-      <DesktopSidebar view={view} onView={changeView} />
-      <section className="lg:pl-[232px]">
+      <DesktopSidebar
+        view={view}
+        onView={changeView}
+        collapsed={collapsed}
+        onToggle={() => setRailPreference(collapsed ? 'expanded' : 'compact')}
+      />
+      <section className="workspace-main">
         <header className="sticky top-0 z-30 flex h-16 items-center border-b border-border bg-background/86 px-4 backdrop-blur-xl sm:px-6">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger
@@ -369,6 +498,19 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
           <div className="ml-auto flex items-center gap-1">
             <Button
               variant="ghost"
+              size="sm"
+              onClick={() => setCommandsOpen(true)}
+              aria-label="Search workspace"
+              title="Search workspace (Ctrl or Command + K)"
+            >
+              <Search />
+              <span className="hidden md:inline">Search</span>
+              <kbd className="hidden rounded border border-border px-1 font-mono text-xs text-muted-foreground lg:inline">
+                Ctrl K
+              </kbd>
+            </Button>
+            <Button
+              variant="ghost"
               size="icon-lg"
               aria-label={light ? 'Use dark mode' : 'Use light mode'}
               onClick={toggleTheme}
@@ -387,48 +529,82 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
                 backtest workspace
               </Badge>
             )}
-            <button
-              type="button"
-              onClick={signOut}
-              className="group ml-1 hidden h-10 items-center gap-2 rounded-xl border border-border bg-secondary/10 px-2.5 text-left transition hover:bg-secondary/20 sm:flex"
-              title={`Signed in as ${userEmail}. Click to sign out.`}
-            >
-              <span className="grid size-6 place-items-center rounded-full bg-secondary/25 text-[10px] font-semibold">
-                {userEmail.slice(0, 2).toUpperCase()}
-              </span>
-              <span className="max-w-24 truncate text-[11px] text-muted-foreground lg:max-w-32">
-                {userEmail}
-              </span>
-              <LogOut className="size-3.5 text-muted-foreground group-hover:text-foreground" />
-            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label="Account menu"
+                    className="ml-1 hidden sm:inline-flex"
+                  />
+                }
+              >
+                <span className="grid size-6 place-items-center rounded-full bg-accent text-[10px] font-semibold">
+                  {userEmail.slice(0, 2).toUpperCase()}
+                </span>
+                <span className="max-w-24 truncate text-[11px] text-muted-foreground lg:max-w-32">
+                  {userEmail}
+                </span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="max-w-52 truncate">
+                    {userEmail}
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem onClick={toggleTheme}>
+                    {light ? <Moon /> : <Sun />}
+                    {light ? 'Dark appearance' : 'Light appearance'}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={signOut}>
+                    <LogOut /> Sign out
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
         <div
           id="workspace-content"
           tabIndex={-1}
-          className="mx-auto max-w-[1480px] scroll-mt-20 px-4 py-6 sm:px-7 sm:py-8"
+          className="mx-auto w-full max-w-[2300px] scroll-mt-20 px-4 py-5 sm:px-6 lg:px-8"
         >
           {(loadErrors.trades || loadErrors.backtests) && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
               <p role="alert">
-                Couldn’t load{' '}
-                {loadErrors.trades && loadErrors.backtests
-                  ? 'trades or backtests'
-                  : loadErrors.trades
-                    ? 'live trades'
-                    : 'backtests'}
-                .
+                {sessionExpired ? (
+                  'Your session expired. Sign in to reload your journal.'
+                ) : (
+                  <>
+                    Couldn’t load{' '}
+                    {loadErrors.trades && loadErrors.backtests
+                      ? 'trades or backtests'
+                      : loadErrors.trades
+                        ? 'live trades'
+                        : 'backtests'}
+                    .
+                  </>
+                )}
               </p>
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => window.location.reload()}
+                onClick={() => {
+                  if (sessionExpired) {
+                    window.location.assign('/login');
+                    return;
+                  }
+                  setLoadErrors({});
+                  setBacktestsLoading(true);
+                  setTradesLoading(true);
+                  setLoadAttempt((attempt) => attempt + 1);
+                }}
               >
-                Reload
+                {sessionExpired ? 'Sign in' : 'Retry'}
               </Button>
             </div>
           )}
-          <div key={view} className="premium-enter">
+          <div key={view} className="min-w-0">
             {view === 'overview' && (
               <Overview
                 backtests={forexBacktests}
@@ -437,6 +613,7 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
                 backtestsLoading={backtestsLoading}
                 onOpenJournal={() => changeView('journal')}
                 onOpenBacktests={() => changeView('backtesting-combined')}
+                onLogTrade={() => setLogOpen(true)}
               />
             )}
             {view === 'backtesting' && (
@@ -475,6 +652,60 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
           </div>
         </div>
       </section>
+      <Dialog open={commandsOpen} onOpenChange={setCommandsOpen}>
+        <DialogContent className="overflow-hidden p-0">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Search workspace</DialogTitle>
+            <DialogDescription>Find a section or action.</DialogDescription>
+          </DialogHeader>
+          <Command>
+            <CommandInput placeholder="Find a section or action…" />
+            <CommandList>
+              <CommandEmpty>No matching commands.</CommandEmpty>
+              <CommandGroup heading="Go to">
+                {nav.map(({ id, label, icon: Icon }) => (
+                  <CommandItem
+                    key={id}
+                    onSelect={() => {
+                      setCommandsOpen(false);
+                      changeView(id);
+                    }}
+                  >
+                    <Icon /> {label}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+              <CommandGroup heading="Actions">
+                <CommandItem
+                  onSelect={() => {
+                    setCommandsOpen(false);
+                    setLogOpen(true);
+                  }}
+                >
+                  <Plus /> Log trade
+                </CommandItem>
+                <CommandItem
+                  onSelect={() => {
+                    toggleTheme();
+                    setCommandsOpen(false);
+                  }}
+                >
+                  <Sun /> Switch theme
+                </CommandItem>
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </DialogContent>
+      </Dialog>
+      {logOpen && (
+        <TradeDialog
+          open={logOpen}
+          onOpenChange={setLogOpen}
+          initialDate={londonToday()}
+          onSaved={refreshLiveJournal}
+        />
+      )}
+      <Toaster />
     </main>
   );
 }
@@ -496,9 +727,11 @@ function Logo() {
 function WorkspaceNav({
   view,
   onView,
+  compact = false,
 }: {
   view: View;
   onView: (view: View) => void;
+  compact?: boolean;
 }) {
   return (
     <nav aria-label="Workspace" className="space-y-5">
@@ -507,7 +740,13 @@ function WorkspaceNav({
         { label: 'Research', items: nav.slice(2) },
       ].map(({ label, items }) => (
         <div className="space-y-1" key={label}>
-          <p className="px-3 pb-1 font-mono text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
+          <p
+            className={
+              compact
+                ? 'sr-only'
+                : 'px-3 pb-1 font-mono text-[11px] font-semibold tracking-widest text-muted-foreground uppercase'
+            }
+          >
             {label}
           </p>
           {items.map((item) => (
@@ -515,11 +754,13 @@ function WorkspaceNav({
               key={item.id}
               type="button"
               aria-current={view === item.id ? 'page' : undefined}
+              aria-label={compact ? item.label : undefined}
+              title={compact ? item.label : undefined}
               onClick={() => onView(item.id)}
               className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground aria-[current=page]:bg-primary/12 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
             >
               <item.icon className="size-4 shrink-0" />
-              {item.label}
+              {!compact && item.label}
             </button>
           ))}
         </div>
@@ -531,34 +772,60 @@ function WorkspaceNav({
 function DesktopSidebar({
   view,
   onView,
+  collapsed,
+  onToggle,
 }: {
   view: View;
   onView: (v: View) => void;
+  collapsed: boolean;
+  onToggle: () => void;
 }) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] border-r border-border bg-sidebar p-4 lg:flex lg:flex-col">
-      <div className="flex h-12 items-center gap-2.5 px-2">
+    <aside className="workspace-rail fixed inset-y-0 left-0 z-40 hidden border-r border-border bg-sidebar p-3 lg:flex lg:flex-col motion-reduce:transition-none">
+      <div className="flex h-12 items-center gap-2.5 px-1">
         <Logo />
-        <div>
-          <p className="text-sm font-semibold">Potato Journal</p>
-          <p className="text-[9px] uppercase tracking-[.18em] text-muted-foreground">
-            Trading OS
-          </p>
-        </div>
+        {!collapsed && (
+          <div>
+            <p className="text-sm font-semibold">Potato Journal</p>
+            <p className="text-[9px] uppercase tracking-[.18em] text-muted-foreground">
+              Trading OS
+            </p>
+          </div>
+        )}
       </div>
       <div className="mt-7">
-        <WorkspaceNav view={view} onView={onView} />
+        <WorkspaceNav view={view} onView={onView} compact={collapsed} />
       </div>
-      <div className="mt-auto rounded-2xl border border-accent/20 bg-accent/5 p-3.5">
-        <div className="mb-3 flex items-center gap-2 text-accent-foreground dark:text-accent">
-          <Sparkles className="size-4" />
-          <span className="text-[10px] font-semibold uppercase tracking-wider">
-            Focus market
-          </span>
-        </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          GBPUSD · London session · 5m and 15m strategies.
-        </p>
+      <div className="mt-auto space-y-2">
+        {!collapsed && (
+          <div className="rounded-lg border border-border p-3">
+            <div className="mb-3 flex items-center gap-2 text-accent-foreground dark:text-accent">
+              <Sparkles className="size-4" />
+              <span className="text-[10px] font-semibold uppercase tracking-wider">
+                Focus market
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              GBPUSD · London session · 5m and 15m strategies.
+            </p>
+          </div>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onToggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="w-full justify-start"
+        >
+          {collapsed ? (
+            <PanelLeftOpen />
+          ) : (
+            <>
+              <PanelLeftClose /> Collapse
+            </>
+          )}
+        </Button>
       </div>
     </aside>
   );
@@ -571,6 +838,7 @@ function Overview({
   backtestsLoading,
   onOpenJournal,
   onOpenBacktests,
+  onLogTrade,
 }: {
   backtests: SavedBacktest[];
   trades: SavedTrade[];
@@ -578,95 +846,208 @@ function Overview({
   backtestsLoading: boolean;
   onOpenJournal: () => void;
   onOpenBacktests: () => void;
+  onLogTrade: () => void;
 }) {
-  const completed = completedTradesInOrder(trades);
-  const wins = completed.filter((trade) => trade.outcome === 'Win').length;
-  const stats = performanceStats(completed.map((trade) => trade.resultR));
+  const [preference, setPreference] = useWorkspacePreference(
+    'potato-overview-source',
+  );
+  const [range, setRange] = useState<DateRange>(allDates);
+  const live = completedTradesInOrder(trades).filter((trade) =>
+    inDateRange(trade.tradeDate, range),
+  );
+  const research = backtests
+    .filter((trade) => inDateRange(trade.backtestDate, range))
+    .toSorted(compareBacktestEntries);
+  const source =
+    preference === 'live' || preference === 'backtests'
+      ? preference
+      : !loading &&
+          !trades.some((trade) => trade.outcome !== null) &&
+          backtests.length
+        ? 'backtests'
+        : 'live';
+  const isLive = source === 'live';
+  const pending = isLive
+    ? loading || (!preference && !trades.length && backtestsLoading)
+    : backtestsLoading;
+  const data = isLive ? live : research;
+  const values = data.map((trade) => trade.resultR);
+  const wins = isLive
+    ? live.filter((trade) => trade.outcome === 'Win').length
+    : values.filter((value) => value > 0).length;
+  const stats = performanceStats(values);
   const metrics = [
-    {
-      label: 'Net R',
-      value: signedResult(stats.net),
-      detail: `${completed.length} closed trades`,
-      tone: stats.net,
-    },
+    { label: 'Net R', value: signedResult(stats.net), tone: stats.net },
     {
       label: 'Win rate',
-      value: `${Math.round((wins / Math.max(1, completed.length)) * 100)}%`,
-      detail: `${wins} wins · ${completed.length - wins} losses`,
+      value: `${((wins / Math.max(1, data.length)) * 100).toFixed(1)}%`,
     },
+    { label: 'Expectancy', value: signedResult(stats.expectancy ?? 0, 2) },
+    { label: 'Max drawdown', value: `${stats.maxDrawdown.toFixed(1)}R` },
     {
-      label: 'Expectancy',
-      value: signedResult(stats.expectancy ?? 0, 2),
-      detail: 'Average per trade',
+      label: isLive ? 'Closed trades' : 'Backtest entries',
+      value: String(data.length),
     },
-    {
-      label: 'Max drawdown',
-      value: `${stats.maxDrawdown.toFixed(1)}R`,
-      detail: 'Peak to trough',
-    },
+    { label: 'Profit factor', value: formatRatio(stats.profitFactor) },
   ];
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-4 pb-2">
-        <div>
-          <p className="font-mono text-[11px] tracking-widest text-muted-foreground">
-            GBPUSD / LONDON SESSION
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-            Trading overview
-          </h1>
-        </div>
-        <Button onClick={onOpenJournal}>
-          <BookOpenCheck /> Open journal
-        </Button>
-      </header>
-      <section
-        className="overflow-hidden rounded-2xl border border-border bg-card"
-        aria-label="Live performance metrics"
-      >
-        <dl className="grid grid-cols-2 gap-px bg-border md:grid-cols-4">
-          {metrics.map(({ label, value, detail, tone }) => (
-            <div key={label} className="bg-card px-4 py-4 sm:px-6">
-              <dt className="text-xs font-medium text-muted-foreground">
-                {label}
-              </dt>
-              <dd
-                className={`mt-2 font-mono text-xl font-semibold tracking-tight tabular-nums sm:text-2xl ${resultTone(tone)}`}
-              >
-                {loading ? '…' : completed.length ? value : '—'}
-              </dd>
-              <dd className="mt-1 text-xs text-muted-foreground">
-                {loading ? 'Loading' : detail}
-              </dd>
-            </div>
+      <PageHeading
+        eyebrow="GBPUSD · London session"
+        title="Trading overview"
+        description="Live execution and research performance for your 5m and 15m strategies."
+        action={
+          <Button onClick={onLogTrade}>
+            <Plus /> Log trade
+          </Button>
+        }
+      />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex gap-1 rounded-lg border border-border bg-card p-1">
+          {(
+            [
+              { label: 'Live Trading', id: 'live' },
+              { label: 'Backtesting', id: 'backtests' },
+            ] as const
+          ).map(({ label, id }) => (
+            <button
+              key={id}
+              type="button"
+              className="workspace-section rounded-md px-3 py-2 text-sm font-medium"
+              aria-pressed={source === id}
+              onClick={() => setPreference(id)}
+            >
+              {label}
+            </button>
           ))}
-        </dl>
-      </section>
-      {loading || !completed.length ? (
-        <section className="surface grid min-h-64 place-items-center p-6 text-center">
-          <div>
-            <Activity className="mx-auto mb-3 size-6 text-primary" />
-            <h2 className="text-sm font-semibold">Live equity curve</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {loading
-                ? 'Loading live trades…'
-                : 'Complete your first live trade to see the curve.'}
-            </p>
-          </div>
-        </section>
+        </div>
+        <DateRangeFilter value={range} onChange={setRange} />
+      </div>
+      {pending ? (
+        <WorkspaceLoading kind="chart" />
       ) : (
-        <LiveEquityCurve trades={completed} />
+        <>
+          <dl
+            className="metric-strip grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6"
+            aria-label={isLive ? 'Live performance' : 'Backtest performance'}
+          >
+            {metrics.map(({ label, value, tone }) => (
+              <div key={label} className="metric-cell p-4 sm:p-5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {label}
+                </dt>
+                <dd
+                  className={`mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl ${resultTone(tone)}`}
+                >
+                  {data.length ? value : '—'}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {data.length ? (
+            <>
+              {isLive ? (
+                <LiveEquityCurve trades={live} />
+              ) : (
+                <BacktestEquityCurve
+                  backtests={research}
+                  title="Backtest equity curve"
+                  description="Cumulative R from saved 5m and 15m GBPUSD backtests in the selected period."
+                />
+              )}
+              <div className="grid items-start gap-4 xl:grid-cols-2">
+                <section className="surface overflow-hidden">
+                  <h2 className="border-b border-border px-4 py-3 text-base font-semibold">
+                    Recent {isLive ? 'live trades' : 'backtests'}
+                  </h2>
+                  <div className="divide-y divide-border">
+                    {data
+                      .slice(-5)
+                      .reverse()
+                      .map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+                        >
+                          <span>
+                            {formatBacktestDate(
+                              'tradeDate' in entry
+                                ? entry.tradeDate
+                                : entry.backtestDate,
+                            )}{' '}
+                            <StrategyLabel timeframe={entry.timeframe} />
+                          </span>
+                          <span
+                            className={`font-mono ${resultTone(entry.resultR)}`}
+                          >
+                            {signedResult(entry.resultR)}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                </section>
+                <MonthlyResults
+                  entries={data.map((entry) => ({
+                    date:
+                      'tradeDate' in entry
+                        ? entry.tradeDate
+                        : entry.backtestDate,
+                    resultR: entry.resultR,
+                  }))}
+                />
+              </div>
+            </>
+          ) : (
+            <section className="surface p-8 text-center">
+              <h2 className="text-base font-semibold">
+                {range.from || range.to
+                  ? 'No results in this period'
+                  : isLive
+                    ? 'No completed live trades yet'
+                    : 'No saved backtests yet'}
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {range.from || range.to
+                  ? 'Adjust the date range to find your entries.'
+                  : isLive
+                    ? 'Log and complete a trade to begin tracking live performance.'
+                    : 'Save a research entry to see your backtest results.'}
+              </p>
+              <Button
+                className="mt-4"
+                size="sm"
+                onClick={
+                  range.from || range.to
+                    ? () => setRange(allDates)
+                    : isLive
+                      ? onLogTrade
+                      : onOpenBacktests
+                }
+              >
+                {range.from || range.to
+                  ? 'Reset dates'
+                  : isLive
+                    ? 'Log trade'
+                    : 'Open backtesting'}
+              </Button>
+            </section>
+          )}
+        </>
       )}
-      <div className="surface flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
         <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">Backtesting</span>
           {backtestsLoading
-            ? ' · Loading'
-            : ` · ${backtests.length} saved GBPUSD entries`}
+            ? 'Loading research history…'
+            : `${backtests.length} saved GBPUSD backtests · ${trades.filter((trade) => !trade.outcome).length} open live trades`}
         </p>
-        <Button variant="ghost" size="sm" onClick={onOpenBacktests}>
-          View combined results <ChevronRight />
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" size="sm" onClick={onOpenJournal}>
+            Live journal <ChevronRight />
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onOpenBacktests}>
+            Combined research <ChevronRight />
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -674,9 +1055,172 @@ function Overview({
 
 function resultTone(value?: number) {
   if (value === undefined || value === 0) return '';
-  return value > 0
-    ? 'text-emerald-700 dark:text-emerald-400'
-    : 'text-destructive';
+  return value > 0 ? 'text-profit' : 'text-destructive';
+}
+
+function MonthlyResults({
+  entries,
+}: {
+  entries: { date: string; resultR: number }[];
+}) {
+  const months = monthlyNet(entries).slice(-6).reverse();
+  const scale = Math.max(1, ...months.map(({ net }) => Math.abs(net)));
+  return (
+    <section className="surface p-4">
+      <h2 className="text-base font-semibold">Monthly net R</h2>
+      <ol className="mt-3 space-y-2.5">
+        {months.map(({ month, net }) => (
+          <li
+            key={month}
+            className="grid grid-cols-[5rem_1fr_4rem] items-center gap-2 text-xs"
+          >
+            <time dateTime={month} className="font-mono text-muted-foreground">
+              {month}
+            </time>
+            <span aria-hidden="true" className="relative block h-2 bg-muted">
+              <span className="absolute inset-y-0 left-1/2 border-l border-muted-foreground/30" />
+              <span
+                className={`absolute inset-y-0 ${net < 0 ? 'bg-destructive' : 'bg-profit'}`}
+                style={{
+                  width: `${(Math.abs(net) / scale) * 50}%`,
+                  ...(net < 0 ? { right: '50%' } : { left: '50%' }),
+                }}
+              />
+            </span>
+            <span
+              className={`text-right font-mono tabular-nums ${resultTone(net)}`}
+            >
+              {signedResult(net)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function StrategyLabel({ timeframe }: { timeframe: BacktestTimeframe }) {
+  const tone =
+    timeframe === '5m'
+      ? 'text-strategy-five bg-strategy-five/10'
+      : timeframe === '15m'
+        ? 'text-strategy-fifteen bg-strategy-fifteen/10'
+        : 'text-muted-foreground bg-muted';
+  return (
+    <span
+      className={`inline-block rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold ${tone}`}
+    >
+      {timeframe}
+    </span>
+  );
+}
+
+function WorkspaceLoading({ kind }: { kind: 'chart' | 'table' }) {
+  return (
+    <div className="surface space-y-3 p-5" aria-busy="true">
+      <span className="sr-only">
+        Loading {kind === 'chart' ? 'performance' : 'entries'}
+      </span>
+      <div className="workspace-skeleton h-5 w-40" />
+      {kind === 'chart' ? (
+        <div className="workspace-skeleton h-64 sm:h-80" />
+      ) : (
+        [1, 2, 3, 4].map((row) => (
+          <div key={row} className="workspace-skeleton h-9 w-full" />
+        ))
+      )}
+    </div>
+  );
+}
+
+function DateRangeFilter({
+  value,
+  onChange,
+}: {
+  value: DateRange;
+  onChange: (range: DateRange) => void;
+}) {
+  const fieldId = useId();
+  const today = londonToday();
+  const periods = [
+    { id: '1m', label: '1M' },
+    { id: '3m', label: '3M' },
+    { id: '6m', label: '6M' },
+    { id: 'ytd', label: 'YTD' },
+  ] as const;
+  const hasRange = Boolean(value.from || value.to);
+  return (
+    <fieldset className="flex min-w-0 flex-wrap items-end gap-2 rounded-lg border border-border bg-card p-2">
+      <legend className="sr-only">Date range</legend>
+      <div className="flex flex-wrap gap-1">
+        {periods.map(({ id, label }) => {
+          const range = periodRange(today, id);
+          return (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={range.from === value.from && range.to === value.to}
+              className="workspace-section rounded-md px-2.5 py-2 text-xs font-medium"
+              onClick={() => onChange(range)}
+            >
+              {label}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          aria-pressed={!hasRange}
+          className="workspace-section rounded-md px-2.5 py-2 text-xs font-medium"
+          onClick={() => onChange(allDates)}
+        >
+          All time
+        </button>
+      </div>
+      <label
+        htmlFor={`${fieldId}-from`}
+        className="grid min-w-0 gap-1 text-xs text-muted-foreground"
+      >
+        From
+        <Input
+          id={`${fieldId}-from`}
+          type="date"
+          value={value.from}
+          max={value.to || undefined}
+          onChange={(event) => onChange({ ...value, from: event.target.value })}
+        />
+      </label>
+      <label
+        htmlFor={`${fieldId}-to`}
+        className="grid min-w-0 gap-1 text-xs text-muted-foreground"
+      >
+        Through
+        <Input
+          id={`${fieldId}-to`}
+          type="date"
+          value={value.to}
+          min={value.from || undefined}
+          onChange={(event) => onChange({ ...value, to: event.target.value })}
+        />
+      </label>
+      {hasRange && (
+        <Button size="sm" variant="ghost" onClick={() => onChange(allDates)}>
+          Reset dates
+        </Button>
+      )}
+      {value.from && value.to && value.from > value.to && (
+        <p className="basis-full text-xs text-destructive">
+          Start date must be on or before the end date.
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function compareBacktestEntries(a: SavedBacktest, b: SavedBacktest) {
+  return (
+    a.backtestDate.localeCompare(b.backtestDate) ||
+    Date.parse(a.createdAt) - Date.parse(b.createdAt)
+  );
 }
 
 function signedResult(value: number, digits = 1) {
@@ -712,36 +1256,6 @@ function Metric({
       <p className="mt-1 text-[10px] text-muted-foreground">{detail}</p>
     </article>
   );
-}
-function performanceStats(results: number[]) {
-  const net = results.reduce((sum, result) => sum + result, 0);
-  const grossProfit = results.reduce(
-    (sum, result) => sum + Math.max(result, 0),
-    0,
-  );
-  const grossLoss = Math.abs(
-    results.reduce((sum, result) => sum + Math.min(result, 0), 0),
-  );
-  let equity = 0;
-  let peak = 0;
-  let maxDrawdown = 0;
-  results.forEach((result) => {
-    equity += result;
-    peak = Math.max(peak, equity);
-    maxDrawdown = Math.max(maxDrawdown, peak - equity);
-  });
-  return {
-    net,
-    expectancy: results.length ? net / results.length : null,
-    profitFactor:
-      grossLoss > 0
-        ? grossProfit / grossLoss
-        : grossProfit > 0
-          ? Infinity
-          : null,
-    maxDrawdown,
-    recoveryFactor: maxDrawdown > 0 ? net / maxDrawdown : null,
-  };
 }
 
 function longestUnderwaterRun(results: number[]) {
@@ -1170,6 +1684,7 @@ function Backtesting({
   const reward = backtestReward(timeframe);
   const [backtestTab, setBacktestTab] = useState<BacktestTab>('log');
   const [backtestYear, setBacktestYear] = useState('all');
+  const [backtestRange, setBacktestRange] = useState<DateRange>(allDates);
   const [historyOutcome, setHistoryOutcome] = useState('all');
   const [resultRInput, setResultRInput] = useState<'-1' | '2' | '3'>(
     reward === 2 ? '2' : '3',
@@ -1203,6 +1718,7 @@ function Backtesting({
 
   const save = async (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (saveState === 'saving') return;
     setSaveState('saving');
     try {
       const formData = new FormData();
@@ -1223,7 +1739,15 @@ function Backtesting({
       const nextDate = editingId
         ? manilaToday()
         : nextCalendarDate(backtestDate);
-      setBacktests(await fetchBacktests());
+      try {
+        setBacktests(await fetchBacktests());
+      } catch {
+        toast.add({
+          title: 'Backtest saved',
+          description:
+            'History could not refresh. Reload to see the saved entry.',
+        });
+      }
       setCalendarMonth(nextDate.slice(0, 7));
       resetEditor(nextDate);
       setSaveState('saved');
@@ -1294,8 +1818,10 @@ function Backtesting({
   const analyticsYears = availableYears(
     backtests.map((item) => item.backtestDate),
   );
-  const filteredBacktests = backtests.filter((item) =>
-    isInYear(item.backtestDate, backtestYear),
+  const filteredBacktests = backtests.filter(
+    (item) =>
+      isInYear(item.backtestDate, backtestYear) &&
+      inDateRange(item.backtestDate, backtestRange),
   );
   const historyEntries =
     historyOutcome === 'all'
@@ -1363,16 +1889,18 @@ function Backtesting({
         backtestTab === 'heatmap' ||
         backtestTab === 'history' ||
         backtestTab === 'risk-sizing') && (
-        <YearFilter
+        <WorkspaceFilters
           value={backtestYear}
           years={analyticsYears}
           onChange={setBacktestYear}
+          range={backtestRange}
+          onRangeChange={setBacktestRange}
         />
       )}
       {backtestTab === 'risk-sizing' && (
         <BacktestRiskSizing backtests={filteredBacktests} loading={loading} />
       )}
-      {backtestTab === 'analytics' && (
+      {backtestTab === 'analytics' && !loading && (
         <div className="metric-strip mb-5 grid grid-cols-2 xl:grid-cols-4">
           <BacktestStat
             label="Total trades"
@@ -1413,7 +1941,10 @@ function Backtesting({
           }}
         />
       )}
-      {backtestTab === 'analytics' && (
+      {backtestTab === 'analytics' && loading && (
+        <WorkspaceLoading kind="chart" />
+      )}
+      {backtestTab === 'analytics' && !loading && (
         <div className="premium-enter space-y-4">
           <BacktestEquityCurve
             backtests={filteredBacktests}
@@ -2145,12 +2676,15 @@ function CombinedBacktesting({
 }) {
   const [tab, setTab] = useState<CombinedBacktestTab>('analytics');
   const [year, setYear] = useState('all');
+  const [range, setRange] = useState<DateRange>(allDates);
   const [calendarMonth, setCalendarMonth] = useState(() =>
     manilaToday().slice(0, 7),
   );
   const years = availableYears(backtests.map((item) => item.backtestDate));
-  const filteredBacktests = backtests.filter((item) =>
-    isInYear(item.backtestDate, year),
+  const filteredBacktests = backtests.filter(
+    (item) =>
+      isInYear(item.backtestDate, year) &&
+      inDateRange(item.backtestDate, range),
   );
   const chronologicalBacktests = filteredBacktests.toSorted(
     (a, b) =>
@@ -2200,6 +2734,11 @@ function CombinedBacktesting({
   }[] = [
     { value: 'calendar', label: 'Calendar', icon: CalendarDays },
     { value: 'analytics', label: 'Analytics', icon: BarChart3 },
+    {
+      value: 'comparison',
+      label: 'Compare strategies',
+      icon: GitCompareArrows,
+    },
     { value: 'heatmap', label: 'Monthly Heatmap', icon: CalendarDays },
     { value: 'drawdown', label: 'Drawdown Lab', icon: TrendingDown },
     { value: 'risk-sizing', label: 'Risk Sizing', icon: ShieldCheck },
@@ -2219,11 +2758,24 @@ function CombinedBacktesting({
         onChange={setTab}
       />
       {(tab === 'analytics' ||
+        tab === 'comparison' ||
         tab === 'heatmap' ||
         tab === 'drawdown' ||
         tab === 'risk-sizing') && (
-        <YearFilter value={year} years={years} onChange={setYear} />
+        <WorkspaceFilters
+          value={year}
+          years={years}
+          onChange={setYear}
+          range={range}
+          onRangeChange={setRange}
+        />
       )}
+      {tab === 'comparison' &&
+        (loading ? (
+          <WorkspaceLoading kind="chart" />
+        ) : (
+          <StrategyComparison entries={chronologicalBacktests} />
+        ))}
       {tab === 'calendar' && (
         <CalendarWorkspace
           backtests={backtests}
@@ -2233,7 +2785,8 @@ function CombinedBacktesting({
           mode="combined"
         />
       )}
-      {tab === 'analytics' && (
+      {tab === 'analytics' && loading && <WorkspaceLoading kind="chart" />}
+      {tab === 'analytics' && !loading && (
         <div className="premium-enter space-y-4">
           <div className="metric-strip grid grid-cols-2 xl:grid-cols-3">
             <BacktestStat
@@ -2361,6 +2914,244 @@ function CombinedBacktesting({
     </>
   );
 }
+const comparisonLines = [
+  { key: 'five', name: '5m', color: 'var(--strategy-five)' },
+  { key: 'fifteen', name: '15m', color: 'var(--strategy-fifteen)' },
+  { key: 'combined', name: 'Combined', color: 'var(--strategy-combined)' },
+] as const;
+
+function StrategyComparison({ entries }: { entries: SavedBacktest[] }) {
+  const [visible, setVisible] = useState({
+    five: true,
+    fifteen: true,
+    combined: true,
+  });
+  const [group, setGroup] = useState<'month' | 'year'>('month');
+  const points = useMemo(() => strategySeries(entries), [entries]);
+  const groups = new Map<string, { five: number; fifteen: number }>();
+  for (const entry of entries) {
+    const period = entry.backtestDate.slice(0, group === 'month' ? 7 : 4);
+    const total = groups.get(period) ?? { five: 0, fifteen: 0 };
+    if (entry.timeframe === '5m') total.five += entry.resultR;
+    if (entry.timeframe === '15m') total.fifteen += entry.resultR;
+    groups.set(period, total);
+  }
+  const rows = (['5m', '15m', 'Combined'] as const).map((name) => {
+    const slice = entries.filter(
+      (entry) => name === 'Combined' || entry.timeframe === name,
+    );
+    const results = slice.map((entry) => entry.resultR);
+    const stats = performanceStats(results);
+    const streaks = longestOutcomeStreaks(
+      results.map((r) => (r > 0 ? 'Win' : r < 0 ? 'Loss' : 'Breakeven')),
+    );
+    return { name, count: results.length, stats, streaks };
+  });
+  if (!entries.length)
+    return (
+      <section className="surface p-8 text-center">
+        <h2 className="text-base font-semibold">
+          No matching strategy entries
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Reset the date filters or log backtests to compare results.
+        </p>
+      </section>
+    );
+  return (
+    <div className="space-y-4">
+      <section className="surface min-w-0 p-4 sm:p-6">
+        <h2 className="text-base font-semibold">Strategy equity comparison</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          The horizontal axis follows the saved entries in date order. Combined
+          adds every logged 5m and 15m result, including separate entries on the
+          same day.
+        </p>
+        <div
+          className="my-4 flex flex-wrap gap-2"
+          aria-label="Visible equity series"
+        >
+          {comparisonLines.map(({ key, name, color }) => (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={visible[key]}
+              className="workspace-section rounded-lg border border-border px-3 py-2 text-sm"
+              onClick={() =>
+                setVisible((current) => ({ ...current, [key]: !current[key] }))
+              }
+            >
+              <span
+                className="mr-2 inline-block size-2 rounded-full"
+                style={{ backgroundColor: color }}
+              />
+              {name}
+            </button>
+          ))}
+        </div>
+        {Object.values(visible).some(Boolean) ? (
+          <div className="h-64 min-w-0 sm:h-96">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <ResearchLineChart
+                data={points}
+                margin={{ right: 12, top: 8 }}
+                accessibilityLayer
+              >
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                <XAxis
+                  dataKey="entry"
+                  stroke="var(--muted-foreground)"
+                  tick={{ fontSize: 11 }}
+                  minTickGap={24}
+                />
+                <YAxis
+                  width={48}
+                  stroke="var(--muted-foreground)"
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={(r) => `${r}R`}
+                />
+                <ReferenceLine
+                  y={0}
+                  stroke="var(--muted-foreground)"
+                  strokeDasharray="3 4"
+                />
+                <ChartTooltip
+                  labelFormatter={(label) => {
+                    const index = Number(label);
+                    return index > 0 && entries[index - 1]
+                      ? `Entry ${index} · ${formatBacktestDate(entries[index - 1].backtestDate)}`
+                      : 'Start';
+                  }}
+                  formatter={(value) => signedResult(Number(value))}
+                  contentStyle={{
+                    background: 'var(--popover)',
+                    borderColor: 'var(--border)',
+                    borderRadius: 8,
+                    color: 'var(--foreground)',
+                  }}
+                />
+                {comparisonLines.map(
+                  ({ key, name, color }) =>
+                    visible[key] && (
+                      <Line
+                        key={key}
+                        type="linear"
+                        dataKey={key}
+                        name={name}
+                        stroke={color}
+                        strokeWidth={2}
+                        dot={false}
+                        isAnimationActive={false}
+                      />
+                    ),
+                )}
+              </ResearchLineChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <p className="py-16 text-center text-sm text-muted-foreground">
+            Select a series to see the equity curve.
+          </p>
+        )}
+      </section>
+      <section className="surface overflow-x-auto">
+        <table className="min-w-[38rem] w-full text-left text-sm">
+          <caption className="px-4 py-3 text-left text-base font-semibold">
+            Strategy metrics
+          </caption>
+          <thead className="bg-muted text-xs text-muted-foreground">
+            <tr>
+              {[
+                'Strategy',
+                'Trades',
+                'Net',
+                'Expectancy',
+                'Max drawdown',
+                'Win streak',
+                'Loss streak',
+              ].map((name) => (
+                <th key={name} scope="col" className="px-3 py-2">
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border font-mono text-xs">
+            {rows.map(({ name, count, stats, streaks }) => (
+              <tr key={name}>
+                <th scope="row" className="px-3 py-3">
+                  {name === 'Combined' ? (
+                    name
+                  ) : (
+                    <StrategyLabel timeframe={name} />
+                  )}
+                </th>
+                <td className="px-3">{count}</td>
+                <td className={`px-3 ${resultTone(stats.net)}`}>
+                  {signedResult(stats.net)}
+                </td>
+                <td className="px-3">
+                  {stats.expectancy === null
+                    ? '—'
+                    : signedResult(stats.expectancy, 2)}
+                </td>
+                <td className="px-3">{stats.maxDrawdown.toFixed(1)}R</td>
+                <td className="px-3">{streaks.wins}</td>
+                <td className="px-3">{streaks.losses}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section className="surface overflow-x-auto">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-4">
+          <h2 className="text-base font-semibold">Period results</h2>
+          <select
+            aria-label="Group strategy results"
+            className="workspace-select"
+            value={group}
+            onChange={(event) =>
+              setGroup(event.target.value === 'year' ? 'year' : 'month')
+            }
+          >
+            <option value="month">Monthly</option>
+            <option value="year">Annual</option>
+          </select>
+        </div>
+        <table className="w-full text-left text-sm">
+          <thead className="bg-muted text-xs text-muted-foreground">
+            <tr>
+              {['Period', '5m', '15m', 'Combined'].map((name) => (
+                <th key={name} scope="col" className="px-3 py-2">
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border font-mono text-xs">
+            {Array.from(groups)
+              .reverse()
+              .map(([period, result]) => (
+                <tr key={period}>
+                  <th scope="row" className="px-3 py-2">
+                    {period}
+                  </th>
+                  <td className="px-3">{signedResult(result.five)}</td>
+                  <td className="px-3">{signedResult(result.fifteen)}</td>
+                  <td
+                    className={`px-3 ${resultTone(result.five + result.fifteen)}`}
+                  >
+                    {signedResult(result.five + result.fifteen)}
+                  </td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+
 type DrawdownScenario = {
   key: string;
   label: string;
@@ -3846,6 +4637,10 @@ function EquityCurveCard({
               {selected.drawdown.toFixed(1)}R
             </p>
           </div>
+          <div className="mt-2 flex justify-between gap-2 font-mono text-xs text-muted-foreground">
+            <span>{formatBacktestDate(dates[0])}</span>
+            <span>{formatBacktestDate(dates.at(-1)!)}</span>
+          </div>
         </>
       ) : (
         <p className="mt-5 grid min-h-36 place-items-center border-t border-border text-sm text-muted-foreground">
@@ -3923,6 +4718,34 @@ function BacktestStat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+function WorkspaceFilters({
+  range,
+  onRangeChange,
+  ...year
+}: React.ComponentProps<typeof YearFilter> & {
+  range: DateRange;
+  onRangeChange: (range: DateRange) => void;
+}) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end gap-2">
+      <YearFilter {...year} />
+      <DateRangeFilter value={range} onChange={onRangeChange} />
+      {(year.value !== 'all' || range.from || range.to) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            year.onChange('all');
+            onRangeChange(allDates);
+          }}
+        >
+          Reset filters
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function YearFilter({
   value,
   years,
@@ -3933,7 +4756,7 @@ function YearFilter({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="mb-5 flex justify-end">
+    <div className="flex justify-end">
       <div className="flex w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 sm:w-auto">
         <Label className="shrink-0 text-xs text-muted-foreground">Period</Label>
         <Select
@@ -3980,6 +4803,7 @@ function Journal({
 }) {
   const [journalTab, setJournalTab] = useState<JournalTab>('analytics');
   const [journalYear, setJournalYear] = useState('all');
+  const [journalRange, setJournalRange] = useState<DateRange>(allDates);
   const [journalDate, setJournalDate] = useState(londonToday);
   const [calendarMonth, setCalendarMonth] = useState(() =>
     londonToday().slice(0, 7),
@@ -3989,8 +4813,10 @@ function Journal({
   const [deleteTarget, setDeleteTarget] = useState<SavedTrade | null>(null);
   const [deleting, setDeleting] = useState(false);
   const analyticsYears = availableYears(trades.map((item) => item.tradeDate));
-  const filteredTrades = trades.filter((item) =>
-    isInYear(item.tradeDate, journalYear),
+  const filteredTrades = trades.filter(
+    (item) =>
+      isInYear(item.tradeDate, journalYear) &&
+      inDateRange(item.tradeDate, journalRange),
   );
   const completed = filteredTrades.filter((item) => item.outcome !== null);
   const wins = completed.filter((item) => item.outcome === 'Win').length;
@@ -4086,11 +4912,13 @@ function Journal({
         tradeCount={trades.length}
         onChange={setJournalTab}
       />
-      {journalTab === 'analytics' ? (
-        <YearFilter
+      {journalTab !== 'calendar' ? (
+        <WorkspaceFilters
           value={journalYear}
           years={analyticsYears}
           onChange={setJournalYear}
+          range={journalRange}
+          onRangeChange={setJournalRange}
         />
       ) : null}
       {journalTab === 'calendar' ? (
@@ -4107,7 +4935,10 @@ function Journal({
           }}
         />
       ) : null}
-      {journalTab === 'analytics' ? (
+      {journalTab === 'analytics' && loading && (
+        <WorkspaceLoading kind="chart" />
+      )}
+      {journalTab === 'analytics' && !loading ? (
         <>
           <div className="metric-strip mb-4 grid grid-cols-2 xl:grid-cols-4">
             <Metric
@@ -4247,7 +5078,12 @@ function Journal({
       ) : null}
       {journalTab === 'trades' ? (
         <LiveTradeHistory
-          trades={trades}
+          trades={filteredTrades}
+          allTradeCount={trades.length}
+          onResetPeriod={() => {
+            setJournalYear('all');
+            setJournalRange(allDates);
+          }}
           loading={loading}
           onAdd={() => openTrade()}
           onComplete={setCompleteTarget}
@@ -4320,12 +5156,16 @@ function JournalTabs({
 
 function LiveTradeHistory({
   trades,
+  allTradeCount,
+  onResetPeriod,
   loading,
   onAdd,
   onComplete,
   onDelete,
 }: {
   trades: SavedTrade[];
+  allTradeCount: number;
+  onResetPeriod: () => void;
   loading: boolean;
   onAdd: () => void;
   onComplete: (trade: SavedTrade) => void;
@@ -4336,10 +5176,36 @@ function LiveTradeHistory({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [strategyFilter, setStrategyFilter] = useState('all');
   const [outcomeFilter, setOutcomeFilter] = useState('all');
-  const visibleTrades = trades.filter(
-    (trade) =>
-      (strategyFilter === 'all' || strategyFilter === trade.timeframe) &&
-      (outcomeFilter === 'all' || outcomeFilter === (trade.outcome ?? 'Open')),
+  const [sort, setSort] = useState('newest');
+  const [page, setPage] = useState(0);
+  const pageSize = 30;
+  const sortedTrades = trades
+    .filter(
+      (trade) =>
+        (strategyFilter === 'all' || strategyFilter === trade.timeframe) &&
+        (outcomeFilter === 'all' ||
+          outcomeFilter === (trade.outcome ?? 'Open')),
+    )
+    .toSorted((a, b) => {
+      const dateOrder =
+        b.tradeDate.localeCompare(a.tradeDate) ||
+        b.tradeTime.localeCompare(a.tradeTime) ||
+        Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      if (sort === 'best' || sort === 'worst') {
+        if (Boolean(a.outcome) !== Boolean(b.outcome))
+          return a.outcome ? -1 : 1;
+        return (
+          (sort === 'best' ? b.resultR - a.resultR : a.resultR - b.resultR) ||
+          dateOrder
+        );
+      }
+      return sort === 'oldest' ? -dateOrder : dateOrder;
+    });
+  const pageCount = Math.max(1, Math.ceil(sortedTrades.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visibleTrades = sortedTrades.slice(
+    currentPage * pageSize,
+    (currentPage + 1) * pageSize,
   );
   const selected =
     visibleTrades.find((trade) => trade.id === selectedId) ??
@@ -4371,7 +5237,7 @@ function LiveTradeHistory({
           <p className="text-xs text-muted-foreground">
             {loading
               ? 'Loading…'
-              : `${visibleTrades.length} of ${trades.length} entries`}
+              : `${sortedTrades.length} of ${allTradeCount} entries`}
           </p>
         </header>
         {!loading && trades.length > 0 && (
@@ -4380,7 +5246,10 @@ function LiveTradeHistory({
               Strategy
               <select
                 value={strategyFilter}
-                onChange={(event) => setStrategyFilter(event.target.value)}
+                onChange={(event) => {
+                  setStrategyFilter(event.target.value);
+                  setPage(0);
+                }}
                 className="workspace-select"
               >
                 <option value="all">All strategies</option>
@@ -4392,7 +5261,10 @@ function LiveTradeHistory({
               Result
               <select
                 value={outcomeFilter}
-                onChange={(event) => setOutcomeFilter(event.target.value)}
+                onChange={(event) => {
+                  setOutcomeFilter(event.target.value);
+                  setPage(0);
+                }}
                 className="workspace-select"
               >
                 <option value="all">All results</option>
@@ -4402,6 +5274,22 @@ function LiveTradeHistory({
                 <option value="Breakeven">Breakeven</option>
               </select>
             </label>
+            <label className="grid gap-1 text-xs font-medium">
+              Sort
+              <select
+                value={sort}
+                className="workspace-select"
+                onChange={(event) => {
+                  setSort(event.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="best">Highest R</option>
+                <option value="worst">Lowest R</option>
+              </select>
+            </label>
             {(strategyFilter !== 'all' || outcomeFilter !== 'all') && (
               <Button
                 variant="ghost"
@@ -4409,6 +5297,7 @@ function LiveTradeHistory({
                 onClick={() => {
                   setStrategyFilter('all');
                   setOutcomeFilter('all');
+                  setPage(0);
                 }}
               >
                 Clear filters
@@ -4417,95 +5306,111 @@ function LiveTradeHistory({
           </div>
         )}
         {loading ? (
-          <div className="grid min-h-52 place-items-center">
-            <Activity className="size-4 animate-spin text-primary" />
-            <span className="sr-only">Loading trades</span>
-          </div>
+          <WorkspaceLoading kind="table" />
         ) : visibleTrades.length ? (
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">Live trades, newest first</caption>
-            <thead className="bg-muted/35 text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-medium sm:px-6">
-                  Trade
-                </th>
-                <th
-                  scope="col"
-                  className="hidden px-3 py-3 font-medium sm:table-cell"
-                >
-                  Strategy
-                </th>
-                <th scope="col" className="px-3 py-3 font-medium">
-                  Result
-                </th>
-                <th
-                  scope="col"
-                  className="px-4 py-3 text-right font-medium sm:px-6"
-                >
-                  <span className="sr-only">Review</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {visibleTrades.map((trade) => (
-                <tr
-                  key={trade.id}
-                  className={`transition-colors hover:bg-muted/40 ${wide && selected?.id === trade.id ? 'bg-accent/65' : ''}`}
-                >
-                  <th scope="row" className="px-4 py-3 font-medium sm:px-6">
-                    <button
-                      type="button"
-                      aria-label={`Review ${trade.timeframe} trade on ${formatBacktestDate(trade.tradeDate)} at ${trade.tradeTime}`}
-                      aria-haspopup={wide ? undefined : 'dialog'}
-                      aria-pressed={
-                        wide ? selected?.id === trade.id : undefined
-                      }
-                      onClick={() => selectTrade(trade.id)}
-                      className="rounded-sm text-left hover:text-primary"
-                    >
-                      <span className="block">
-                        {formatBacktestDate(trade.tradeDate)}
-                      </span>
-                      <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                        {trade.tradeTime} · {trade.direction}
-                        <span className="sm:hidden"> · {trade.timeframe}</span>
-                      </span>
-                    </button>
+          <div className="max-h-[37rem] overflow-auto">
+            <table className="w-full text-left text-sm">
+              <caption className="sr-only">Live trades</caption>
+              <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-medium sm:px-6">
+                    Trade
                   </th>
-                  <td className="hidden px-3 py-3 sm:table-cell">
-                    <Badge variant="outline">{trade.timeframe}</Badge>
-                  </td>
-                  <td
-                    className={`whitespace-nowrap px-3 py-3 font-mono text-sm font-medium tabular-nums ${resultTone(trade.outcome ? trade.resultR : undefined)}`}
+                  <th
+                    scope="col"
+                    className="hidden px-3 py-3 font-medium sm:table-cell"
                   >
-                    {trade.outcome ? (
-                      signedResult(trade.resultR)
-                    ) : (
-                      <span className="font-sans text-xs text-muted-foreground">
-                        Open
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right sm:px-6">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Open trade details for ${trade.tradeTime}`}
-                      aria-haspopup={wide ? undefined : 'dialog'}
-                      onClick={() => selectTrade(trade.id)}
-                    >
-                      <ChevronRight />
-                    </Button>
-                  </td>
+                    Strategy
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-medium">
+                    Result
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-4 py-3 text-right font-medium sm:px-6"
+                  >
+                    <span className="sr-only">Review</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {visibleTrades.map((trade) => (
+                  <tr
+                    key={trade.id}
+                    className={`transition-colors hover:bg-muted/40 ${wide && selected?.id === trade.id ? 'bg-accent/65' : ''}`}
+                  >
+                    <th scope="row" className="px-4 py-3 font-medium sm:px-6">
+                      <button
+                        type="button"
+                        aria-label={`Review ${trade.timeframe} trade on ${formatBacktestDate(trade.tradeDate)} at ${trade.tradeTime}`}
+                        aria-haspopup={wide ? undefined : 'dialog'}
+                        aria-pressed={
+                          wide ? selected?.id === trade.id : undefined
+                        }
+                        onClick={() => selectTrade(trade.id)}
+                        className="rounded-sm text-left hover:text-primary"
+                      >
+                        <span className="block">
+                          {formatBacktestDate(trade.tradeDate)}
+                        </span>
+                        <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                          {trade.tradeTime} · {trade.direction}
+                          <span className="sm:hidden">
+                            {' '}
+                            · {trade.timeframe}
+                          </span>
+                        </span>
+                      </button>
+                    </th>
+                    <td className="hidden px-3 py-3 sm:table-cell">
+                      <StrategyLabel timeframe={trade.timeframe} />
+                    </td>
+                    <td
+                      className={`whitespace-nowrap px-3 py-3 font-mono text-sm font-medium tabular-nums ${resultTone(trade.outcome ? trade.resultR : undefined)}`}
+                    >
+                      {trade.outcome ? (
+                        signedResult(trade.resultR)
+                      ) : (
+                        <span className="font-sans text-xs text-muted-foreground">
+                          Open
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right sm:px-6">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Open trade details for ${trade.tradeTime}`}
+                        aria-haspopup={wide ? undefined : 'dialog'}
+                        onClick={() => selectTrade(trade.id)}
+                      >
+                        <ChevronRight />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : trades.length ? (
           <p className="px-5 py-12 text-center text-sm text-muted-foreground">
             No trades match these filters.
           </p>
+        ) : allTradeCount > 0 ? (
+          <div className="p-6 text-center">
+            <p className="text-sm text-muted-foreground">
+              No live trades in this period.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-3"
+              onClick={onResetPeriod}
+            >
+              Reset dates
+            </Button>
+          </div>
         ) : (
           <div className="px-5 py-12 text-center">
             <BookOpenCheck className="mx-auto size-6 text-primary" />
@@ -4515,6 +5420,35 @@ function LiveTradeHistory({
             </p>
             <Button size="sm" className="mt-4" onClick={onAdd}>
               <Plus /> Add trade
+            </Button>
+          </div>
+        )}
+        {pageCount > 1 && (
+          <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={currentPage === 0}
+              onClick={() => {
+                setPage(currentPage - 1);
+                setMobileOpen(false);
+              }}
+            >
+              Previous
+            </Button>
+            <span>
+              Page {currentPage + 1} of {pageCount}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={currentPage + 1 === pageCount}
+              onClick={() => {
+                setPage(currentPage + 1);
+                setMobileOpen(false);
+              }}
+            >
+              Next
             </Button>
           </div>
         )}
@@ -4734,11 +5668,13 @@ function CompleteTradeDialog({
   const [postImage, setPostImage] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const submitLock = useRef(false);
   const outcome =
     resultR === String(reward) ? 'Win' : resultR === '-1' ? 'Loss' : null;
   const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!trade || !outcome) return;
+    if (!trade || !outcome || submitLock.current) return;
+    submitLock.current = true;
     setSaving(true);
     setError('');
     const payload = new FormData();
@@ -4746,24 +5682,40 @@ function CompleteTradeDialog({
     if (outcome !== 'Loss') payload.set('maePips', maePips);
     payload.set('notes', notes);
     if (postImage) payload.set('postImage', postImage);
-    const response = await fetch(`/api/trades/${trade.id}`, {
-      method: 'PATCH',
-      body: payload,
-    });
-    if (!response.ok) {
-      const body = (await response.json().catch(() => ({}))) as {
-        error?: string;
-      };
-      setError(body.error ?? 'Unable to complete this trade');
+    try {
+      const response = await fetch(`/api/trades/${trade.id}`, {
+        method: 'PATCH',
+        body: payload,
+      });
+      if (!response.ok) {
+        setError(
+          response.status === 401
+            ? 'Your session expired. Sign in again before saving.'
+            : response.status === 400
+              ? 'Check the outcome, MAE and optional image.'
+              : 'Unable to save this result. Try again.',
+        );
+        return;
+      }
+      await onSaved();
+      toast.add({ title: 'Trade result saved', type: 'success' });
+      onOpenChange(false);
+    } catch {
+      setError(
+        'The connection was interrupted. Check Trade History before trying again.',
+      );
+    } finally {
+      submitLock.current = false;
       setSaving(false);
-      return;
     }
-    await onSaved();
-    setSaving(false);
-    onOpenChange(false);
   };
   return (
-    <Dialog open={Boolean(trade)} onOpenChange={onOpenChange}>
+    <Dialog
+      open={Boolean(trade)}
+      onOpenChange={(open) => {
+        if (!saving) onOpenChange(open);
+      }}
+    >
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-[640px]">
         <DialogHeader>
           <DialogTitle>
@@ -4901,52 +5853,81 @@ function TradeDialog({
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const submitLock = useRef(false);
+  const requestClose = (nextOpen: boolean) => {
+    if (nextOpen || saving) return;
+    if (touched || imageFile) setConfirmDiscard(true);
+    else onOpenChange(false);
+  };
   const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitLock.current) return;
+    submitLock.current = true;
     setSaving(true);
     setError('');
     const payload = new FormData();
     Object.entries(form).forEach(([key, value]) => payload.set(key, value));
     if (imageFile) payload.set('image', imageFile);
-    const response = await fetch('/api/trades', {
-      method: 'POST',
-      body: payload,
-    });
-    if (!response.ok) {
-      const body = (await response.json().catch(() => ({}))) as {
-        error?: string;
-      };
-      setError(body.error ?? 'Unable to save this trade');
+    try {
+      const response = await fetch('/api/trades', {
+        method: 'POST',
+        body: payload,
+      });
+      if (!response.ok) {
+        setError(
+          response.status === 401
+            ? 'Your session expired. Sign in again before saving.'
+            : response.status === 400
+              ? 'Check your date, time and optional image, then try again.'
+              : 'Unable to save this trade. Please try again.',
+        );
+        return;
+      }
+      await onSaved();
+      toast.add({ title: 'Trade logged', type: 'success' });
+      onOpenChange(false);
+    } catch {
+      setError(
+        'The connection was interrupted. Check Trade History before trying again.',
+      );
+    } finally {
+      submitLock.current = false;
       setSaving(false);
-      return;
     }
-    await onSaved();
-    setSaving(false);
-    onOpenChange(false);
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-[680px]">
-        <DialogHeader>
-          <DialogTitle>Add live trade</DialogTitle>
-          <DialogDescription>
+    <Sheet open={open} onOpenChange={requestClose}>
+      <SheetContent
+        side="right"
+        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[36rem]"
+      >
+        <SheetHeader className="border-b border-border p-5 pr-14">
+          <SheetTitle>Log live trade</SheetTitle>
+          <SheetDescription>
             GBPUSD · London session · choose the 5m or 15m strategy
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={save} className="space-y-5">
+          </SheetDescription>
+        </SheetHeader>
+        <form
+          onSubmit={save}
+          onChange={() => setTouched(true)}
+          className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5"
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Strategy">
               <Select
                 value={form.timeframe}
-                onValueChange={(value) =>
-                  value &&
+                onValueChange={(value) => {
+                  if (!value) return;
+                  setTouched(true);
                   setForm({
                     ...form,
                     timeframe: value as '5m' | '15m',
-                  })
-                }
+                  });
+                }}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger aria-label="Strategy" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -4958,12 +5939,13 @@ function TradeDialog({
             <Field label="Direction">
               <Select
                 value={form.direction}
-                onValueChange={(value) =>
-                  value &&
-                  setForm({ ...form, direction: value as 'Buy' | 'Sell' })
-                }
+                onValueChange={(value) => {
+                  if (!value) return;
+                  setTouched(true);
+                  setForm({ ...form, direction: value as 'Buy' | 'Sell' });
+                }}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger aria-label="Direction" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -4976,6 +5958,7 @@ function TradeDialog({
               <Input
                 required
                 type="date"
+                aria-label="Trade date (London)"
                 value={form.tradeDate}
                 onChange={(event) =>
                   setForm({ ...form, tradeDate: event.target.value })
@@ -4986,6 +5969,7 @@ function TradeDialog({
               <Input
                 required
                 type="time"
+                aria-label="Trade time (London)"
                 value={form.tradeTime}
                 onChange={(event) =>
                   setForm({ ...form, tradeTime: event.target.value })
@@ -5017,6 +6001,7 @@ function TradeDialog({
           </Field>
           <Field label="Trade notes">
             <Textarea
+              aria-label="Trade notes"
               maxLength={5000}
               rows={5}
               placeholder="Why you entered, what you saw, execution mistakes, and what to repeat next time…"
@@ -5026,12 +6011,16 @@ function TradeDialog({
               }
             />
           </Field>
-          {error ? <p className="text-xs text-destructive">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => requestClose(false)}
               disabled={saving}
             >
               Cancel
@@ -5041,8 +6030,30 @@ function TradeDialog({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+        <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Discard this trade draft?</AlertDialogTitle>
+              <AlertDialogDescription>
+                The entry and its screenshot have not been saved.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep editing</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                onClick={() => {
+                  setConfirmDiscard(false);
+                  onOpenChange(false);
+                }}
+              >
+                Discard draft
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </SheetContent>
+    </Sheet>
   );
 }
 type OutcomeAnalyticsRow = {
@@ -5259,46 +6270,40 @@ function BinaryResultField({
   reward?: 2 | 3;
 }) {
   const fieldId = useId().replaceAll(':', '');
-  const winId = `${fieldId}-win`;
-  const lossId = `${fieldId}-loss`;
-  const winValue = reward === 2 ? '2' : '3';
+  const options = [
+    {
+      value: reward === 2 ? '2' : '3',
+      title: `+${reward}R`,
+      label: 'Win',
+      tone: 'win',
+    },
+    { value: '-1', title: '-1R', label: 'Loss', tone: 'loss' },
+  ] as const;
   return (
-    <Field label={label}>
-      <div className="grid grid-cols-2 gap-3" aria-label="Trade result">
-        <input
-          id={winId}
-          className="sr-only"
-          type="radio"
-          name={`${fieldId}-result`}
-          value={winValue}
-          checked={value === winValue}
-          onChange={() => onChange(winValue)}
-        />
-        <label
-          htmlFor={winId}
-          className={`result-choice result-choice-win ${value === winValue ? 'is-active' : ''}`}
-        >
-          <span className="text-lg font-semibold">+{reward}R</span>
-          <span className="text-[10px] uppercase tracking-[.16em]">Win</span>
-        </label>
-        <input
-          id={lossId}
-          className="sr-only"
-          type="radio"
-          name={`${fieldId}-result`}
-          value="-1"
-          checked={value === '-1'}
-          onChange={() => onChange('-1')}
-        />
-        <label
-          htmlFor={lossId}
-          className={`result-choice result-choice-loss ${value === '-1' ? 'is-active' : ''}`}
-        >
-          <span className="text-lg font-semibold">-1R</span>
-          <span className="text-[10px] uppercase tracking-[.16em]">Loss</span>
-        </label>
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium">{label}</legend>
+      <div className="grid grid-cols-2 gap-3">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className={`result-choice result-choice-${option.tone} ${value === option.value ? 'is-active' : ''}`}
+          >
+            <input
+              className="result-choice-input"
+              type="radio"
+              name={`${fieldId}-result`}
+              value={option.value}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+            />
+            <span className="font-mono text-lg font-semibold">
+              {option.title}
+            </span>
+            <span className="text-xs">{option.label}</span>
+          </label>
+        ))}
       </div>
-    </Field>
+    </fieldset>
   );
 }
 function AccountDialog({

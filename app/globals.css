@@ -28,6 +28,10 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
+  --color-profit: var(--profit);
+  --color-strategy-five: var(--strategy-five);
+  --color-strategy-fifteen: var(--strategy-fifteen);
+  --color-strategy-combined: var(--strategy-combined);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
@@ -53,8 +57,8 @@ body {
 }
 
 :root {
-  --background: #f7f7f4;
-  --foreground: #11172b;
+  --background: #f6f7f9;
+  --foreground: #182233;
   --card: #ffffff;
   --card-foreground: #11172b;
   --popover: #ffffff;
@@ -63,10 +67,14 @@ body {
   --primary-foreground: #ffffff;
   --secondary: #bdb2ff;
   --secondary-foreground: #352f62;
-  --muted: #eceefe;
-  --muted-foreground: #68728f;
-  --accent: #eeebff;
-  --accent-foreground: #352f62;
+  --muted: #edf0f5;
+  --muted-foreground: #53627a;
+  --accent: #e9effb;
+  --accent-foreground: #244888;
+  --profit: #146c43;
+  --strategy-five: #235ec8;
+  --strategy-fifteen: #7146b4;
+  --strategy-combined: #147469;
   --destructive: oklch(0.577 0.245 27.325);
   --border: rgb(36 53 91 / 11%);
   --input: rgb(36 53 91 / 15%);
@@ -76,8 +84,8 @@ body {
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.75rem;
-  --sidebar: #fbfbff;
+  --radius: 0.5rem;
+  --sidebar: #eef1f6;
   --sidebar-foreground: #11172b;
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
@@ -88,22 +96,26 @@ body {
 }
 
 .dark {
-  --background: #090f1f;
-  --foreground: #f0f3ff;
-  --card: #131d34;
-  --card-foreground: #f0f3ff;
-  --popover: #17223c;
-  --popover-foreground: #f0f3ff;
-  --primary: #3a86ff;
+  --background: #0b0f19;
+  --foreground: #f1f5f9;
+  --card: #121926;
+  --card-foreground: #f1f5f9;
+  --popover: #182131;
+  --popover-foreground: #f1f5f9;
+  --primary: #6aa5ff;
   --primary-foreground: #071124;
   --secondary: #bdb2ff;
   --secondary-foreground: #11172b;
-  --muted: #1b2543;
-  --muted-foreground: #9fa9c8;
-  --accent: #29264c;
-  --accent-foreground: #e3ddff;
+  --muted: #1c2638;
+  --muted-foreground: #a4b2c6;
+  --accent: #1c3150;
+  --accent-foreground: #bad7ff;
+  --profit: #52d889;
+  --strategy-five: #6aa5ff;
+  --strategy-fifteen: #bda3ff;
+  --strategy-combined: #53d2be;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
+  --border: #232d3e;
   --input: oklch(1 0 0 / 15%);
   --ring: #3a86ff80;
   --chart-1: oklch(0.87 0 0);
@@ -111,7 +123,7 @@ body {
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: #080d1b;
+  --sidebar: #090d16;
   --sidebar-foreground: #f0f3ff;
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.985 0 0);
@@ -135,8 +147,7 @@ body {
 
 @layer components {
   .surface {
-    @apply rounded-2xl border border-border bg-card;
-    box-shadow: 0 8px 24px rgb(19 30 60 / 6%);
+    @apply rounded-xl border border-border bg-card;
     transition:
       border-color 220ms ease,
       box-shadow 220ms ease,
@@ -144,15 +155,33 @@ body {
   }
 
   .workspace-heading {
-    background: linear-gradient(
-      110deg,
-      color-mix(in srgb, var(--primary) 8%, var(--card)),
-      var(--card) 72%
-    );
+    background: var(--card);
   }
 
   .login-brand {
-    background: linear-gradient(135deg, var(--sidebar), transparent);
+    background-color: var(--sidebar);
+    background-image:
+      linear-gradient(to right, var(--border) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .workspace-main {
+    min-width: 0;
+  }
+  @media (min-width: 1024px) {
+    .workspace-main {
+      padding-left: var(--rail-width);
+      transition: padding-left 180ms ease;
+    }
+    .workspace-rail {
+      width: var(--rail-width);
+      transition: width 180ms ease;
+    }
+  }
+
+  .workspace-skeleton {
+    @apply animate-pulse rounded-md bg-muted motion-reduce:animate-none;
   }
 
   .workspace-section {
@@ -233,6 +262,16 @@ body {
     pointer-events: none;
     position: relative;
     z-index: 1;
+  }
+
+  .result-choice > .result-choice-input {
+    @apply absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0;
+    pointer-events: auto;
+  }
+
+  .result-choice:has(:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
 
   .result-choice:hover {
