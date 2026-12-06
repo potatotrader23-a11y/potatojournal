@@ -37,6 +37,7 @@ export async function GET() {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return Response.json(
         {
+          code: 'news_file_missing',
           error: 'Historical news has not been imported for this installation.',
         },
         { status: 503 },

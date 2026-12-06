@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { allDates, type DateRange } from '@/lib/journal-analytics';
 import {
   announcementKey,
+  acquiredCoverage,
   coverageLabels,
   newsCalendar,
   timestampLabels,
@@ -17,6 +18,7 @@ import {
   researchTrades,
   type ResearchStrategy,
 } from '@/lib/research';
+import { validateNews } from '@/lib/news-validation';
 import { NewsPerformance, NewsSimulator } from './news-performance';
 import {
   cell,
@@ -36,6 +38,13 @@ const tabs = [
   'Exclusion simulator',
 ] as const;
 type Tab = (typeof tabs)[number];
+const localNewsKey = 'potato-journal:gbpusd-news:v1';
+
+function parseNewsExport(text: string): NewsEvent[] {
+  const events: unknown = JSON.parse(text);
+  validateNews(events);
+  return events.sort((a, b) => a.release_date.localeCompare(b.release_date));
+}
 type NewsData = { events: NewsEvent[]; coverage: NewsCoverage };
 export type EventActions = {
   analyze: (event: NewsEvent) => void;
@@ -459,6 +468,10 @@ export default function NewsIntelligence({
   const [tab, setTab] = useState<Tab>('Overview');
   const [data, setData] = useState<NewsData | null>(null);
   const [error, setError] = useState('');
+  const [needsImport, setNeedsImport] = useState(false);
+  const [browserCopy, setBrowserCopy] = useState(false);
+  const [storageNotice, setStorageNotice] = useState('');
+  const [importing, setImporting] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [range, setRange] = useState<DateRange>(allDates);
   const [strategy, setStrategy] = useState<ResearchStrategy>('combined');
@@ -474,6 +487,23 @@ export default function NewsIntelligence({
         });
         const body = await response.json();
         if (controller.signal.aborted) return;
+        if (body.code === 'news_file_missing') {
+          setNeedsImport(true);
+          let stored: string | null = null;
+          try {
+            stored = localStorage.getItem(localNewsKey);
+          } catch {
+            // Storage can be disabled while the current session can still import.
+          }
+          if (stored) {
+            setData({
+              events: parseNewsExport(stored),
+              coverage: acquiredCoverage,
+            });
+            setBrowserCopy(true);
+          }
+          return;
+        }
         if (!response.ok)
           throw new Error(
             body.error ?? 'Could not load the economic calendar.',
@@ -491,6 +521,42 @@ export default function NewsIntelligence({
     void load();
     return () => controller.abort();
   }, [attempt]);
+  async function importFile(file: File) {
+    setImporting(true);
+    setError('');
+    setStorageNotice('');
+    try {
+      if (file.size > 3_000_000)
+        throw new Error('Choose the full GBPUSD JSON export under 3 MB.');
+      const events = parseNewsExport(await file.text());
+      if (
+        events.length !== 1607 ||
+        events.filter((event) => event.within_trading_session === true)
+          .length !== 108
+      ) {
+        throw new Error(
+          'Choose gbpusd_high_impact_2023_present.json, the full 1,607-event export.',
+        );
+      }
+      try {
+        localStorage.setItem(localNewsKey, JSON.stringify(events));
+      } catch {
+        setStorageNotice(
+          'Browser storage is unavailable. The import will last until you leave or reload this page.',
+        );
+      }
+      setData({ events, coverage: acquiredCoverage });
+      setBrowserCopy(true);
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : 'Could not read this file.',
+      );
+    } finally {
+      setImporting(false);
+    }
+  }
   const calendar = useMemo(
     () => newsCalendar(data?.events ?? [], data?.coverage),
     [data],
@@ -533,7 +599,34 @@ export default function NewsIntelligence({
           backtests.
         </p>
       </header>
-      {error ? (
+      {needsImport && !data ? (
+        <Panel
+          title="Import historical news"
+          note="Choose gbpusd_high_impact_2023_present.json from Downloads/GBPUSD_News_Data. The file remains in this browser."
+        >
+          <div className="max-w-xl">
+            <Field label="GBPUSD news JSON">
+              <input
+                type="file"
+                accept=".json,application/json"
+                disabled={importing}
+                className={inputClass + ' py-2'}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = '';
+                  if (file) void importFile(file);
+                }}
+              />
+            </Field>
+            {error && (
+              <p className="mt-2 text-sm text-destructive" role="alert">
+                {error}
+              </p>
+            )}
+            {importing && <output>Validating historical events…</output>}
+          </div>
+        </Panel>
+      ) : error ? (
         <Panel title="Economic news unavailable">
           <p role="alert">{error}</p>
           <Button
@@ -551,6 +644,30 @@ export default function NewsIntelligence({
         <output>Loading historical economic releases…</output>
       ) : (
         <>
+          {browserCopy && tab === 'Overview' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+              <p>
+                {storageNotice || 'Historical dataset saved in this browser.'}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  try {
+                    localStorage.removeItem(localNewsKey);
+                  } catch {
+                    // The browser may have disabled persistent storage.
+                  }
+                  setData(null);
+                  setBrowserCopy(false);
+                  setStorageNotice('');
+                  setTab('Overview');
+                }}
+              >
+                Remove browser copy
+              </Button>
+            </div>
+          )}
           <fieldset
             className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2"
 
