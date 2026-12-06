@@ -10,7 +10,7 @@ import {
   EyeOff,
   Activity,
   LockKeyhole,
-  ShieldCheck,
+  CalendarDays,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -124,12 +124,12 @@ export function LoginForm({
           </p>
           <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground">
             Track live execution alongside your 5m and 15m backtests, with
-            charts, notes, and risk sizing in one workspace.
+            charts, notes, and calendar views in one workspace.
           </p>
           <div className="mt-10 grid max-w-xl grid-cols-3 gap-3">
             {[
               { Icon: Activity, label: 'Live journal' },
-              { Icon: ShieldCheck, label: 'Risk sizing' },
+              { Icon: CalendarDays, label: 'Trade calendar' },
               { Icon: BarChart3, label: 'Backtesting' },
             ].map(({ Icon, label }) => (
               <div

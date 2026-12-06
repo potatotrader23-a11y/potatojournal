@@ -47,7 +47,6 @@ import {
   Sun,
   Target,
   Trash2,
-  TrendingDown,
   TrendingUp,
   WalletCards,
 } from 'lucide-react';
@@ -70,7 +69,6 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
-import { riskPathCount, simulateBacktestRisk } from '@/lib/backtest-risk';
 import { Badge } from '@/components/ui/badge';
 import {
   AlertDialog,
@@ -176,15 +174,8 @@ type BacktestTab =
   | 'analytics'
   | 'weekdays'
   | 'heatmap'
-  | 'history'
-  | 'risk-sizing';
-type CombinedBacktestTab =
-  | 'calendar'
-  | 'analytics'
-  | 'comparison'
-  | 'heatmap'
-  | 'drawdown'
-  | 'risk-sizing';
+  | 'history';
+type CombinedBacktestTab = 'calendar' | 'analytics' | 'comparison' | 'heatmap';
 type JournalTab = 'trades' | 'calendar' | 'analytics';
 const manilaToday = () =>
   new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -1270,16 +1261,6 @@ function longestUnderwaterRun(results: number[]) {
   return longestRun;
 }
 
-function seededRandom(seed: number) {
-  let value = seed >>> 0;
-  return () => {
-    value += 0x6d2b79f5;
-    let next = value;
-    next = Math.imul(next ^ (next >>> 15), next | 1);
-    next ^= next + Math.imul(next ^ (next >>> 7), next | 61);
-    return ((next ^ (next >>> 14)) >>> 0) / 4294967296;
-  };
-}
 function formatRatio(value: number | null) {
   if (value === null) return '—';
   if (!Number.isFinite(value)) return '∞';
@@ -1885,8 +1866,7 @@ function Backtesting({
       {(backtestTab === 'analytics' ||
         backtestTab === 'weekdays' ||
         backtestTab === 'heatmap' ||
-        backtestTab === 'history' ||
-        backtestTab === 'risk-sizing') && (
+        backtestTab === 'history') && (
         <WorkspaceFilters
           value={backtestYear}
           years={analyticsYears}
@@ -1894,9 +1874,6 @@ function Backtesting({
           range={backtestRange}
           onRangeChange={setBacktestRange}
         />
-      )}
-      {backtestTab === 'risk-sizing' && (
-        <BacktestRiskSizing backtests={filteredBacktests} loading={loading} />
       )}
       {backtestTab === 'analytics' && !loading && (
         <div className="metric-strip mb-5 grid grid-cols-2 xl:grid-cols-4">
@@ -2424,247 +2401,6 @@ function Backtesting({
     </>
   );
 }
-function BacktestRiskSizing({
-  backtests,
-  combined = false,
-  loading,
-}: {
-  backtests: SavedBacktest[];
-  combined?: boolean;
-  loading: boolean;
-}) {
-  const dateFieldId = useId();
-  const [drawdownLimit, setDrawdownLimit] = useState(8);
-  const [breachLimit, setBreachLimit] = useState(5);
-  const [horizon, setHorizon] = useState(60);
-  const [costR, setCostR] = useState(0);
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-
-  const invalidDates = Boolean(from && to && from > to);
-  const sample = useMemo(
-    () =>
-      backtests.filter(
-        ({ backtestDate }) =>
-          (!from || backtestDate >= from) && (!to || backtestDate <= to),
-      ),
-    [backtests, from, to],
-  );
-  const result = useMemo(
-    () =>
-      simulateBacktestRisk(sample, {
-        combined,
-        horizon,
-        drawdownLimit,
-        costR,
-        random: seededRandom(73021),
-      }),
-    [sample, combined, horizon, drawdownLimit, costR],
-  );
-  const fiveMinuteCount = combined
-    ? sample.filter((trade) => trade.timeframe === '5m').length
-    : 0;
-  const thinSample =
-    sample.length < 30 ||
-    result.days < 20 ||
-    (combined &&
-      (fiveMinuteCount < 10 || sample.length - fiveMinuteCount < 10));
-  const passing = result.scenarios.findLast(
-    (scenario) => scenario.breachRate <= breachLimit,
-  );
-  const suggested = !thinSample && result.netR > 0 ? passing : undefined;
-  const percentage = (value: number) => `${value.toFixed(2)}%`;
-  const controls = [
-    {
-      label: 'Max drawdown (%)',
-      value: drawdownLimit,
-      change: setDrawdownLimit,
-      options: [3, 5, 8, 10, 15, 20],
-    },
-    {
-      label: 'Max breach chance (%)',
-      value: breachLimit,
-      change: setBreachLimit,
-      options: [1, 2, 5, 10, 20],
-    },
-    {
-      label: 'Horizon (logged trade days)',
-      value: horizon,
-      change: setHorizon,
-      options: [20, 60, 120, 250],
-    },
-    {
-      label: 'Estimated costs per trade (R)',
-      value: costR,
-      change: setCostR,
-      options: [0, 0.02, 0.05, 0.1, 0.2],
-    },
-  ];
-
-  return (
-    <section
-      className="surface space-y-5 p-4 sm:p-6"
-      aria-label="Backtest risk sizing"
-    >
-      <div>
-        <h2 className="text-base font-semibold">Risk per trade</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Compare position risk as a percentage of account equity against your
-          drawdown limit.
-        </p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {controls.map(({ label, value, change, options }) => (
-          <label key={label} className="grid gap-2 text-xs font-medium">
-            {label}
-            <select
-              className="workspace-select h-10"
-              value={value}
-              onChange={(event) => change(Number(event.target.value))}
-            >
-              {options.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
-        <label
-          htmlFor={`${dateFieldId}-from`}
-          className="grid gap-2 text-xs font-medium"
-        >
-          From date
-          <Input
-            id={`${dateFieldId}-from`}
-            type="date"
-            value={from}
-            onChange={(event) => setFrom(event.target.value)}
-          />
-        </label>
-        <label
-          htmlFor={`${dateFieldId}-to`}
-          className="grid gap-2 text-xs font-medium"
-        >
-          Through date
-          <Input
-            id={`${dateFieldId}-to`}
-            type="date"
-            value={to}
-            onChange={(event) => setTo(event.target.value)}
-          />
-        </label>
-      </div>
-      {loading ? (
-        <output className="block text-sm text-muted-foreground">
-          Loading backtests…
-        </output>
-      ) : invalidDates ? (
-        <output className="block text-sm text-muted-foreground">
-          Choose a from date on or before the through date.
-        </output>
-      ) : !sample.length ? (
-        <output className="block text-sm text-muted-foreground">
-          No backtests match this date range.
-        </output>
-      ) : (
-        <>
-          <div className="metric-strip grid sm:grid-cols-3" aria-live="polite">
-            <BacktestStat
-              label="Highest tested risk within limits"
-              value={suggested ? percentage(suggested.risk) : '—'}
-            />
-            <BacktestStat
-              label="Simulated breach chance"
-              value={suggested ? percentage(suggested.breachRate) : '—'}
-            />
-            <BacktestStat
-              label={`Sample · ${result.days} logged days`}
-              value={`${sample.length} trades`}
-            />
-          </div>
-          {thinSample ? (
-            <p className="text-sm text-muted-foreground">
-              A sizing estimate needs at least 30 trades across 20 logged days
-              {combined
-                ? ', including at least 10 trades from each strategy'
-                : ''}
-              . You can still compare scenarios below.
-            </p>
-          ) : result.netR <= 0 ? (
-            <p className="text-sm text-muted-foreground">
-              The sample has no positive net result after costs and same-day
-              risk allocation. No size is suggested.
-            </p>
-          ) : !passing ? (
-            <p className="text-sm text-muted-foreground">
-              Every tested risk size exceeds the selected breach chance.
-            </p>
-          ) : null}
-          {combined && (
-            <p className="text-sm text-muted-foreground">
-              Sample mix · {fiveMinuteCount} 5m trades and{' '}
-              {sample.length - fiveMinuteCount} 15m trades.
-              {suggested &&
-                ` At ${percentage(suggested.risk)} per setup, the shared open-risk cap is ${percentage(2 * suggested.risk)} before costs.`}
-            </p>
-          )}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[360px] text-left text-sm">
-              <caption className="sr-only">
-                Drawdown scenarios by risk per trade
-              </caption>
-              <thead className="text-xs text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-2 py-2">
-                    Risk per trade
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    Breach chance
-                  </th>
-                  <th scope="col" className="px-2 py-2">
-                    95th-percentile drawdown
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.scenarios.map((scenario) => (
-                  <tr
-                    key={scenario.risk}
-                    className={`border-t border-border ${scenario === suggested ? 'bg-primary/10 font-semibold' : ''}`}
-                  >
-                    <th scope="row" className="px-2 py-2 font-medium">
-                      {percentage(scenario.risk)}
-                    </th>
-                    <td className="px-2 py-2">
-                      {percentage(scenario.breachRate)}
-                      {scenario === suggested && (
-                        <span className="sr-only"> · highest passing size</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2">
-                      {percentage(scenario.drawdown95)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {riskPathCount.toLocaleString('en-US')} simulated paths resample
-            blocks of up to five consecutive logged trade days. Trades on the
-            same date share a budget of {combined ? 'two' : 'one'} risk unit
-            {combined ? 's' : ''}, divided evenly if the budget would be
-            exceeded. The model counts losses before wins within each date
-            because entry and exit times are unavailable. Estimates depend on
-            the selected history and costs.
-          </p>
-        </>
-      )}
-    </section>
-  );
-}
-
 function CombinedBacktesting({
   backtests,
   loading,
@@ -2738,8 +2474,6 @@ function CombinedBacktesting({
       icon: GitCompareArrows,
     },
     { value: 'heatmap', label: 'Monthly Heatmap', icon: CalendarDays },
-    { value: 'drawdown', label: 'Drawdown Lab', icon: TrendingDown },
-    { value: 'risk-sizing', label: 'Risk Sizing', icon: ShieldCheck },
   ];
 
   return (
@@ -2755,11 +2489,7 @@ function CombinedBacktesting({
         value={tab}
         onChange={setTab}
       />
-      {(tab === 'analytics' ||
-        tab === 'comparison' ||
-        tab === 'heatmap' ||
-        tab === 'drawdown' ||
-        tab === 'risk-sizing') && (
+      {(tab === 'analytics' || tab === 'comparison' || tab === 'heatmap') && (
         <WorkspaceFilters
           value={year}
           years={years}
@@ -2897,16 +2627,6 @@ function CombinedBacktesting({
             setCalendarMonth(month);
             setTab('calendar');
           }}
-        />
-      )}
-      {tab === 'drawdown' && (
-        <BacktestDrawdownLab backtests={filteredBacktests} />
-      )}
-      {tab === 'risk-sizing' && (
-        <BacktestRiskSizing
-          backtests={filteredBacktests}
-          combined
-          loading={loading}
         />
       )}
     </>
@@ -3150,314 +2870,6 @@ function StrategyComparison({ entries }: { entries: SavedBacktest[] }) {
   );
 }
 
-type DrawdownScenario = {
-  key: string;
-  label: string;
-  removedTrades: number;
-  removedNetR: number;
-  remainingTrades: number;
-  maxDrawdown: number;
-  longestLossStreak: number;
-  longestUnderwaterRun: number;
-  netR: number;
-  drawdownReduction: number;
-  streakReduction: number;
-};
-function BacktestDrawdownLab({ backtests }: { backtests: SavedBacktest[] }) {
-  const [rankingMetric, setRankingMetric] = useState<'drawdown' | 'streak'>(
-    'drawdown',
-  );
-  const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
-  const chronological = backtests.toSorted(
-    (a, b) =>
-      a.backtestDate.localeCompare(b.backtestDate) ||
-      Date.parse(a.createdAt) - Date.parse(b.createdAt),
-  );
-  const baselineResults = chronological.map((item) => item.resultR);
-  const baselineStats = performanceStats(baselineResults);
-  const baselineLossStreak = longestOutcomeStreaks(
-    chronological.map((item) =>
-      item.resultR > 0 ? 'Win' : item.resultR < 0 ? 'Loss' : 'Breakeven',
-    ),
-  ).losses;
-  const baselineUnderwaterRun = longestUnderwaterRun(baselineResults);
-  const monthKeys = [
-    ...new Set(chronological.map((item) => item.backtestDate.slice(0, 7))),
-  ].sort((a, b) => b.localeCompare(a));
-  const formatMonth = (key: string) =>
-    new Date(`${key}-01T00:00:00Z`).toLocaleDateString('en-US', {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
-  const scenarios: DrawdownScenario[] = monthKeys.map((key) => {
-    const removed = chronological.filter((item) =>
-      item.backtestDate.startsWith(key),
-    );
-    const remaining = chronological.filter(
-      (item) => !item.backtestDate.startsWith(key),
-    );
-    const remainingResults = remaining.map((item) => item.resultR);
-    const stats = performanceStats(remainingResults);
-    const longestLossStreak = longestOutcomeStreaks(
-      remaining.map((item) =>
-        item.resultR > 0 ? 'Win' : item.resultR < 0 ? 'Loss' : 'Breakeven',
-      ),
-    ).losses;
-    return {
-      key,
-      label: formatMonth(key),
-      removedTrades: removed.length,
-      removedNetR: removed.reduce((sum, item) => sum + item.resultR, 0),
-      remainingTrades: remaining.length,
-      maxDrawdown: stats.maxDrawdown,
-      longestLossStreak,
-      longestUnderwaterRun: longestUnderwaterRun(remainingResults),
-      netR: stats.net,
-      drawdownReduction: baselineStats.maxDrawdown - stats.maxDrawdown,
-      streakReduction: baselineLossStreak - longestLossStreak,
-    };
-  });
-  const rankedScenarios = scenarios.toSorted((a, b) =>
-    rankingMetric === 'drawdown'
-      ? b.drawdownReduction - a.drawdownReduction ||
-        b.streakReduction - a.streakReduction ||
-        b.netR - a.netR
-      : b.streakReduction - a.streakReduction ||
-        b.drawdownReduction - a.drawdownReduction ||
-        b.netR - a.netR,
-  );
-  const recommended = rankedScenarios[0];
-  const selected =
-    scenarios.find((scenario) => scenario.key === selectedMonth) ?? recommended;
-  const scenarioBacktests = selected
-    ? chronological.filter(
-        (item) => !item.backtestDate.startsWith(selected.key),
-      )
-    : chronological;
-  const selectedHelps = selected
-    ? selected.drawdownReduction > 0 || selected.streakReduction > 0
-    : false;
-  const retention = selected
-    ? (selected.remainingTrades / Math.max(chronological.length, 1)) * 100
-    : 0;
-  const formatEffect = (value: number, suffix: string) =>
-    `${value > 0 ? '−' : value < 0 ? '+' : ''}${Math.abs(value).toFixed(suffix === 'R' ? 1 : 0)}${suffix}`;
-
-  if (!backtests.length) {
-    return (
-      <section className="surface premium-enter p-6 text-center sm:p-10">
-        <TrendingDown className="mx-auto size-6 text-primary" />
-        <h2 className="mt-3 text-sm font-semibold">Drawdown Lab needs data</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Add 5m and 15m backtests first, then this lab can test every monthly
-          exclusion scenario.
-        </p>
-      </section>
-    );
-  }
-
-  return (
-    <div className="premium-enter space-y-4">
-      <section className="surface overflow-hidden p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <div className="flex items-center gap-2">
-              <TrendingDown className="size-4 text-primary" />
-              <h2 className="text-sm font-semibold">
-                Monthly exclusion simulator
-              </h2>
-            </div>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              This keeps your saved data intact and recalculates the combined 5m
-              + 15m sequence as if one specific calendar month never happened.
-            </p>
-          </div>
-          <div className="w-full sm:w-56">
-            <Label className="mb-2 block text-xs text-muted-foreground">
-              Rank months by
-            </Label>
-            <Select
-              value={rankingMetric}
-              onValueChange={(value) => {
-                if (value === 'drawdown' || value === 'streak') {
-                  setRankingMetric(value);
-                  setSelectedMonth(null);
-                }
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="drawdown">Drawdown reduction</SelectItem>
-                <SelectItem value="streak">Loss-streak reduction</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </section>
-
-      {selected ? (
-        <>
-          <section
-            className={`rounded-2xl border p-5 sm:p-6 ${selectedHelps ? 'border-emerald-500/25 bg-emerald-500/[.055]' : 'border-amber-500/25 bg-amber-500/[.055]'}`}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-muted-foreground">
-                  Historical answer
-                </p>
-                <h3 className="mt-1 text-lg font-semibold">
-                  {selectedHelps
-                    ? `Yes—excluding ${selected.label} improved at least one risk measure.`
-                    : `No—excluding ${selected.label} did not reduce either risk measure.`}
-                </h3>
-                <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-                  Maximum drawdown changes from{' '}
-                  {baselineStats.maxDrawdown.toFixed(1)}R to{' '}
-                  {selected.maxDrawdown.toFixed(1)}R; the longest losing streak
-                  changes from {baselineLossStreak} to{' '}
-                  {selected.longestLossStreak}. Net RR changes from{' '}
-                  {baselineStats.net > 0 ? '+' : ''}
-                  {baselineStats.net.toFixed(1)}R to{' '}
-                  {selected.netR > 0 ? '+' : ''}
-                  {selected.netR.toFixed(1)}R.
-                </p>
-              </div>
-              <Badge variant="outline">
-                {selected.removedTrades} entries excluded
-              </Badge>
-            </div>
-            <div className="mt-4 rounded-xl border border-amber-500/20 bg-background/50 p-3 text-[11px] leading-relaxed text-muted-foreground">
-              <strong className="text-foreground">
-                Use this as a clue, not a rule.
-              </strong>{' '}
-              Removing the worst month after seeing the results can overfit the
-              backtest. Validate any month filter on unseen data and check for a
-              real seasonal or execution reason before changing your plan.
-            </div>
-          </section>
-
-          <div className="metric-strip grid grid-cols-2 xl:grid-cols-4">
-            <BacktestStat
-              label="Maximum drawdown"
-              value={`${baselineStats.maxDrawdown.toFixed(1)}R → ${selected.maxDrawdown.toFixed(1)}R`}
-            />
-            <BacktestStat
-              label="Longest losing streak"
-              value={`${baselineLossStreak} → ${selected.longestLossStreak}`}
-            />
-            <BacktestStat
-              label="Longest underwater run"
-              value={`${baselineUnderwaterRun} → ${selected.longestUnderwaterRun} entries`}
-            />
-            <BacktestStat
-              label="Sample retained"
-              value={`${retention.toFixed(0)}%`}
-            />
-          </div>
-
-          <BacktestEquityCurve
-            backtests={scenarioBacktests}
-            title={`Scenario equity curve · without ${selected.label}`}
-            description={`Simulated combined curve after excluding ${selected.removedTrades} entries from ${selected.label}. Your saved backtests are unchanged.`}
-          />
-
-          <section className="surface overflow-hidden p-5 sm:p-6">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-semibold">
-                  Month-by-month impact ranking
-                </h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Select a month to inspect its scenario. The first row is the
-                  strongest result for the chosen ranking metric.
-                </p>
-              </div>
-              <div className="text-[10px] text-muted-foreground">
-                Baseline: {baselineStats.maxDrawdown.toFixed(1)}R drawdown ·{' '}
-                {baselineLossStreak} losses in a row
-              </div>
-            </div>
-            <div className="mt-4 space-y-2">
-              {rankedScenarios.map((scenario, index) => {
-                const active = selected.key === scenario.key;
-                return (
-                  <button
-                    key={scenario.key}
-                    type="button"
-                    onClick={() => setSelectedMonth(scenario.key)}
-                    className={`grid w-full gap-3 rounded-xl border p-3 text-left transition sm:grid-cols-[minmax(150px,1.3fr)_repeat(4,minmax(92px,1fr))] sm:items-center ${active ? 'border-primary/60 bg-primary/[.07] shadow-sm' : 'border-border hover:border-primary/35 hover:bg-muted/35'}`}
-                  >
-                    <span>
-                      <span className="flex items-center gap-2 text-sm font-semibold">
-                        {scenario.label}
-                        {index === 0 ? (
-                          <Badge variant="secondary">Best impact</Badge>
-                        ) : null}
-                      </span>
-                      <span className="mt-0.5 block text-[10px] text-muted-foreground">
-                        {scenario.removedTrades} entries · month net{' '}
-                        {scenario.removedNetR > 0 ? '+' : ''}
-                        {scenario.removedNetR.toFixed(1)}R
-                      </span>
-                    </span>
-                    <ScenarioValue
-                      label="DD effect"
-                      value={formatEffect(scenario.drawdownReduction, 'R')}
-                      positive={scenario.drawdownReduction > 0}
-                      negative={scenario.drawdownReduction < 0}
-                    />
-                    <ScenarioValue
-                      label="Streak effect"
-                      value={formatEffect(scenario.streakReduction, '')}
-                      positive={scenario.streakReduction > 0}
-                      negative={scenario.streakReduction < 0}
-                    />
-                    <ScenarioValue
-                      label="Scenario net"
-                      value={`${scenario.netR > 0 ? '+' : ''}${scenario.netR.toFixed(1)}R`}
-                    />
-                    <ScenarioValue
-                      label="Sample left"
-                      value={`${scenario.remainingTrades}`}
-                      negative={scenario.remainingTrades < 20}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        </>
-      ) : null}
-    </div>
-  );
-}
-function ScenarioValue({
-  label,
-  value,
-  positive = false,
-  negative = false,
-}: {
-  label: string;
-  value: string;
-  positive?: boolean;
-  negative?: boolean;
-}) {
-  return (
-    <span>
-      <span className="block text-[9px] uppercase tracking-wide text-muted-foreground">
-        {label}
-      </span>
-      <span
-        className={`mt-0.5 block text-sm font-semibold tabular-nums ${positive ? 'text-emerald-500' : negative ? 'text-destructive' : ''}`}
-      >
-        {value}
-      </span>
-    </span>
-  );
-}
 function BacktestTabs({
   value,
   historyCount,
@@ -3474,7 +2886,6 @@ function BacktestTabs({
     { value: 'weekdays', label: 'Weekdays', icon: BarChart3 },
     { value: 'heatmap', label: 'Monthly Heatmap', icon: CalendarDays },
     { value: 'history', label: 'History', icon: BookOpenCheck },
-    { value: 'risk-sizing', label: 'Risk Sizing', icon: ShieldCheck },
   ] as const;
 
   return (
