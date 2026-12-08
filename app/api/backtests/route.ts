@@ -7,7 +7,6 @@ import {
   cleanBacktestVariables,
   cleanResultR,
   parseVariables,
-  recordedResultR,
   validateBacktestImage,
 } from '@/lib/backtests';
 
@@ -69,7 +68,6 @@ export async function GET() {
         'resultR' in row.results
           ? Number(row.results.resultR) || 0
           : 0,
-      researchResultR: recordedResultR(row.results),
       imageUrl: signedImages[index],
       backtestDate: row.backtest_date,
       createdAt: row.created_at,

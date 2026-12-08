@@ -71,13 +71,3 @@ export function backtestImagePath(userId: string, image: File) {
         : 'jpg';
   return `${userId}/${crypto.randomUUID()}.${extension}`;
 }
-
-export function recordedResultR(results: unknown): number | null {
-  if (!results || typeof results !== 'object' || !('resultR' in results))
-    return null;
-  const value = results.resultR;
-  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim()))
-    return null;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}

@@ -1,28 +1,3 @@
-export function equityDrawdown(results: readonly number[]) {
-  let equity = 0;
-  let peak = 0;
-  let currentPeak = -1;
-  let depth = 0;
-  let peakIndex = -1;
-  let troughIndex = -1;
-  let recoveryIndex = -1;
-
-  results.forEach((result, index) => {
-    equity += result;
-    if (equity >= peak) {
-      if (troughIndex >= 0 && recoveryIndex < 0) recoveryIndex = index;
-      peak = equity;
-      currentPeak = index;
-    } else if (peak - equity > depth) {
-      depth = peak - equity;
-      peakIndex = currentPeak;
-      troughIndex = index;
-      recoveryIndex = -1;
-    }
-  });
-  return { depth, peakIndex, troughIndex, recoveryIndex };
-}
-
 export function performanceStats(results: number[]) {
   const net = results.reduce((sum, result) => sum + result, 0);
   const grossProfit = results.reduce(
@@ -32,7 +7,14 @@ export function performanceStats(results: number[]) {
   const grossLoss = Math.abs(
     results.reduce((sum, result) => sum + Math.min(result, 0), 0),
   );
-  const { depth: maxDrawdown } = equityDrawdown(results);
+  let equity = 0;
+  let peak = 0;
+  let maxDrawdown = 0;
+  results.forEach((result) => {
+    equity += result;
+    peak = Math.max(peak, equity);
+    maxDrawdown = Math.max(maxDrawdown, peak - equity);
+  });
   return {
     net,
     expectancy: results.length ? net / results.length : null,

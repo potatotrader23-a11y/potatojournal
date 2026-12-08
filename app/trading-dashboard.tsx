@@ -11,7 +11,6 @@ import {
   useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
-import dynamic from 'next/dynamic';
 import {
   CartesianGrid,
   Line,
@@ -53,7 +52,6 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { backtestReward, type BacktestTimeframe } from '@/lib/backtests';
-import { londonEntryInstant } from '@/lib/gbpusd-daily';
 import {
   allDates,
   inDateRange,
@@ -119,19 +117,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 
-const NewsIntelligence = dynamic(() => import('./news-intelligence'), {
-  loading: () => <output>Loading News Intelligence…</output>,
-});
-const AtrIntelligence = dynamic(() => import('./atr-intelligence'), {
-  loading: () => <output>Loading ATR Intelligence…</output>,
-});
-const AtrContext = dynamic(() =>
-  import('./atr-intelligence').then((module) => module.AtrContext),
-);
-
 type View =
-  | 'atr-intelligence'
-  | 'news-intelligence'
   | 'overview'
   | 'backtesting'
   | 'backtesting-15m'
@@ -157,7 +143,6 @@ type SavedBacktest = {
   instrument: 'GBPUSD' | 'ES1!';
   timeframe: BacktestTimeframe;
   resultR: number;
-  researchResultR: number | null;
   backtestDate: string;
   imageUrl: string | null;
   createdAt: string;
@@ -246,8 +231,6 @@ const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
     label: 'Combined Backtest',
     icon: BarChart3,
   },
-  { id: 'news-intelligence', label: 'News Intelligence', icon: CalendarDays },
-  { id: 'atr-intelligence', label: 'ATR Intelligence', icon: Activity },
 ];
 const money = (value: number, currency = 'USD') =>
   new Intl.NumberFormat('en-US', {
@@ -319,32 +302,6 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
   );
   const [backtestsLoading, setBacktestsLoading] = useState(true);
   const [trades, setTrades] = useState<SavedTrade[]>([]);
-  const liveVolatilitySample = useMemo(
-    () =>
-      trades
-        .filter(
-          (trade) =>
-            trade.instrument === 'GBPUSD' &&
-            trade.outcome &&
-            Number.isFinite(trade.resultR),
-        )
-        .map((trade) => ({
-          id: trade.id,
-          date: trade.tradeDate,
-          timeframe: trade.timeframe,
-          createdAt: trade.createdAt,
-          resultR: trade.resultR,
-          entryTimestamp: londonEntryInstant(trade.tradeDate, trade.tradeTime),
-        }))
-        .sort(
-          (a, b) =>
-            a.date.localeCompare(b.date) ||
-            (a.entryTimestamp ?? a.createdAt).localeCompare(
-              b.entryTimestamp ?? b.createdAt,
-            ),
-        ),
-    [trades],
-  );
   const [tradesLoading, setTradesLoading] = useState(true);
   const light = useSyncExternalStore(
     subscribeToTheme,
@@ -635,18 +592,15 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
           )}
           <div key={view} className="min-w-0">
             {view === 'overview' && (
-              <div className="space-y-5">
-                <Overview
-                  backtests={forexBacktests}
-                  trades={trades}
-                  loading={tradesLoading}
-                  backtestsLoading={backtestsLoading}
-                  onOpenJournal={() => changeView('journal')}
-                  onOpenBacktests={() => changeView('backtesting-combined')}
-                  onLogTrade={() => setLogOpen(true)}
-                />
-                <AtrContext backtests={forexBacktests} />
-              </div>
+              <Overview
+                backtests={forexBacktests}
+                trades={trades}
+                loading={tradesLoading}
+                backtestsLoading={backtestsLoading}
+                onOpenJournal={() => changeView('journal')}
+                onOpenBacktests={() => changeView('backtesting-combined')}
+                onLogTrade={() => setLogOpen(true)}
+              />
             )}
             {view === 'backtesting' && (
               <Backtesting
@@ -674,33 +628,12 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
                 loading={backtestsLoading}
               />
             )}
-            {view === 'news-intelligence' && (
-              <NewsIntelligence
-                backtests={forexBacktests}
-                loading={backtestsLoading}
-                unavailable={Boolean(loadErrors.backtests)}
-              />
-            )}
-            {view === 'atr-intelligence' && (
-              <AtrIntelligence
-                backtests={forexBacktests}
-                loading={backtestsLoading}
-                unavailable={Boolean(loadErrors.backtests)}
-                live={liveVolatilitySample}
-                refreshBacktests={async () =>
-                  setBacktests(await fetchBacktests())
-                }
-              />
-            )}
             {view === 'journal' && (
-              <div className="space-y-5">
-                <Journal
-                  trades={trades}
-                  loading={tradesLoading}
-                  onChanged={refreshLiveJournal}
-                />
-                <AtrContext backtests={forexBacktests} />
-              </div>
+              <Journal
+                trades={trades}
+                loading={tradesLoading}
+                onChanged={refreshLiveJournal}
+              />
             )}
           </div>
         </div>
@@ -4351,7 +4284,6 @@ function Journal({
       instrument: 'GBPUSD',
       timeframe: item.timeframe,
       resultR: item.resultR,
-      researchResultR: null,
       backtestDate: item.tradeDate,
       imageUrl: item.imageUrl,
       createdAt: item.createdAt,
