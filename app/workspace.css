@@ -57,17 +57,17 @@ body {
 }
 
 :root {
-  --background: #f6f7f9;
+  --background: #f7f5f1;
   --foreground: #182233;
   --card: #ffffff;
   --card-foreground: #11172b;
   --popover: #ffffff;
   --popover-foreground: #11172b;
-  --primary: #225ed2;
+  --primary: #1c55bb;
   --primary-foreground: #ffffff;
   --secondary: #bdb2ff;
   --secondary-foreground: #352f62;
-  --muted: #edf0f5;
+  --muted: #eeece7;
   --muted-foreground: #53627a;
   --accent: #e9effb;
   --accent-foreground: #244888;
@@ -75,7 +75,7 @@ body {
   --strategy-five: #235ec8;
   --strategy-fifteen: #7146b4;
   --strategy-combined: #147469;
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: #a62b4c;
   --border: rgb(36 53 91 / 11%);
   --input: rgb(36 53 91 / 15%);
   --ring: #3a86ff80;
@@ -85,7 +85,7 @@ body {
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.5rem;
-  --sidebar: #eef1f6;
+  --sidebar: #f1eee8;
   --sidebar-foreground: #11172b;
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
@@ -96,11 +96,11 @@ body {
 }
 
 .dark {
-  --background: #0b0f19;
+  --background: #0a1120;
   --foreground: #f1f5f9;
-  --card: #121926;
+  --card: #121c2e;
   --card-foreground: #f1f5f9;
-  --popover: #182131;
+  --popover: #18243a;
   --popover-foreground: #f1f5f9;
   --primary: #6aa5ff;
   --primary-foreground: #071124;
@@ -114,7 +114,7 @@ body {
   --strategy-five: #6aa5ff;
   --strategy-fifteen: #bda3ff;
   --strategy-combined: #53d2be;
-  --destructive: oklch(0.704 0.191 22.216);
+  --destructive: #ff829c;
   --border: #232d3e;
   --input: oklch(1 0 0 / 15%);
   --ring: #3a86ff80;
@@ -215,7 +215,7 @@ body {
   }
 
   .premium-enter {
-    animation: premium-enter 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: premium-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .result-choice {
@@ -271,7 +271,7 @@ body {
   .result-choice-win.is-active {
     border-color: rgb(16 185 129 / 48%);
     background: rgb(16 185 129 / 9%);
-    color: rgb(16 185 129);
+    color: var(--profit);
     box-shadow: 0 12px 30px rgb(16 185 129 / 10%);
   }
 
@@ -291,7 +291,7 @@ body {
   .equity-line {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    animation: equity-trace 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: equity-trace 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
   .app-canvas {
@@ -312,13 +312,11 @@ body {
 @keyframes premium-enter {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.995);
-    filter: blur(4px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
+    transform: translateY(0);
   }
 }
 
@@ -355,4 +353,188 @@ body {
       rgba(189, 178, 255, 0.08),
       transparent 32%
     );
+}
+
+[data-strategy='5m'] {
+  --strategy-color: var(--strategy-five);
+}
+
+[data-strategy='15m'] {
+  --strategy-color: var(--strategy-fifteen);
+}
+
+.workspace-nav-icon {
+  color: var(--strategy-color, currentColor);
+}
+
+fieldset[data-strategy] .workspace-section[aria-pressed='true'] {
+  color: var(--strategy-color);
+  background: color-mix(in srgb, var(--strategy-color) 15%, var(--card));
+  --tw-ring-color: color-mix(in srgb, var(--strategy-color) 30%, transparent);
+}
+
+.workspace-heading.is-featured {
+  background:
+    radial-gradient(
+      ellipse at top right,
+      color-mix(in srgb, var(--primary) 15%, transparent),
+      transparent 63%
+    ),
+    var(--card);
+}
+
+.equity-plot {
+  height: clamp(10rem, 23vh, 18rem);
+}
+
+.calendar-day {
+  transition: box-shadow 150ms ease;
+}
+
+.calendar-day:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--primary) 50%, transparent);
+}
+
+.calendar-day:focus-visible {
+  position: relative;
+  z-index: 11;
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.calendar-net {
+  font-size: clamp(0.625rem, 2.65vw, 0.875rem);
+}
+
+.history-table {
+  --history-date-width: 8rem;
+  min-width: 25rem;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.history-table th,
+.history-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.625rem;
+}
+
+.history-table thead th {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.history-table thead th:last-child {
+  width: 6.25rem;
+}
+
+.history-date,
+.history-result {
+  position: sticky;
+  z-index: 1;
+  white-space: nowrap;
+}
+
+.history-date {
+  left: 0;
+  width: var(--history-date-width);
+  font-weight: 600;
+}
+
+.history-result {
+  left: var(--history-date-width);
+  width: 4rem;
+  border-right: 1px solid var(--border);
+}
+
+.history-entry > * {
+  background: var(--card);
+  transition: background-color 150ms ease;
+}
+
+.history-entry:hover > *,
+.history-entry[data-selected] > * {
+  background: color-mix(
+    in srgb,
+    var(--strategy-color, var(--primary)) 10%,
+    var(--card)
+  );
+}
+
+.history-entry .history-date {
+  box-shadow: inset 2px 0 var(--strategy-color, var(--border));
+}
+
+.history-month th {
+  background: color-mix(in srgb, var(--muted) 65%, var(--card));
+  color: var(--muted-foreground);
+  padding-block: 0.35rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.history-month span {
+  position: sticky;
+  left: 0.625rem;
+}
+
+.history-thumbnail {
+  width: 3.5rem;
+  border-radius: 0.375rem;
+}
+
+.review-zoom {
+  position: absolute;
+  right: 0.375rem;
+  bottom: 0.375rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0.1875rem;
+  border-radius: 0.25rem;
+  background: rgb(9 15 28 / 80%);
+  color: white;
+}
+
+.history-thumbnail .review-zoom {
+  right: 0.125rem;
+  bottom: 0.125rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  padding: 0.125rem;
+}
+
+.screenshot-dialog {
+  width: 96dvw;
+  max-width: 100rem;
+  height: 94dvh;
+  grid-template-rows: minmax(0, 1fr);
+  isolation: isolate;
+}
+
+.screenshot-dialog [data-slot='dialog-close'] {
+  z-index: 1;
+  background: var(--popover);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+@media (max-width: 480px) {
+  .history-table {
+    --history-date-width: 6.75rem;
+  }
+
+  .calendar-net {
+    letter-spacing: -0.055em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-day,
+  .history-entry > * {
+    transition: none;
+  }
 }

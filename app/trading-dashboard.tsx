@@ -49,6 +49,8 @@ import {
   Trash2,
   TrendingUp,
   WalletCards,
+  X,
+  ZoomIn,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { backtestReward, type BacktestTimeframe } from '@/lib/backtests';
@@ -553,7 +555,7 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
         <div
           id="workspace-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-[2300px] scroll-mt-20 px-4 py-5 sm:px-6 lg:px-8"
+          className="mx-auto w-full max-w-[2300px] scroll-mt-20 px-4 py-4 sm:px-6 lg:px-8"
         >
           {(loadErrors.trades || loadErrors.backtests) && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
@@ -668,7 +670,7 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
                     setLogOpen(true);
                   }}
                 >
-                  <Plus /> Log trade
+                  <Plus /> Add trade
                 </CommandItem>
                 <CommandItem
                   onSelect={() => {
@@ -739,13 +741,20 @@ function WorkspaceNav({
             <button
               key={item.id}
               type="button"
+              data-strategy={
+                item.id === 'backtesting'
+                  ? '5m'
+                  : item.id === 'backtesting-15m'
+                    ? '15m'
+                    : undefined
+              }
               aria-current={view === item.id ? 'page' : undefined}
               aria-label={compact ? item.label : undefined}
               title={compact ? item.label : undefined}
               onClick={() => onView(item.id)}
               className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground aria-[current=page]:bg-primary/12 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
             >
-              <item.icon className="size-4 shrink-0" />
+              <item.icon className="workspace-nav-icon size-4 shrink-0" />
               {!compact && item.label}
             </button>
           ))}
@@ -847,18 +856,22 @@ function Overview({
   const research = backtests
     .filter((trade) => inDateRange(trade.backtestDate, range))
     .toSorted(compareBacktestEntries);
-  const source =
-    preference === 'live' || preference === 'backtests'
-      ? preference
-      : !loading &&
-          !trades.some((trade) => trade.outcome !== null) &&
-          backtests.length
-        ? 'backtests'
-        : 'live';
+  const source = preference === 'backtests' ? 'backtests' : 'live';
+  const emptyMessage = range.from || range.to ? 'No results in this period' : undefined;
   const isLive = source === 'live';
-  const pending = isLive
-    ? loading || (!preference && !trades.length && backtestsLoading)
-    : backtestsLoading;
+  const pending = isLive ? loading : backtestsLoading;
+  const openTrades = trades.filter((trade) => trade.outcome === null).length;
+  const londonDate = londonToday();
+  const thisMonth = londonDate.slice(0, 7);
+  const monthlyR = trades.reduce(
+    (total, trade) =>
+      trade.outcome &&
+      trade.tradeDate.startsWith(thisMonth) &&
+      trade.tradeDate <= londonDate
+        ? total + trade.resultR
+        : total,
+    0,
+  );
   const data = isLive ? live : research;
   const values = data.map((trade) => trade.resultR);
   const wins = isLive
@@ -867,30 +880,40 @@ function Overview({
   const stats = performanceStats(values);
   const metrics = [
     { label: 'Net R', value: signedResult(stats.net), tone: stats.net },
+    { label: 'Expectancy', value: signedResult(stats.expectancy ?? 0, 2) },
     {
       label: 'Win rate',
       value: `${((wins / Math.max(1, data.length)) * 100).toFixed(1)}%`,
     },
-    { label: 'Expectancy', value: signedResult(stats.expectancy ?? 0, 2) },
     { label: 'Max drawdown', value: `${stats.maxDrawdown.toFixed(1)}R` },
-    {
-      label: isLive ? 'Closed trades' : 'Backtest entries',
-      value: String(data.length),
-    },
-    { label: 'Profit factor', value: formatRatio(stats.profitFactor) },
   ];
   return (
     <div className="space-y-5">
       <PageHeading
         eyebrow="GBPUSD · London session"
         title="Trading overview"
+        featured
         description="Live execution and research performance for your 5m and 15m strategies."
         action={
           <Button onClick={onLogTrade}>
-            <Plus /> Log trade
+            <Plus /> Add trade
           </Button>
         }
       />
+      <div
+        className="metric-strip grid grid-cols-2"
+        aria-label="Live trading now"
+      >
+        <BacktestStat
+          label="Open live trades"
+          value={loading ? '—' : String(openTrades)}
+        />
+        <BacktestStat
+          label="Realized R this month"
+          value={loading ? '—' : signedResult(monthlyR)}
+          tone={monthlyR}
+        />
+      </div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex gap-1 rounded-lg border border-border bg-card p-1">
           {(
@@ -917,7 +940,7 @@ function Overview({
       ) : (
         <>
           <dl
-            className="metric-strip grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6"
+            className="metric-strip grid grid-cols-2 md:grid-cols-4"
             aria-label={isLive ? 'Live performance' : 'Backtest performance'}
           >
             {metrics.map(({ label, value, tone }) => (
@@ -933,93 +956,56 @@ function Overview({
               </div>
             ))}
           </dl>
-          {data.length ? (
-            <>
-              {isLive ? (
-                <LiveEquityCurve trades={live} />
-              ) : (
-                <BacktestEquityCurve
-                  backtests={research}
-                  title="Backtest equity curve"
-                  description="Cumulative R from saved 5m and 15m GBPUSD backtests in the selected period."
-                />
-              )}
-              <div className="grid items-start gap-4 xl:grid-cols-2">
-                <section className="surface overflow-hidden">
-                  <h2 className="border-b border-border px-4 py-3 text-base font-semibold">
-                    Recent {isLive ? 'live trades' : 'backtests'}
-                  </h2>
-                  <div className="divide-y divide-border">
-                    {data
-                      .slice(-5)
-                      .reverse()
-                      .map((entry) => (
-                        <div
-                          key={entry.id}
-                          className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
-                        >
-                          <span>
-                            {formatBacktestDate(
-                              'tradeDate' in entry
-                                ? entry.tradeDate
-                                : entry.backtestDate,
-                            )}{' '}
-                            <StrategyLabel timeframe={entry.timeframe} />
-                          </span>
-                          <span
-                            className={`font-mono ${resultTone(entry.resultR)}`}
-                          >
-                            {signedResult(entry.resultR)}
-                          </span>
-                        </div>
-                      ))}
-                  </div>
-                </section>
-                <MonthlyResults
-                  entries={data.map((entry) => ({
-                    date:
-                      'tradeDate' in entry
-                        ? entry.tradeDate
-                        : entry.backtestDate,
-                    resultR: entry.resultR,
-                  }))}
-                />
-              </div>
-            </>
+          {isLive ? (
+            <LiveEquityCurve trades={live} emptyMessage={emptyMessage} />
           ) : (
-            <section className="surface p-8 text-center">
-              <h2 className="text-base font-semibold">
-                {range.from || range.to
-                  ? 'No results in this period'
-                  : isLive
-                    ? 'No completed live trades yet'
-                    : 'No saved backtests yet'}
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {range.from || range.to
-                  ? 'Adjust the date range to find your entries.'
-                  : isLive
-                    ? 'Log and complete a trade to begin tracking live performance.'
-                    : 'Save a research entry to see your backtest results.'}
-              </p>
-              <Button
-                className="mt-4"
-                size="sm"
-                onClick={
-                  range.from || range.to
-                    ? () => setRange(allDates)
-                    : isLive
-                      ? onLogTrade
-                      : onOpenBacktests
-                }
-              >
-                {range.from || range.to
-                  ? 'Reset dates'
-                  : isLive
-                    ? 'Log trade'
-                    : 'Open backtesting'}
-              </Button>
-            </section>
+            <BacktestEquityCurve
+              backtests={research}
+              title="Backtest equity curve"
+              emptyMessage={emptyMessage}
+              description="Cumulative R from saved 5m and 15m GBPUSD backtests in the selected period."
+            />
+          )}
+          {data.length > 0 && (
+            <div className="grid items-start gap-4 xl:grid-cols-2">
+              <section className="surface overflow-hidden">
+                <h2 className="border-b border-border px-4 py-3 text-base font-semibold">
+                  Recent {isLive ? 'live trades' : 'backtests'}
+                </h2>
+                <div className="divide-y divide-border">
+                  {data
+                    .slice(-5)
+                    .reverse()
+                    .map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+                      >
+                        <span>
+                          {formatBacktestDate(
+                            'tradeDate' in entry
+                              ? entry.tradeDate
+                              : entry.backtestDate,
+                          )}{' '}
+                          <StrategyLabel timeframe={entry.timeframe} />
+                        </span>
+                        <span
+                          className={`font-mono ${resultTone(entry.resultR)}`}
+                        >
+                          {signedResult(entry.resultR)}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              </section>
+              <MonthlyResults
+                entries={data.map((entry) => ({
+                  date:
+                    'tradeDate' in entry ? entry.tradeDate : entry.backtestDate,
+                  resultR: entry.resultR,
+                }))}
+              />
+            </div>
           )}
         </>
       )}
@@ -1236,7 +1222,7 @@ function Metric({
           {label}
         </span>
         <Icon
-          className={`size-4 ${positive ? 'text-emerald-500' : 'text-primary'}`}
+          className={`size-4 ${positive ? 'text-profit' : 'text-primary'}`}
         />
       </div>
       <p className="mt-2 font-mono text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">
@@ -1594,7 +1580,7 @@ function Accounts({
                     {money(a.balance, a.currency)}
                   </p>
                   <p
-                    className={`mt-1 text-[11px] ${growth >= 0 ? 'text-emerald-500' : 'text-red-500'}`}
+                    className={`mt-1 text-[11px] ${growth >= 0 ? 'text-profit' : 'text-red-500'}`}
                   >
                     {growth >= 0 ? '+' : ''}
                     {growth.toFixed(2)}% since start
@@ -1843,9 +1829,6 @@ function Backtesting({
       resultR: item.resultR,
     })),
   );
-  const averageR = filteredBacktests.length
-    ? netR / filteredBacktests.length
-    : 0;
   const percentage = (count: number) =>
     filteredBacktests.length
       ? `${Math.round((count / filteredBacktests.length) * 100)}%`
@@ -1861,6 +1844,7 @@ function Backtesting({
       <BacktestTabs
         value={backtestTab}
         historyCount={backtests.length}
+        timeframe={timeframe}
         onChange={setBacktestTab}
       />
       {(backtestTab === 'analytics' ||
@@ -1876,23 +1860,10 @@ function Backtesting({
         />
       )}
       {backtestTab === 'analytics' && !loading && (
-        <div className="metric-strip mb-5 grid grid-cols-2 xl:grid-cols-4">
-          <BacktestStat
-            label="Total trades"
-            value={`${filteredBacktests.length}`}
-          />
-          <BacktestStat label="Win rate" value={percentage(winCount)} />
-          <BacktestStat
-            label="Average RR"
-            value={filteredBacktests.length ? `${averageR.toFixed(2)}R` : '—'}
-          />
-          <BacktestStat
-            label="Net result"
-            value={
-              filteredBacktests.length
-                ? `${netR >= 0 ? '+' : ''}${netR.toFixed(1)}R`
-                : '—'
-            }
+        <div className="mb-4">
+          <BacktestMetrics
+            stats={backtestPerformance}
+            winRate={backtestWinRate}
           />
         </div>
       )}
@@ -1923,6 +1894,7 @@ function Backtesting({
         <div className="premium-enter space-y-4">
           <BacktestEquityCurve
             backtests={filteredBacktests}
+            timeframe={timeframe}
             description={`Cumulative R across saved ${marketLabel} trades, ordered by backtest date.`}
           />
           <OutcomeAnalytics
@@ -2175,7 +2147,7 @@ function Backtesting({
               </Button>
             </div>
             {saveState === 'saved' && (
-              <p className="text-center text-xs font-medium text-emerald-500">
+              <p className="text-center text-xs font-medium text-profit">
                 {instrument} backtest saved successfully.
               </p>
             )}
@@ -2245,104 +2217,94 @@ function Backtesting({
               </p>
             </div>
           ) : (
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {historyEntries.map((item) => (
-                <article
-                  key={item.id}
-                  className="overflow-hidden rounded-xl border border-border bg-card"
-                >
-                  {item.imageUrl ? (
-                    <button
-                      type="button"
-                      className="relative block aspect-video w-full overflow-hidden bg-muted"
-                      aria-label={`View full backtest chart from ${formatBacktestDate(item.backtestDate)}`}
-                      onClick={() =>
-                        setHistoryImagePreview({
-                          url: item.imageUrl!,
-                          label: `${instrument} backtest chart from ${formatBacktestDate(item.backtestDate)}`,
-                        })
-                      }
-                    >
-                      <Image
-                        src={item.imageUrl}
-                        alt={`${instrument} backtest chart`}
-                        fill
-                        sizes="(max-width: 640px) 100vw, 360px"
-                        className="object-cover transition duration-200 hover:scale-[1.02]"
-                      />
-                    </button>
-                  ) : null}
-                  <div className="p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold">{instrument}</p>
-                      <span className="text-[10px] text-muted-foreground">
-                        {formatBacktestDate(item.backtestDate)}
-                      </span>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      <Badge
-                        className={
-                          item.resultR > 0
-                            ? 'bg-emerald-500/10 text-emerald-500'
-                            : item.resultR < 0
-                              ? 'bg-destructive/10 text-destructive'
-                              : ''
-                        }
-                        variant="secondary"
-                      >
-                        {item.resultR > 0 ? '+' : ''}
-                        {item.resultR}R
-                      </Badge>
-                    </div>
-                    <div className="mt-4 flex gap-2 border-t border-border pt-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="flex-1"
-                        onClick={() => editBacktest(item)}
-                      >
-                        <Pencil /> Edit
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        className="flex-1"
-                        onClick={() => setDeleteTarget(item)}
-                      >
-                        <Trash2 /> Delete
-                      </Button>
-                    </div>
-                  </div>
-                </article>
-              ))}
+            <div className="mt-5 max-h-[40rem] overflow-auto rounded-xl border border-border">
+              <table className="history-table w-full text-sm">
+                <caption className="sr-only">
+                  {timeframe} backtest history
+                </caption>
+                <thead className="sticky top-0 z-20">
+                  <tr>
+                    <th scope="col" className="history-date">
+                      Date
+                    </th>
+                    <th scope="col" className="history-result">
+                      Result
+                    </th>
+                    <th scope="col">Chart</th>
+                    <th scope="col" className="text-right">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {historyEntries.map((item, index) => {
+                    const month = item.backtestDate.slice(0, 7);
+                    return (
+                      <Fragment key={item.id}>
+                        {month !==
+                          historyEntries[index - 1]?.backtestDate.slice(
+                            0,
+                            7,
+                          ) && <HistoryMonth month={month} columns={4} />}
+                        <tr
+                          data-strategy={item.timeframe}
+                          className="history-entry"
+                        >
+                          <th scope="row" className="history-date">
+                            {formatBacktestDate(item.backtestDate)}
+                          </th>
+                          <td
+                            className={`history-result font-mono font-semibold tabular-nums ${resultTone(item.resultR)}`}
+                          >
+                            {signedResult(item.resultR)}
+                          </td>
+                          <td>
+                            {item.imageUrl ? (
+                              <HistoryThumbnail
+                                url={item.imageUrl}
+                                label={`${instrument} backtest chart from ${formatBacktestDate(item.backtestDate)}`}
+                                onOpen={setHistoryImagePreview}
+                              />
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </td>
+                          <td>
+                            <div className="flex justify-end gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => editBacktest(item)}
+                              >
+                                <Pencil /> Edit
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className="text-destructive"
+                                aria-label={`Delete backtest from ${formatBacktestDate(item.backtestDate)}`}
+                                onClick={() => setDeleteTarget(item)}
+                              >
+                                <Trash2 />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </section>
       )}
-      <Dialog
-        open={Boolean(historyImagePreview)}
-        onOpenChange={(open) => !open && setHistoryImagePreview(null)}
-      >
-        <DialogContent className="max-h-[92vh] overflow-hidden p-3 sm:max-w-5xl">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Backtest screenshot</DialogTitle>
-            <DialogDescription>{historyImagePreview?.label}</DialogDescription>
-          </DialogHeader>
-          {historyImagePreview ? (
-            <div className="relative min-h-52 w-full overflow-hidden rounded-xl bg-muted sm:min-h-[70vh]">
-              <Image
-                src={historyImagePreview.url}
-                alt={historyImagePreview.label}
-                fill
-                sizes="(max-width: 1024px) 95vw, 960px"
-                className="object-contain"
-              />
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <ScreenshotDialog
+        preview={historyImagePreview}
+        onClose={() => setHistoryImagePreview(null)}
+      />
       <AlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
@@ -2516,39 +2478,22 @@ function CombinedBacktesting({
       {tab === 'analytics' && loading && <WorkspaceLoading kind="chart" />}
       {tab === 'analytics' && !loading && (
         <div className="premium-enter space-y-4">
-          <div className="metric-strip grid grid-cols-2 xl:grid-cols-3">
-            <BacktestStat
-              label="Combined entries"
-              value={`${filteredBacktests.length}`}
-            />
-            <BacktestStat
-              label="Combined win rate"
-              value={winRate === null ? '—' : `${winRate.toFixed(1)}%`}
-            />
-            <BacktestStat
-              label="Combined net result"
-              value={
-                filteredBacktests.length
-                  ? `${stats.net > 0 ? '+' : ''}${stats.net.toFixed(1)}R`
-                  : '—'
-              }
-            />
-            <BacktestStat
-              label="Expectancy per entry"
-              value={
-                stats.expectancy === null
-                  ? '—'
-                  : `${stats.expectancy > 0 ? '+' : ''}${stats.expectancy.toFixed(2)}R`
-              }
-            />
-            <BacktestStat
-              label={`5m strategy · ${fiveMinute.entries} entries`}
-              value={formatStrategy(fiveMinute)}
-            />
-            <BacktestStat
-              label={`15m strategy · ${fifteenMinute.entries} entries`}
-              value={formatStrategy(fifteenMinute)}
-            />
+          <BacktestMetrics stats={stats} winRate={winRate} />
+          <div className="flex flex-wrap gap-x-6 gap-y-2 px-1 text-xs text-muted-foreground">
+            <span className="flex items-center gap-2">
+              <StrategyLabel timeframe="5m" />
+              {fiveMinute.entries} entries ·{' '}
+              <span className="font-mono tabular-nums text-foreground">
+                {formatStrategy(fiveMinute)}
+              </span>
+            </span>
+            <span className="flex items-center gap-2">
+              <StrategyLabel timeframe="15m" />
+              {fifteenMinute.entries} entries ·{' '}
+              <span className="font-mono tabular-nums text-foreground">
+                {formatStrategy(fifteenMinute)}
+              </span>
+            </span>
           </div>
           <BacktestEquityCurve
             backtests={filteredBacktests}
@@ -2873,10 +2818,12 @@ function StrategyComparison({ entries }: { entries: SavedBacktest[] }) {
 function BacktestTabs({
   value,
   historyCount,
+  timeframe,
   onChange,
 }: {
   value: BacktestTab;
   historyCount: number;
+  timeframe: BacktestTimeframe;
   onChange: (tab: BacktestTab) => void;
 }) {
   const tabs = [
@@ -2891,6 +2838,7 @@ function BacktestTabs({
   return (
     <SectionSwitcher
       label="Backtesting sections"
+      timeframe={timeframe}
       items={tabs.map((tab) => ({
         ...tab,
         count: tab.value === 'history' ? historyCount : undefined,
@@ -3049,7 +2997,7 @@ function BacktestWeekdayAnalytics({
             return (
               <article
                 key={day.key}
-                className={`rounded-2xl border p-4 ${positive ? 'border-emerald-500/25 bg-emerald-500/[.045]' : negative ? 'border-destructive/25 bg-destructive/[.035]' : 'border-border bg-muted/20'}`}
+                className={`rounded-2xl border p-4 ${positive ? 'border-profit/25 bg-profit/[.045]' : negative ? 'border-destructive/25 bg-destructive/[.035]' : 'border-border bg-muted/20'}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -3059,7 +3007,7 @@ function BacktestWeekdayAnalytics({
                     </p>
                   </div>
                   <span
-                    className={`text-sm font-semibold tabular-nums ${positive ? 'text-emerald-500' : negative ? 'text-destructive' : ''}`}
+                    className={`text-sm font-semibold tabular-nums ${positive ? 'text-profit' : negative ? 'text-destructive' : ''}`}
                   >
                     {day.netR > 0 ? '+' : ''}
                     {day.netR.toFixed(1)}R
@@ -3076,7 +3024,7 @@ function BacktestWeekdayAnalytics({
                   </div>
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${day.winRate !== null && day.winRate >= requiredWinRate ? 'bg-emerald-500' : 'bg-destructive'}`}
+                      className={`h-full rounded-full transition-all duration-500 ${day.winRate !== null && day.winRate >= requiredWinRate ? 'bg-profit' : 'bg-destructive'}`}
                       style={{ width: `${day.winRate ?? 0}%` }}
                     />
                   </div>
@@ -3146,7 +3094,7 @@ function BacktestWeekdayAnalytics({
                     {day.winRate === null ? '—' : `${day.winRate.toFixed(1)}%`}
                   </td>
                   <td
-                    className={`px-3 py-3 font-semibold tabular-nums ${day.netR > 0 ? 'text-emerald-500' : day.netR < 0 ? 'text-destructive' : ''}`}
+                    className={`px-3 py-3 font-semibold tabular-nums ${day.netR > 0 ? 'text-profit' : day.netR < 0 ? 'text-destructive' : ''}`}
                   >
                     {day.netR > 0 ? '+' : ''}
                     {day.netR.toFixed(1)}R
@@ -3313,7 +3261,7 @@ function BacktestMonthlyHeatmap({
               <span className="size-2.5 rounded-sm bg-muted" /> No trades
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm bg-emerald-500/60" /> Profit
+              <span className="size-2.5 rounded-sm bg-profit/60" /> Profit
             </span>
           </div>
         </div>
@@ -3403,11 +3351,10 @@ type CalendarDayResult = {
   netR: number;
 };
 function CalendarWorkspace({
+  backtests,
   liveTrades,
   ...calendar
-}: Omit<React.ComponentProps<typeof BacktestCalendar>, 'onResultSelect'> & {
-  liveTrades?: SavedTrade[];
-}) {
+}: Omit<React.ComponentProps<typeof BacktestCalendar>, 'onResultSelect' | 'inspectedDate'>) {
   const wide = useWideReview();
   const [day, setDay] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ url: string; label: string } | null>(
@@ -3419,7 +3366,8 @@ function CalendarWorkspace({
         .filter((trade) => trade.tradeDate === date)
         .map((trade) => ({
           id: trade.id,
-          title: `${trade.timeframe} · ${trade.direction} · ${trade.tradeTime}`,
+          timeframe: trade.timeframe,
+          title: `${trade.direction} · ${trade.tradeTime}`,
           result: trade.outcome ? signedResult(trade.resultR) : 'Open',
           resultR: trade.outcome ? trade.resultR : undefined,
           maePips: trade.outcome === 'Loss' ? null : trade.maePips,
@@ -3429,11 +3377,12 @@ function CalendarWorkspace({
             { label: 'Exit', url: trade.postImageUrl },
           ],
         }))
-    : calendar.backtests
+    : (backtests ?? [])
         .filter((item) => item.backtestDate === date)
         .map((item) => ({
           id: item.id,
-          title: `${item.timeframe} backtest`,
+          timeframe: item.timeframe,
+          title: `${item.instrument} backtest`,
           result: signedResult(item.resultR),
           resultR: item.resultR,
           maePips: null,
@@ -3451,7 +3400,9 @@ function CalendarWorkspace({
         {entries.map((entry) => (
           <article key={entry.id} className="space-y-3 px-4 py-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-medium">{entry.title}</h3>
+              <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                <StrategyLabel timeframe={entry.timeframe} /> {entry.title}
+              </h3>
               <span
                 className={`font-mono text-sm ${resultTone(entry.resultR)}`}
               >
@@ -3490,6 +3441,7 @@ function CalendarWorkspace({
                           }
                           className="object-contain"
                         />
+                        <ZoomIn aria-hidden="true" className="review-zoom" />
                       </button>
                       <figcaption className="mt-1 text-xs text-muted-foreground">
                         {label}
@@ -3504,35 +3456,17 @@ function CalendarWorkspace({
               </p>
             )}
             {entry.notes && (
-              <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                {entry.notes}
-              </p>
+              <div className="rounded-lg bg-muted/40 p-3">
+                <h4 className="mb-1 text-xs font-medium">Notes</h4>
+                <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
+                  {entry.notes}
+                </p>
+              </div>
             )}
           </article>
         ))}
       </div>
-      <Dialog
-        open={Boolean(preview)}
-        onOpenChange={(open) => !open && setPreview(null)}
-      >
-        <DialogContent className="max-h-[92vh] overflow-hidden p-3 sm:max-w-5xl">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Trade screenshot</DialogTitle>
-            <DialogDescription>{preview?.label}</DialogDescription>
-          </DialogHeader>
-          {preview && (
-            <div className="relative min-h-52 w-full overflow-hidden rounded-xl bg-muted sm:min-h-[70vh]">
-              <Image
-                src={preview.url}
-                alt={preview.label}
-                fill
-                sizes="(max-width: 1024px) 95vw, 960px"
-                className="object-contain"
-              />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <ScreenshotDialog preview={preview} onClose={() => setPreview(null)} />
     </>
   );
 
@@ -3540,6 +3474,9 @@ function CalendarWorkspace({
     <div className="review-workspace calendar-workspace">
       <BacktestCalendar
         {...calendar}
+        backtests={backtests}
+        liveTrades={liveTrades}
+        inspectedDate={date}
         selectedDate={date ?? calendar.selectedDate}
         onMonthChange={(month) => {
           setDay(null);
@@ -3556,9 +3493,22 @@ function CalendarWorkspace({
           className="surface review-sidebar min-w-0 overflow-y-auto"
           aria-label="Day inspector"
         >
-          <header className="border-b border-border px-4 py-4">
-            <h2 className="text-base font-semibold">{title}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{summary}</p>
+          <header className="flex items-start justify-between gap-2 border-b border-border px-4 py-4">
+            <div>
+              <h2 className="text-base font-semibold">{title}</h2>
+              <p className="mt-1 text-xs text-muted-foreground">{summary}</p>
+            </div>
+            {date && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Close day details"
+                onClick={() => setDay(null)}
+              >
+                <X />
+              </Button>
+            )}
           </header>
           {content}
         </aside>
@@ -3586,18 +3536,22 @@ function CalendarWorkspace({
 }
 
 function BacktestCalendar({
-  backtests,
+  backtests = [],
+  liveTrades,
   month,
   selectedDate,
+  inspectedDate,
   onMonthChange,
   onDateSelect,
   onResultSelect,
   mode = 'backtest',
   instrument = 'GBPUSD',
 }: {
-  backtests: SavedBacktest[];
+  backtests?: SavedBacktest[];
+  liveTrades?: SavedTrade[];
   month: string;
   selectedDate: string;
+  inspectedDate?: string | null;
   onMonthChange: (month: string) => void;
   onDateSelect?: (date: string) => void;
   onResultSelect?: (date: string) => void;
@@ -3611,24 +3565,30 @@ function BacktestCalendar({
   const [year, monthNumber] = month.split('-').map(Number);
   const firstWeekday = new Date(year, monthNumber - 1, 1).getDay();
   const daysInMonth = new Date(year, monthNumber, 0).getDate();
-  const resultsByDate = backtests.reduce<Map<string, CalendarDayResult>>(
-    (results, item) => {
-      if (!item.backtestDate.startsWith(`${month}-`)) return results;
-      const current = results.get(item.backtestDate) ?? {
-        trades: 0,
-        wins: 0,
-        losses: 0,
-        netR: 0,
-      };
-      current.trades += 1;
-      current.wins += item.resultR > 0 ? 1 : 0;
-      current.losses += item.resultR < 0 ? 1 : 0;
-      current.netR += item.resultR;
-      results.set(item.backtestDate, current);
-      return results;
-    },
-    new Map(),
-  );
+  const entries = liveTrades
+    ? liveTrades.map((trade) => ({
+        date: trade.tradeDate,
+        result: trade.outcome === null ? null : trade.resultR,
+      }))
+    : backtests.map((entry) => ({ date: entry.backtestDate, result: entry.resultR }));
+  const resultsByDate = new Map<string, CalendarDayResult & { open: number }>();
+  for (const entry of entries) {
+    if (!entry.date.startsWith(`${month}-`)) continue;
+    const day = resultsByDate.get(entry.date) ?? {
+      trades: 0,
+      wins: 0,
+      losses: 0,
+      netR: 0,
+      open: 0,
+    };
+    const result = entry.result ?? 0;
+    day.trades++;
+    day.wins += result > 0 ? 1 : 0;
+    day.losses += result < 0 ? 1 : 0;
+    day.netR += result;
+    day.open += entry.result === null ? 1 : 0;
+    resultsByDate.set(entry.date, day);
+  }
   const monthResults = [...resultsByDate.values()].reduce<CalendarDayResult>(
     (total, day) => ({
       trades: total.trades + day.trades,
@@ -3696,9 +3656,15 @@ function BacktestCalendar({
           </Button>
           <div
             aria-live="polite"
-            className="min-w-28 text-center text-sm font-semibold sm:min-w-36"
+            className="flex min-w-28 flex-wrap items-center justify-center gap-x-2 text-sm font-semibold sm:min-w-36"
           >
             {monthLabel}
+            <span
+              aria-label={`Monthly net ${signedResult(monthResults.netR)}`}
+              className={`rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${resultTone(monthResults.netR)}`}
+            >
+              {signedResult(monthResults.netR)}
+            </span>
           </div>
           <Button
             type="button"
@@ -3712,7 +3678,7 @@ function BacktestCalendar({
           </Button>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-4 gap-2 sm:max-w-xl">
+      <div className="mt-4 grid grid-cols-3 gap-2 sm:max-w-md">
         <CalendarSummary label="Trades" value={`${monthResults.trades}`} />
         <CalendarSummary
           label="Wins"
@@ -3723,17 +3689,6 @@ function BacktestCalendar({
           label="Losses"
           value={`${monthResults.losses}`}
           tone="loss"
-        />
-        <CalendarSummary
-          label="Net"
-          value={`${monthResults.netR > 0 ? '+' : ''}${monthResults.netR.toFixed(1)}R`}
-          tone={
-            monthResults.netR > 0
-              ? 'win'
-              : monthResults.netR < 0
-                ? 'loss'
-                : undefined
-          }
         />
       </div>
       <div className="mt-5 grid grid-cols-7 overflow-hidden rounded-xl border-l border-t border-border text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -3757,39 +3712,43 @@ function BacktestCalendar({
           }
           const date = `${month}-${String(day).padStart(2, '0')}`;
           const result = resultsByDate.get(date);
-          const tone = result
-            ? result.netR > 0
-              ? 'border-emerald-500/30 bg-emerald-500/[.08] hover:bg-emerald-500/[.13]'
-              : result.netR < 0
-                ? 'border-destructive/30 bg-destructive/[.08] hover:bg-destructive/[.13]'
-                : 'bg-muted/45 hover:bg-muted/65'
-            : 'hover:bg-primary/[.04]';
+          const net = result?.netR ?? 0;
+          const onlyOpen = result && result.open === result.trades;
+          const tint =
+            net === 0
+              ? undefined
+              : `color-mix(in srgb, var(${net > 0 ? '--profit' : '--destructive'}) ${Math.min(32, 6 + Math.abs(net) * 4)}%, transparent)`;
           return (
             <button
               key={date}
               type="button"
               disabled={mode === 'combined' && !result}
-              aria-pressed={result ? selectedDate === date : undefined}
-              aria-label={`${formatBacktestDate(date)}${result ? `, ${result.wins} wins, ${result.losses} losses, ${result.netR.toFixed(1)} R` : ', no trades'}`}
+              aria-pressed={result ? inspectedDate === date : undefined}
+              aria-label={`${formatBacktestDate(date)}${result ? `, ${result.wins} wins, ${result.losses} losses, ${result.netR.toFixed(1)} R${result.open ? `, ${result.open} open` : ''}` : ', no trades'}`}
               onClick={() =>
                 result && onResultSelect
                   ? onResultSelect(date)
                   : onDateSelect?.(date)
               }
-              className={`min-h-16 border-b border-r border-border p-1.5 text-left transition sm:min-h-24 sm:p-2 ${tone} ${mode === 'combined' && !result ? 'cursor-default' : ''} ${selectedDate === date ? 'relative z-10 ring-2 ring-inset ring-primary' : ''}`}
+              style={{ backgroundColor: tint }}
+              className={`calendar-day flex min-h-17 min-w-0 flex-col items-start border-b border-r border-border p-1 text-left normal-case sm:min-h-22 sm:p-2 ${result && net === 0 ? 'bg-muted/45' : ''} ${mode === 'combined' && !result ? 'cursor-default' : ''} ${selectedDate === date ? 'relative z-10 ring-2 ring-inset ring-primary' : ''}`}
             >
-              <span className="text-xs font-semibold">{day}</span>
+              <span className="text-[10px] font-semibold text-muted-foreground sm:text-xs">
+                {day}
+              </span>
               {result && (
-                <span className="mt-1 flex flex-col gap-0.5">
+                <span className="mt-1 flex min-w-0 flex-col gap-0.5">
                   <span
-                    className={`text-[10px] font-semibold sm:text-xs ${result.netR > 0 ? 'text-emerald-500' : result.netR < 0 ? 'text-destructive' : 'text-foreground'}`}
+                    className={`calendar-net font-mono font-semibold tabular-nums ${resultTone(net) || 'text-foreground'}`}
                   >
-                    {result.netR > 0 ? '+' : ''}
-                    {result.netR.toFixed(1)}R
+                    {onlyOpen ? 'Open' : signedResult(net, Number.isInteger(net) ? 0 : 1)}
                   </span>
-                  <span className="hidden text-[9px] text-muted-foreground sm:block">
-                    {result.wins}W · {result.losses}L
-                  </span>
+                  {!onlyOpen && (
+                    <span className="whitespace-nowrap font-mono text-[8px] tabular-nums text-muted-foreground sm:text-[10px]">
+                      {result.wins}W <span className="hidden sm:inline">· </span>
+                      {result.losses}L
+                    </span>
+                  )}
                 </span>
               )}
             </button>
@@ -3797,7 +3756,7 @@ function BacktestCalendar({
         })}
       </div>
       <div className="mt-3 flex flex-wrap gap-4 text-[10px] text-muted-foreground">
-        <CalendarLegend className="bg-emerald-500" label="Winning day" />
+        <CalendarLegend className="bg-profit" label="Winning day" />
         <CalendarLegend className="bg-destructive" label="Losing day" />
         <CalendarLegend className="bg-muted-foreground" label="Breakeven" />
       </div>
@@ -3817,7 +3776,7 @@ function CalendarSummary({
     <div className="rounded-xl bg-muted/45 px-2.5 py-2">
       <p className="text-[9px] text-muted-foreground">{label}</p>
       <p
-        className={`mt-0.5 text-sm font-semibold ${tone === 'win' ? 'text-emerald-500' : tone === 'loss' ? 'text-destructive' : ''}`}
+        className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${tone === 'win' ? 'text-profit' : tone === 'loss' ? 'text-destructive' : ''}`}
       >
         {value}
       </p>
@@ -3844,16 +3803,20 @@ function EquityCurveCard({
   title,
   description,
   countLabel,
+  timeframe,
 }: {
   values: number[];
   dates: string[];
   title: string;
   description: string;
   countLabel: string;
+  timeframe?: BacktestTimeframe;
 }) {
   const chartId = `equity-${useId().replaceAll(':', '')}`;
   const [cursor, setCursor] = useState<number | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
   const width = 1000;
+  const drawdownHeight = 44;
   const height = 300;
   const chart = useMemo(() => {
     const series = [{ equity: 0, drawdown: 0 }];
@@ -3883,10 +3846,53 @@ function EquityCurveCard({
         (point, i) => `${xFor(i).toFixed(1)},${yFor(point.equity).toFixed(1)}`,
       )
       .join(' ');
-    return { series, equity, peak, maxDrawdown, xFor, yFor, ticks, line };
+    const drawdownY = (value: number) =>
+      (value / (maxDrawdown || 1)) * (drawdownHeight - 3);
+    const drawdownLine = series
+      .map(
+        (point, i) =>
+          `${xFor(i).toFixed(1)},${drawdownY(point.drawdown).toFixed(1)}`,
+      )
+      .join(' ');
+    return {
+      series,
+      equity,
+      peak,
+      maxDrawdown,
+      xFor,
+      yFor,
+      ticks,
+      line,
+      drawdownY,
+      drawdownLine,
+    };
   }, [values]);
-  const { series, equity, peak, maxDrawdown, xFor, yFor, ticks, line } = chart;
-  const index = Math.min(cursor ?? values.length, values.length);
+  const {
+    series,
+    equity,
+    peak,
+    maxDrawdown,
+    xFor,
+    yFor,
+    ticks,
+    line,
+    drawdownY,
+    drawdownLine,
+  } = chart;
+  const index = Math.min(hover ?? cursor ?? values.length, values.length);
+  const percent = (xFor(index) / width) * 100;
+  const trackPointer = (event: React.PointerEvent<HTMLDivElement>) => {
+    const { left, width: plotWidth } =
+      event.currentTarget.getBoundingClientRect();
+    if (!plotWidth) return;
+    const progress = Math.min(
+      1,
+      Math.max(0, (event.clientX - left) / plotWidth),
+    );
+    const point = Math.round(progress * values.length);
+    if (event.pointerType === 'touch') setCursor(point);
+    else setHover(point);
+  };
   const selected = series[index];
   const position =
     index === 0
@@ -3894,7 +3900,10 @@ function EquityCurveCard({
       : `Trade ${index} of ${values.length} · ${formatBacktestDate(dates[index - 1])}`;
 
   return (
-    <article className="surface equity-card overflow-hidden p-4 sm:p-6">
+    <article
+      data-strategy={timeframe}
+      className="surface equity-card overflow-hidden p-4 sm:p-6"
+    >
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
@@ -3929,7 +3938,7 @@ function EquityCurveCard({
       </header>
       {values.length ? (
         <>
-          <div className="mt-7 flex gap-3 sm:gap-4">
+          <div className="mt-5 flex gap-3 sm:gap-4">
             <div
               aria-hidden="true"
               className="-my-2 flex w-12 shrink-0 flex-col justify-between text-right font-mono text-[10px] tabular-nums text-muted-foreground"
@@ -3939,17 +3948,11 @@ function EquityCurveCard({
               ))}
             </div>
             <div
-              className="relative h-64 min-w-0 flex-1 cursor-crosshair sm:h-80 xl:h-96"
-              onPointerMove={(event) => {
-                const { left, width: plotWidth } =
-                  event.currentTarget.getBoundingClientRect();
-                if (!plotWidth) return;
-                const progress = Math.min(
-                  1,
-                  Math.max(0, (event.clientX - left) / plotWidth),
-                );
-                setCursor(Math.round(progress * values.length));
-              }}
+              className="equity-plot relative min-w-0 flex-1 cursor-crosshair"
+              onPointerMove={trackPointer}
+              onPointerDown={trackPointer}
+              onPointerLeave={() => setHover(null)}
+              onPointerCancel={() => setHover(null)}
             >
               <svg
                 viewBox={`0 0 ${width} ${height}`}
@@ -3961,12 +3964,12 @@ function EquityCurveCard({
                   <linearGradient id={chartId} x1="0" y1="0" x2="0" y2="1">
                     <stop
                       offset="0%"
-                      stopColor="var(--primary)"
+                      stopColor="var(--strategy-color, var(--primary))"
                       stopOpacity=".18"
                     />
                     <stop
                       offset="100%"
-                      stopColor="var(--primary)"
+                      stopColor="var(--strategy-color, var(--primary))"
                       stopOpacity="0"
                     />
                   </linearGradient>
@@ -4000,7 +4003,7 @@ function EquityCurveCard({
                   points={line}
                   pathLength={1}
                   fill="none"
-                  stroke="var(--primary)"
+                  stroke="var(--strategy-color, var(--primary))"
                   strokeWidth="2"
                   strokeLinejoin="round"
                   strokeLinecap="round"
@@ -4012,19 +4015,107 @@ function EquityCurveCard({
                   x2={xFor(index)}
                   y1="0"
                   y2={height}
-                  stroke="var(--primary)"
+                  stroke="var(--strategy-color, var(--primary))"
                   strokeOpacity=".55"
                   vectorEffect="non-scaling-stroke"
                 />
               </svg>
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-primary"
+                className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-[var(--strategy-color,var(--primary))]"
                 style={{
-                  left: `${(xFor(index) / width) * 100}%`,
+                  left: `${percent}%`,
                   top: `${(yFor(selected.equity) / height) * 100}%`,
                 }}
               />
+            </div>
+          </div>
+          <div className="mt-3 flex items-stretch gap-3 sm:gap-4">
+            <div
+              aria-hidden="true"
+              className="flex w-12 shrink-0 flex-col justify-between text-right font-mono text-[10px] tabular-nums text-muted-foreground"
+            >
+              <span>0.0R</span>
+              <span>
+                {maxDrawdown > 0 ? `−${maxDrawdown.toFixed(1)}R` : ''}
+              </span>
+            </div>
+            <div
+              className="relative h-10 min-w-0 flex-1 cursor-crosshair"
+              onPointerMove={trackPointer}
+              onPointerDown={trackPointer}
+              onPointerLeave={() => setHover(null)}
+              onPointerCancel={() => setHover(null)}
+            >
+              <svg
+                viewBox={`0 0 ${width} ${drawdownHeight}`}
+                className="h-full w-full overflow-visible"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <line
+                  x1="0"
+                  x2={width}
+                  y1="0"
+                  y2="0"
+                  stroke="var(--border)"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <polygon
+                  points={`0,0 ${drawdownLine} ${width},0`}
+                  fill="var(--destructive)"
+                  fillOpacity=".13"
+                />
+                <polyline
+                  points={drawdownLine}
+                  fill="none"
+                  stroke="var(--destructive)"
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <line
+                  x1={xFor(index)}
+                  x2={xFor(index)}
+                  y1="0"
+                  y2={drawdownHeight}
+                  stroke="var(--strategy-color, var(--primary))"
+                  strokeOpacity=".55"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-card bg-destructive"
+                style={{
+                  left: `${percent}%`,
+                  top: `${(drawdownY(selected.drawdown) / drawdownHeight) * 100}%`,
+                }}
+              />
+              <span className="pointer-events-none absolute right-1 top-1 rounded bg-card/85 px-1 font-mono text-[10px] text-muted-foreground">
+                Drawdown
+              </span>
+              {hover !== null && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-full z-10 mb-1 w-max max-w-full rounded-lg border border-border bg-popover px-3 py-2 text-xs leading-relaxed shadow-lg"
+                  style={{
+                    left: `clamp(0px, calc(${percent}% - 5rem), max(0px, 100% - 10rem))`,
+                  }}
+                >
+                  <p className="font-semibold">
+                    {index === 0
+                      ? 'Start'
+                      : formatBacktestDate(dates[index - 1])}
+                  </p>
+                  <p className="font-mono tabular-nums">
+                    Equity {signedResult(selected.equity)}
+                  </p>
+                  <p className="font-mono tabular-nums text-destructive">
+                    Underwater {selected.drawdown.toFixed(1)}R
+                  </p>
+                </div>
+              )}
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
@@ -4036,7 +4127,10 @@ function EquityCurveCard({
                 max={values.length}
                 value={index}
                 aria-valuetext={`${position}, equity ${signedResult(selected.equity)}, drawdown ${selected.drawdown.toFixed(1)}R`}
-                onChange={(event) => setCursor(Number(event.target.value))}
+                onChange={(event) => {
+                  setHover(null);
+                  setCursor(Number(event.target.value));
+                }}
                 className="min-w-0 flex-1 accent-primary"
               />
             </label>
@@ -4062,12 +4156,16 @@ function EquityCurveCard({
 
 function BacktestEquityCurve({
   backtests,
+  timeframe,
   title = 'Backtest equity curve',
   description = 'Cumulative RR across saved GBPUSD backtests, ordered by test date.',
+  emptyMessage = 'No entries yet',
 }: {
   backtests: SavedBacktest[];
+  timeframe?: BacktestTimeframe;
   title?: string;
   description?: string;
+  emptyMessage?: string;
 }) {
   const chronological = backtests.toSorted(
     (a, b) =>
@@ -4076,15 +4174,12 @@ function BacktestEquityCurve({
   );
   return (
     <EquityCurveCard
+      timeframe={timeframe}
       values={chronological.map((item) => item.resultR)}
       dates={chronological.map((item) => item.backtestDate)}
       title={title}
       description={description}
-      countLabel={
-        backtests.length
-          ? `${backtests.length} tested entr${backtests.length === 1 ? 'y' : 'ies'}`
-          : 'No entries yet'
-      }
+      countLabel={emptyMessage}
     />
   );
 }
@@ -4100,7 +4195,13 @@ function completedTradesInOrder(trades: SavedTrade[]) {
     );
 }
 
-function LiveEquityCurve({ trades }: { trades: SavedTrade[] }) {
+function LiveEquityCurve({
+  trades,
+  emptyMessage = 'Complete a trade to begin',
+}: {
+  trades: SavedTrade[];
+  emptyMessage?: string;
+}) {
   const chronological = completedTradesInOrder(trades);
   return (
     <EquityCurveCard
@@ -4108,23 +4209,62 @@ function LiveEquityCurve({ trades }: { trades: SavedTrade[] }) {
       dates={chronological.map((trade) => trade.tradeDate)}
       title="Live equity curve"
       description="Cumulative RR from completed live entries, ordered by London date and time."
-      countLabel={
-        chronological.length
-          ? `${chronological.length} completed entr${chronological.length === 1 ? 'y' : 'ies'}`
-          : 'Complete a trade to begin'
-      }
+      countLabel={emptyMessage}
     />
   );
 }
 
-function BacktestStat({ label, value }: { label: string; value: string }) {
+function BacktestStat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: number;
+}) {
   return (
-    <div className="metric-cell p-4 sm:p-5">
+    <div className="metric-cell p-3.5 sm:px-5 sm:py-4">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-2 break-words font-mono text-lg font-semibold tracking-tight tabular-nums sm:text-xl">
+      <p className={`mt-1.5 break-words font-mono text-lg font-semibold tracking-tight tabular-nums sm:text-2xl ${resultTone(tone)}`}>
         {value}
       </p>
     </div>
+  );
+}
+
+function BacktestMetrics({
+  stats,
+  winRate,
+}: {
+  stats: ReturnType<typeof performanceStats>;
+  winRate: number | null;
+}) {
+  return (
+    <section
+      className="metric-strip grid grid-cols-2 md:grid-cols-4"
+      aria-label="Backtest performance"
+    >
+      <BacktestStat
+        label="Net R"
+        value={winRate === null ? '—' : signedResult(stats.net)}
+        tone={stats.net}
+      />
+      <BacktestStat
+        label="Expectancy"
+        value={
+          stats.expectancy === null ? '—' : signedResult(stats.expectancy, 2)
+        }
+      />
+      <BacktestStat
+        label="Win rate"
+        value={winRate === null ? '—' : `${winRate.toFixed(1)}%`}
+      />
+      <BacktestStat
+        label="Max drawdown"
+        value={winRate === null ? '—' : `${stats.maxDrawdown.toFixed(1)}R`}
+      />
+    </section>
   );
 }
 function WorkspaceFilters({
@@ -4277,17 +4417,7 @@ function Journal({
   const averageWinningMae = winningMae.length
     ? winningMae.reduce((sum, value) => sum + value, 0) / winningMae.length
     : null;
-  const calendarTrades: SavedBacktest[] = trades
-    .filter((item) => item.outcome !== null)
-    .map((item) => ({
-      id: item.id,
-      instrument: 'GBPUSD',
-      timeframe: item.timeframe,
-      resultR: item.resultR,
-      backtestDate: item.tradeDate,
-      imageUrl: item.imageUrl,
-      createdAt: item.createdAt,
-    }));
+
   const openTrade = (date = londonToday()) => {
     setJournalDate(date);
     setDialogOpen(true);
@@ -4332,7 +4462,6 @@ function Journal({
       ) : null}
       {journalTab === 'calendar' ? (
         <CalendarWorkspace
-          backtests={calendarTrades}
           liveTrades={trades}
           month={calendarMonth}
           selectedDate={journalDate}
@@ -4583,6 +4712,7 @@ function LiveTradeHistory({
   const wide = useWideReview();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [preview, setPreview] = useState<ScreenshotPreview | null>(null);
   const [strategyFilter, setStrategyFilter] = useState('all');
   const [outcomeFilter, setOutcomeFilter] = useState('all');
   const [sort, setSort] = useState('newest');
@@ -4718,87 +4848,114 @@ function LiveTradeHistory({
           <WorkspaceLoading kind="table" />
         ) : visibleTrades.length ? (
           <div className="max-h-[37rem] overflow-auto">
-            <table className="w-full text-left text-sm">
+            <table className="history-table w-full text-sm">
               <caption className="sr-only">Live trades</caption>
-              <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
+              <thead className="sticky top-0 z-20">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-medium sm:px-6">
+                  <th scope="col" className="history-date">
                     Trade
                   </th>
-                  <th
-                    scope="col"
-                    className="hidden px-3 py-3 font-medium sm:table-cell"
-                  >
-                    Strategy
-                  </th>
-                  <th scope="col" className="px-3 py-3 font-medium">
+                  <th scope="col" className="history-result">
                     Result
                   </th>
-                  <th
-                    scope="col"
-                    className="px-4 py-3 text-right font-medium sm:px-6"
-                  >
+                  <th scope="col">Screenshots</th>
+                  <th scope="col" className="text-right">
                     <span className="sr-only">Review</span>
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
-                {visibleTrades.map((trade) => (
-                  <tr
-                    key={trade.id}
-                    className={`transition-colors hover:bg-muted/40 ${wide && selected?.id === trade.id ? 'bg-accent/65' : ''}`}
-                  >
-                    <th scope="row" className="px-4 py-3 font-medium sm:px-6">
-                      <button
-                        type="button"
-                        aria-label={`Review ${trade.timeframe} trade on ${formatBacktestDate(trade.tradeDate)} at ${trade.tradeTime}`}
-                        aria-haspopup={wide ? undefined : 'dialog'}
-                        aria-pressed={
-                          wide ? selected?.id === trade.id : undefined
+              <tbody>
+                {visibleTrades.map((trade, index) => {
+                  const month = trade.tradeDate.slice(0, 7);
+                  const grouped = sort === 'oldest' || sort === 'newest';
+                  return (
+                    <Fragment key={trade.id}>
+                      {grouped &&
+                        month !==
+                          visibleTrades[index - 1]?.tradeDate.slice(0, 7) && (
+                          <HistoryMonth month={month} columns={4} />
+                        )}
+                      <tr
+                        data-strategy={trade.timeframe}
+                        data-selected={
+                          wide && selected?.id === trade.id ? '' : undefined
                         }
-                        onClick={() => selectTrade(trade.id)}
-                        className="rounded-sm text-left hover:text-primary"
+                        className="history-entry"
                       >
-                        <span className="block">
-                          {formatBacktestDate(trade.tradeDate)}
-                        </span>
-                        <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                          {trade.tradeTime} · {trade.direction}
-                          <span className="sm:hidden">
-                            {' '}
-                            · {trade.timeframe}
-                          </span>
-                        </span>
-                      </button>
-                    </th>
-                    <td className="hidden px-3 py-3 sm:table-cell">
-                      <StrategyLabel timeframe={trade.timeframe} />
-                    </td>
-                    <td
-                      className={`whitespace-nowrap px-3 py-3 font-mono text-sm font-medium tabular-nums ${resultTone(trade.outcome ? trade.resultR : undefined)}`}
-                    >
-                      {trade.outcome ? (
-                        signedResult(trade.resultR)
-                      ) : (
-                        <span className="font-sans text-xs text-muted-foreground">
-                          Open
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right sm:px-6">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Open trade details for ${trade.tradeTime}`}
-                        aria-haspopup={wide ? undefined : 'dialog'}
-                        onClick={() => selectTrade(trade.id)}
-                      >
-                        <ChevronRight />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+                        <th scope="row" className="history-date">
+                          <button
+                            type="button"
+                            aria-label={`Review ${trade.timeframe} trade on ${formatBacktestDate(trade.tradeDate)} at ${trade.tradeTime}`}
+                            aria-haspopup={wide ? undefined : 'dialog'}
+                            aria-pressed={
+                              wide ? selected?.id === trade.id : undefined
+                            }
+                            onClick={() => selectTrade(trade.id)}
+                            className="rounded-sm text-left hover:text-primary"
+                          >
+                            <span className="block whitespace-nowrap">
+                              {formatBacktestDate(trade.tradeDate)}
+                            </span>
+                            <span className="mt-1 flex flex-wrap items-center gap-1 text-[10px] font-normal text-muted-foreground">
+                              <StrategyLabel timeframe={trade.timeframe} />{' '}
+                              {trade.tradeTime} · {trade.direction}
+                            </span>
+                          </button>
+                        </th>
+                        <td
+                          className={`history-result whitespace-nowrap font-mono font-semibold tabular-nums ${resultTone(trade.outcome ? trade.resultR : undefined)}`}
+                        >
+                          {trade.outcome ? (
+                            signedResult(trade.resultR)
+                          ) : (
+                            <span className="font-sans text-xs text-muted-foreground">
+                              Open
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <div className="flex gap-1.5">
+                            {[
+                              {
+                                label: 'entry screenshot',
+                                url: trade.imageUrl,
+                              },
+                              {
+                                label: 'exit screenshot',
+                                url: trade.postImageUrl,
+                              },
+                            ].map(
+                              ({ label, url }) =>
+                                url && (
+                                  <HistoryThumbnail
+                                    key={label}
+                                    url={url}
+                                    label={`${label} from ${formatBacktestDate(trade.tradeDate)}`}
+                                    onOpen={setPreview}
+                                  />
+                                ),
+                            )}
+                            {!trade.imageUrl && !trade.postImageUrl && (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Open trade details for ${trade.tradeTime}`}
+                            aria-haspopup={wide ? undefined : 'dialog'}
+                            onClick={() => selectTrade(trade.id)}
+                          >
+                            <ChevronRight />
+                          </Button>
+                        </td>
+                      </tr>
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -4871,7 +5028,10 @@ function LiveTradeHistory({
             <>
               <header className="border-b border-border px-6 py-5">
                 <h2 className="text-base font-semibold">
-                  GBPUSD · {selected.timeframe} {selected.direction}
+                  <span className="inline-flex items-center gap-2">
+                    GBPUSD <StrategyLabel timeframe={selected.timeframe} />{' '}
+                    {selected.direction}
+                  </span>
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {formatBacktestDate(selected.tradeDate)} ·{' '}
@@ -4899,7 +5059,10 @@ function LiveTradeHistory({
               <>
                 <SheetHeader className="border-b border-border px-5 py-5 pr-14 sm:px-6">
                   <SheetTitle className="text-lg font-semibold">
-                    GBPUSD · {selected.timeframe} {selected.direction}
+                    <span className="inline-flex items-center gap-2">
+                      GBPUSD <StrategyLabel timeframe={selected.timeframe} />{' '}
+                      {selected.direction}
+                    </span>
                   </SheetTitle>
                   <SheetDescription>
                     {formatBacktestDate(selected.tradeDate)} ·{' '}
@@ -4912,7 +5075,74 @@ function LiveTradeHistory({
           </SheetContent>
         </Sheet>
       )}
+      <ScreenshotDialog preview={preview} onClose={() => setPreview(null)} />
     </div>
+  );
+}
+
+type ScreenshotPreview = { url: string; label: string };
+
+function ScreenshotDialog({
+  preview,
+  onClose,
+}: {
+  preview: ScreenshotPreview | null;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog open={Boolean(preview)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="screenshot-dialog overflow-hidden p-2 sm:p-3">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Trade screenshot</DialogTitle>
+          <DialogDescription>{preview?.label}</DialogDescription>
+        </DialogHeader>
+        {preview && (
+          <div className="relative h-full min-h-0 w-full overflow-hidden rounded-lg bg-background">
+            <Image
+              src={preview.url}
+              alt={preview.label}
+              fill
+              sizes="96vw"
+              className="object-contain"
+            />
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function HistoryThumbnail({
+  url,
+  label,
+  onOpen,
+}: ScreenshotPreview & { onOpen: (preview: ScreenshotPreview) => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={`Enlarge ${label}`}
+      className="review-frame history-thumbnail"
+      onClick={() => onOpen({ url, label })}
+    >
+      <Image src={url} alt="" fill sizes="64px" className="object-cover" />
+      <ZoomIn aria-hidden="true" className="review-zoom" />
+    </button>
+  );
+}
+
+function HistoryMonth({ month, columns }: { month: string; columns: number }) {
+  const label = new Intl.DateTimeFormat(undefined, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${month}-01T00:00:00Z`));
+
+  return (
+    <tr className="history-month">
+      <th colSpan={columns}>
+        <span>{label}</span>
+      </th>
+    </tr>
   );
 }
 
@@ -4968,6 +5198,7 @@ function TradeReview({
                     sizes="(max-width: 639px) 90vw, 345px"
                     className="object-contain"
                   />
+                  <ZoomIn aria-hidden="true" className="review-zoom" />
                 </button>
               ) : (
                 <p className="grid aspect-video place-items-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
@@ -5004,28 +5235,10 @@ function TradeReview({
           {trade.outcome ? 'Edit result' : 'Complete trade'}
         </Button>
       </footer>
-      <Dialog
-        open={Boolean(imagePreview)}
-        onOpenChange={(open) => !open && setImagePreview(null)}
-      >
-        <DialogContent className="max-h-[92vh] overflow-hidden p-3 sm:max-w-5xl">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Trade screenshot</DialogTitle>
-            <DialogDescription>{imagePreview?.label}</DialogDescription>
-          </DialogHeader>
-          {imagePreview ? (
-            <div className="relative min-h-52 w-full overflow-hidden rounded-xl bg-muted sm:min-h-[70vh]">
-              <Image
-                src={imagePreview.url}
-                alt={imagePreview.label}
-                fill
-                sizes="(max-width: 1024px) 95vw, 960px"
-                className="object-contain"
-              />
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <ScreenshotDialog
+        preview={imagePreview}
+        onClose={() => setImagePreview(null)}
+      />
     </>
   );
 }
@@ -5045,7 +5258,7 @@ function TradeValue({
         {label}
       </p>
       <p
-        className={`mt-0.5 font-semibold ${tone && tone > 0 ? 'text-emerald-500' : tone && tone < 0 ? 'text-destructive' : ''}`}
+        className={`mt-0.5 font-semibold ${tone && tone > 0 ? 'text-profit' : tone && tone < 0 ? 'text-destructive' : ''}`}
       >
         {value}
       </p>
@@ -5150,7 +5363,7 @@ function CompleteTradeDialog({
               variant="secondary"
               className={
                 outcome === 'Win'
-                  ? 'bg-emerald-500/10 text-emerald-500'
+                  ? 'bg-profit/10 text-profit'
                   : outcome === 'Loss'
                     ? 'bg-destructive/10 text-destructive'
                     : ''
@@ -5535,7 +5748,7 @@ function OutcomeStat({
     <div className="rounded-xl bg-muted/50 p-3 text-center">
       <p className="text-[9px] text-muted-foreground">{label}</p>
       <p
-        className={`mt-1 text-xl font-semibold ${tone === 'win' ? 'text-emerald-500' : tone === 'loss' ? 'text-destructive' : ''}`}
+        className={`mt-1 text-xl font-semibold ${tone === 'win' ? 'text-profit' : tone === 'loss' ? 'text-destructive' : ''}`}
       >
         {value}
       </p>
@@ -5555,7 +5768,7 @@ function AnalyticsRow({
     <div className="flex items-center justify-between text-xs">
       <span className="text-muted-foreground">{label}</span>
       <span
-        className={`text-right font-mono font-semibold tabular-nums ${tone === 'win' ? 'text-emerald-700 dark:text-emerald-400' : tone === 'loss' ? 'text-destructive' : ''}`}
+        className={`text-right font-mono font-semibold tabular-nums ${tone === 'win' ? 'text-profit' : tone === 'loss' ? 'text-destructive' : ''}`}
       >
         {value}
       </span>
@@ -5567,14 +5780,18 @@ function PageHeading({
   title,
   description,
   action,
+  featured = false,
 }: {
   eyebrow: string;
   title: string;
   description: string;
   action?: React.ReactNode;
+  featured?: boolean;
 }) {
   return (
-    <header className="workspace-heading mb-5 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border px-4 py-5 sm:px-6 sm:py-6">
+    <header
+      className={`workspace-heading mb-5 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border px-4 py-4 sm:px-6 sm:py-5 ${featured ? 'is-featured' : ''}`}
+    >
       <div>
         <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[.15em] text-primary">
           {eyebrow}
@@ -5596,6 +5813,7 @@ function SectionSwitcher<T extends string>({
   items,
   value,
   onChange,
+  timeframe,
 }: {
   label: string;
   items: readonly {
@@ -5606,9 +5824,13 @@ function SectionSwitcher<T extends string>({
   }[];
   value: T;
   onChange: (value: T) => void;
+  timeframe?: BacktestTimeframe;
 }) {
   return (
-    <fieldset className="mb-5 flex min-w-0 flex-wrap gap-1 rounded-xl border border-border bg-card p-1.5">
+    <fieldset
+      data-strategy={timeframe}
+      className="mb-5 flex min-w-0 flex-wrap gap-1 rounded-xl border border-border bg-card p-1.5"
+    >
       <legend className="sr-only">{label}</legend>
       {items.map(({ value: key, label: name, icon: Icon, count }) => (
         <button
