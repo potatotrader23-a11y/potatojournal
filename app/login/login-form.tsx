@@ -4,13 +4,14 @@ import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   ArrowRight,
+  BarChart3,
   Check,
   Eye,
   EyeOff,
+  Activity,
   LockKeyhole,
-  CircleAlert,
+  CalendarDays,
 } from 'lucide-react';
-import { backtestReward } from '@/lib/backtests';
 import { createClient } from '@/lib/supabase/client';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -34,7 +35,6 @@ export function LoginForm({
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(initialError ?? '');
-  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
   const sending = useRef(false);
   useEffect(() => {
     try {
@@ -51,7 +51,6 @@ export function LoginForm({
     sending.current = true;
     setLoading(true);
     setMessage('');
-    setAwaitingConfirmation(false);
 
     try {
       const supabase = createClient();
@@ -80,7 +79,6 @@ export function LoginForm({
       }
 
       if (mode === 'sign-up' && !result.data.session) {
-        setAwaitingConfirmation(true);
         setMessage('Check your inbox to confirm your account, then sign in.');
         return;
       }
@@ -95,90 +93,108 @@ export function LoginForm({
   };
 
   return (
-    <main className="login-layout min-h-dvh bg-background text-foreground">
-      <div className="login-content">
-        <section className="login-identity">
-          <div className="flex items-center gap-2.5">
-            <span className="relative block size-9 shrink-0 overflow-hidden rounded-md">
+    <main className="app-canvas grid min-h-screen bg-background text-foreground lg:grid-cols-[1.08fr_.92fr]">
+      <section className="login-brand relative hidden overflow-hidden border-r border-border p-12 lg:flex lg:flex-col lg:justify-between xl:p-16">
+        <div className="relative flex items-center gap-3">
+          <span className="relative block size-12 shrink-0 overflow-hidden rounded-2xl shadow-[0_14px_40px_rgba(58,134,255,.3)]">
+            <Image
+              src="/potatojournal-logo.png"
+              alt=""
+              fill
+              sizes="48px"
+              className="object-contain"
+              aria-hidden="true"
+              priority
+            />
+          </span>
+          <div>
+            <p className="font-semibold">Potato Journal</p>
+            <p className="text-[10px] uppercase tracking-[.22em] text-muted-foreground">
+              GBPUSD trading journal
+            </p>
+          </div>
+        </div>
+
+        <div className="relative max-w-2xl">
+          <p className="mb-4 font-mono text-xs tracking-widest text-primary">
+            GBPUSD / LONDON SESSION
+          </p>
+          <p className="max-w-xl text-5xl font-semibold leading-[1.04] tracking-[-.05em] xl:text-6xl">
+            Review your trades. Compare your strategies.
+          </p>
+          <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground">
+            Track live execution alongside your 5m and 15m backtests, with
+            charts, notes, and calendar views in one workspace.
+          </p>
+          <div className="mt-10 grid max-w-xl grid-cols-3 gap-3">
+            {[
+              { Icon: Activity, label: 'Live journal' },
+              { Icon: CalendarDays, label: 'Trade calendar' },
+              { Icon: BarChart3, label: 'Backtesting' },
+            ].map(({ Icon, label }) => (
+              <div
+                key={label}
+                className="rounded-2xl border border-border bg-card/60 p-4 backdrop-blur"
+              >
+                <Icon className="mb-4 size-5 text-primary" />
+                <p className="text-xs font-medium">{label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <p className="relative text-xs text-muted-foreground">
+          Private journal
+        </p>
+      </section>
+
+      <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
+        <div className="surface w-full max-w-[460px] p-5 sm:p-8">
+          <div className="mb-9 flex items-center gap-3 lg:hidden">
+            <span className="relative block size-11 shrink-0 overflow-hidden rounded-xl">
               <Image
                 src="/potatojournal-logo.png"
                 alt=""
                 fill
-                sizes="36px"
+                sizes="44px"
                 className="object-contain"
+                aria-hidden="true"
                 priority
               />
             </span>
-            <span className="text-lg font-semibold">Potato Journal</span>
+            <span className="font-semibold">Potato Journal</span>
           </div>
-          <div className="login-context">
-            <div className="market-context inline-flex">
-              <span>GBPUSD</span>
-              <span>London session</span>
-            </div>
-            <p className="mt-3 text-2xl font-semibold tracking-tight">
-              Trade review and backtesting
-            </p>
-            <dl className="login-strategies">
-              {(['5m', '15m'] as const).map((timeframe) => (
-                <div key={timeframe}>
-                  <dt>{timeframe} strategy</dt>
-                  <dd>
-                    <span className="text-profit">
-                      +{backtestReward(timeframe)}R
-                    </span>
-                    <span className="text-muted-foreground"> / </span>
-                    <span className="text-destructive">−1R</span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
-        <section
-          className="surface login-panel w-full"
-          aria-labelledby="login-heading"
-        >
-          <div className="mb-6">
-            <h1
-              id="login-heading"
-              className="text-2xl font-semibold tracking-tight"
-            >
-              {mode === 'sign-in' ? 'Sign in' : 'Create your journal'}
+
+          <div className="mb-8">
+            <h1 className="text-3xl font-semibold tracking-[-.035em]">
+              {mode === 'sign-in' ? 'Welcome back' : 'Create your journal'}
             </h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {mode === 'sign-in'
-                ? 'Open your GBPUSD journal'
-                : 'Create an account to track your GBPUSD trades'}
+                ? 'Sign in to review your trades and backtests.'
+                : 'Create an account to start tracking your GBPUSD trades.'}
             </p>
           </div>
+
           {!configured && (
-            <Alert className="mb-4 border-border bg-muted">
+            <Alert className="mb-5 border-secondary/35 bg-secondary/10">
               <LockKeyhole className="size-4" />
               <AlertDescription>
                 {setupPending
-                  ? 'Journal setup is still in progress.'
-                  : 'Sign-in is temporarily unavailable.'}
+                  ? 'Supabase is ready in the codebase and waiting for the project connection.'
+                  : 'Authentication is temporarily unavailable while Supabase is connected.'}
               </AlertDescription>
             </Alert>
           )}
 
           {message && (
-            <Alert
-              className="mb-4"
-              role={awaitingConfirmation ? 'status' : 'alert'}
-              variant={awaitingConfirmation ? 'default' : 'destructive'}
-            >
-              {awaitingConfirmation ? (
-                <Check aria-hidden="true" />
-              ) : (
-                <CircleAlert aria-hidden="true" />
-              )}
+            <Alert className="mb-5 border-primary/30 bg-primary/8">
+              <Check className="size-4" />
               <AlertDescription>{message}</AlertDescription>
             </Alert>
           )}
 
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={submit} className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
@@ -186,7 +202,7 @@ export function LoginForm({
                 type="email"
                 autoComplete="email"
                 placeholder="you@example.com"
-                className="h-10 rounded-lg"
+                className="h-12 rounded-xl bg-card"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
@@ -210,7 +226,7 @@ export function LoginForm({
                     mode === 'sign-in' ? 'current-password' : 'new-password'
                   }
                   minLength={mode === 'sign-up' ? 8 : undefined}
-                  className="h-10 rounded-lg pr-12"
+                  className="h-12 rounded-xl bg-card pr-12"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   required
@@ -219,7 +235,7 @@ export function LoginForm({
                 <button
                   type="button"
                   onClick={() => setShowPassword((current) => !current)}
-                  className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? (
@@ -232,7 +248,7 @@ export function LoginForm({
             </div>
             <Button
               type="submit"
-              className="h-10 w-full font-medium"
+              className="h-12 w-full rounded-xl font-semibold"
               disabled={!configured || loading}
             >
               {loading
@@ -259,8 +275,8 @@ export function LoginForm({
               {mode === 'sign-in' ? 'Create an account' : 'Sign in'}
             </button>
           </p>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
   );
 }
