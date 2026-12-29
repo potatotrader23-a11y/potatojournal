@@ -13,6 +13,11 @@ import {
   CalendarDays,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import {
+  applyWorkspaceTheme,
+  resolveWorkspaceTheme,
+  workspaceThemeKey,
+} from '@/lib/workspace-theme';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -72,9 +77,8 @@ export function LoginForm({
   const isPasswordUpdate = mode === 'update-password';
   useEffect(() => {
     try {
-      document.documentElement.classList.toggle(
-        'dark',
-        localStorage.getItem('potato-journal-theme') !== 'light',
+      applyWorkspaceTheme(
+        resolveWorkspaceTheme(localStorage.getItem(workspaceThemeKey)),
       );
     } catch {}
   }, []);

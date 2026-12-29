@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
+import OverviewPage, { type OverviewEntry } from './overview';
 import {
   CartesianGrid,
   Line,
@@ -38,13 +39,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  Moon,
   MoreHorizontal,
+  Palette,
   Pencil,
   Plus,
   ShieldCheck,
   Sparkles,
-  Sun,
   Target,
   Trash2,
   TrendingUp,
@@ -53,11 +53,17 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import {
+  applyWorkspaceTheme,
+  resolveWorkspaceTheme,
+  workspaceThemeKey,
+  workspaceThemes,
+  type WorkspaceTheme,
+} from '@/lib/workspace-theme';
 import { backtestReward, type BacktestTimeframe } from '@/lib/backtests';
 import {
   allDates,
   inDateRange,
-  monthlyNet,
   periodRange,
   performanceStats,
   strategySeries,
@@ -90,6 +96,11 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -241,7 +252,6 @@ const money = (value: number, currency = 'USD') =>
     maximumFractionDigits: 0,
   }).format(value);
 
-const themeKey = 'potato-journal-theme';
 const themeEvent = 'potato-journal-theme-change';
 function subscribeToTheme(change: () => void) {
   window.addEventListener('storage', change);
@@ -251,14 +261,6 @@ function subscribeToTheme(change: () => void) {
     window.removeEventListener(themeEvent, change);
   };
 }
-function getLightTheme() {
-  try {
-    return localStorage.getItem(themeKey) === 'light';
-  } catch {
-    return !document.documentElement.classList.contains('dark');
-  }
-}
-const defaultLightTheme = () => false;
 function useWorkspacePreference(key: string) {
   const value = useSyncExternalStore(
     subscribeToTheme,
@@ -305,11 +307,8 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
   const [backtestsLoading, setBacktestsLoading] = useState(true);
   const [trades, setTrades] = useState<SavedTrade[]>([]);
   const [tradesLoading, setTradesLoading] = useState(true);
-  const light = useSyncExternalStore(
-    subscribeToTheme,
-    getLightTheme,
-    defaultLightTheme,
-  );
+  const [themePreference, setTheme] = useWorkspacePreference(workspaceThemeKey);
+  const theme = resolveWorkspaceTheme(themePreference);
   const [menuOpen, setMenuOpen] = useState(false);
   const [railPreference, setRailPreference] =
     useWorkspacePreference('potato-sidebar');
@@ -328,14 +327,6 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
     window.history.pushState(null, '', next === 'overview' ? '/' : `#${next}`);
     setView(next);
     window.scrollTo(0, 0);
-  };
-  const toggleTheme = () => {
-    const next = !light;
-    document.documentElement.classList.toggle('dark', !next);
-    try {
-      localStorage.setItem(themeKey, next ? 'light' : 'dark');
-    } catch {}
-    window.dispatchEvent(new Event(themeEvent));
   };
   const signOut = async () => {
     const supabase = createClient();
@@ -366,8 +357,8 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
     };
   }, []);
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', !light);
-  }, [light]);
+    applyWorkspaceTheme(theme);
+  }, [theme]);
   useEffect(() => {
     let canceled = false;
     const handleError = (key: 'backtests' | 'trades', error: unknown) => {
@@ -418,8 +409,11 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
     return () => window.removeEventListener('keydown', openSearch);
   }, []);
   const activeSection = nav.find((item) => item.id === view)!;
+  const showOverview = view === 'overview';
   return (
-    <main className="flex min-h-screen items-start bg-background text-foreground transition-colors duration-150">
+    <main
+      className={`flex min-h-screen items-start bg-background text-foreground transition-colors duration-150 ${showOverview ? 'overview-workspace' : ''}`}
+    >
       <a
         href="#workspace-content"
         onClick={(event) => {
@@ -437,7 +431,7 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
         onToggle={() => setRailPreference(collapsed ? 'expanded' : 'compact')}
       />
       <section className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex h-16 items-center border-b border-border bg-background/86 px-4 backdrop-blur-xl sm:px-6">
+        <header className="overview-topbar sticky top-0 z-30 flex h-16 items-center border-b border-border bg-background/86 px-4 backdrop-blur-xl sm:px-6">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger
               render={
@@ -475,11 +469,13 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
             </SheetContent>
           </Sheet>
           <div className="flex min-w-0 items-center gap-3">
-            <activeSection.icon className="hidden size-4 text-primary sm:block" />
+            {!showOverview && (
+              <activeSection.icon className="hidden size-4 text-primary sm:block" />
+            )}
             <span className="truncate text-sm font-semibold">
               {activeSection.label}
             </span>
-            <span className="hidden border-l border-border pl-3 font-mono text-xs text-muted-foreground md:block">
+            <span className="overview-ticker hidden border-l border-border pl-3 font-mono text-xs text-muted-foreground md:block">
               GBPUSD
             </span>
           </div>
@@ -497,14 +493,23 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
                 Ctrl K
               </kbd>
             </Button>
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              aria-label={light ? 'Use dark mode' : 'Use light mode'}
-              onClick={toggleTheme}
-            >
-              {light ? <Moon /> : <Sun />}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-lg"
+                    aria-label="Theme"
+                    title="Theme"
+                  />
+                }
+              >
+                <Palette aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <ThemeOptions theme={theme} onValueChange={setTheme} />
+              </DropdownMenuContent>
+            </DropdownMenu>
             {(view === 'backtesting' ||
               view === 'backtesting-15m' ||
               view === 'backtesting-combined') && (
@@ -540,10 +545,14 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
                   <DropdownMenuLabel className="max-w-52 truncate">
                     {userEmail}
                   </DropdownMenuLabel>
-                  <DropdownMenuItem onClick={toggleTheme}>
-                    {light ? <Moon /> : <Sun />}
-                    {light ? 'Dark appearance' : 'Light appearance'}
-                  </DropdownMenuItem>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <Palette className="size-4" aria-hidden="true" /> Theme
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <ThemeOptions theme={theme} onValueChange={setTheme} />
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
                   <DropdownMenuItem onClick={signOut}>
                     <LogOut /> Sign out
                   </DropdownMenuItem>
@@ -599,8 +608,11 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
                 trades={trades}
                 loading={tradesLoading}
                 backtestsLoading={backtestsLoading}
+                liveLoadFailed={Boolean(loadErrors.trades)}
+                backtestsLoadFailed={Boolean(loadErrors.backtests)}
                 onOpenJournal={() => changeView('journal')}
                 onOpenBacktests={() => changeView('backtesting-combined')}
+                onStartBacktest={() => changeView('backtesting')}
                 onLogTrade={() => setLogOpen(true)}
               />
             )}
@@ -672,14 +684,20 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
                 >
                   <Plus /> Add trade
                 </CommandItem>
-                <CommandItem
-                  onSelect={() => {
-                    toggleTheme();
-                    setCommandsOpen(false);
-                  }}
-                >
-                  <Sun /> Switch theme
-                </CommandItem>
+              </CommandGroup>
+              <CommandGroup heading="Themes">
+                {workspaceThemes.map(({ id, label }) => (
+                  <CommandItem
+                    key={id}
+                    value={label + ' theme'}
+                    onSelect={() => {
+                      setTheme(id);
+                      setCommandsOpen(false);
+                    }}
+                  >
+                    <Palette aria-hidden="true" /> {label} theme
+                  </CommandItem>
+                ))}
               </CommandGroup>
             </CommandList>
           </Command>
@@ -698,9 +716,40 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
   );
 }
 
+function ThemeOptions({
+  theme,
+  onValueChange,
+}: {
+  theme: WorkspaceTheme;
+  onValueChange: (value: string) => void;
+}) {
+  return (
+    <DropdownMenuRadioGroup
+      value={theme}
+      onValueChange={onValueChange}
+      aria-label="Themes"
+    >
+      {workspaceThemes.map(({ id, label }) => (
+        <DropdownMenuRadioItem
+          key={id}
+          value={id}
+          className="min-h-9 gap-2 px-2.5"
+        >
+          <span
+            aria-hidden="true"
+            className="theme-swatch"
+            data-theme-preview={id}
+          />
+          {label}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  );
+}
+
 function Logo() {
   return (
-    <span className="relative block size-9 shrink-0 overflow-hidden rounded-xl shadow-[0_8px_24px_rgba(58,134,255,.22)]">
+    <span className="overview-brand-mark relative block size-9 shrink-0 overflow-hidden rounded-xl shadow-[0_8px_24px_rgba(58,134,255,.22)]">
       <Image
         src="/potatojournal-logo.png"
         alt=""
@@ -722,7 +771,11 @@ function WorkspaceNav({
   compact?: boolean;
 }) {
   return (
-    <nav aria-label="Workspace" className="space-y-5">
+    <nav
+      aria-label="Workspace"
+      className="space-y-5"
+      data-overview-nav={compact ? 'compact' : 'expanded'}
+    >
       {[
         { label: 'Workspace', items: nav.slice(0, 2) },
         { label: 'Research', items: nav.slice(2) },
@@ -730,7 +783,7 @@ function WorkspaceNav({
         <div className="space-y-1" key={label}>
           <p
             className={
-              compact
+              compact || view === 'overview'
                 ? 'sr-only'
                 : 'px-3 pb-1 font-mono text-[11px] font-semibold tracking-widest text-muted-foreground uppercase'
             }
@@ -785,9 +838,11 @@ function DesktopSidebar({
         {!collapsed && (
           <div>
             <p className="text-sm font-semibold">Potato Journal</p>
-            <p className="text-[9px] uppercase tracking-[.18em] text-muted-foreground">
-              Trading OS
-            </p>
+            {view !== 'overview' && (
+              <p className="text-[9px] uppercase tracking-[.18em] text-muted-foreground">
+                Trading OS
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -795,7 +850,7 @@ function DesktopSidebar({
         <WorkspaceNav view={view} onView={onView} compact={collapsed} />
       </div>
       <div className="mt-auto space-y-2">
-        {!collapsed && (
+        {!collapsed && view !== 'overview' && (
           <div className="rounded-lg border border-border p-3">
             <div className="mb-3 flex items-center gap-2 text-accent-foreground dark:text-accent">
               <Sparkles className="size-4" />
@@ -834,244 +889,101 @@ function Overview({
   trades,
   loading,
   backtestsLoading,
+  liveLoadFailed,
+  backtestsLoadFailed,
   onOpenJournal,
   onOpenBacktests,
+  onStartBacktest,
   onLogTrade,
 }: {
   backtests: SavedBacktest[];
   trades: SavedTrade[];
   loading: boolean;
   backtestsLoading: boolean;
+  liveLoadFailed: boolean;
+  backtestsLoadFailed: boolean;
   onOpenJournal: () => void;
   onOpenBacktests: () => void;
+  onStartBacktest: () => void;
   onLogTrade: () => void;
 }) {
   const [preference, setPreference] = useWorkspacePreference(
     'potato-overview-source',
   );
-  const [range, setRange] = useState<DateRange>(allDates);
-  const live = completedTradesInOrder(trades).filter((trade) =>
-    inDateRange(trade.tradeDate, range),
+  const [preview, setPreview] = useState<ScreenshotPreview | null>(null);
+  const source =
+    preference === 'live' || preference === 'backtests'
+      ? preference
+      : !loading &&
+          !liveLoadFailed &&
+          trades.length === 0 &&
+          backtests.length > 0
+        ? 'backtests'
+        : 'live';
+  const liveEntries = useMemo<OverviewEntry[]>(
+    () =>
+      completedTradesInOrder(trades).map((trade) => ({
+        id: trade.id,
+        date: trade.tradeDate,
+        resultR: trade.resultR,
+        won: trade.outcome === 'Win',
+        timeframe: trade.timeframe,
+        images: [
+          ...(trade.imageUrl
+            ? [{ url: trade.imageUrl, label: 'Entry screenshot' }]
+            : []),
+          ...(trade.postImageUrl
+            ? [{ url: trade.postImageUrl, label: 'Post-trade screenshot' }]
+            : []),
+        ],
+      })),
+    [trades],
   );
-  const research = backtests
-    .filter((trade) => inDateRange(trade.backtestDate, range))
-    .toSorted(compareBacktestEntries);
-  const source = preference === 'backtests' ? 'backtests' : 'live';
-  const emptyMessage = range.from || range.to ? 'No results in this period' : undefined;
-  const isLive = source === 'live';
-  const pending = isLive ? loading : backtestsLoading;
-  const openTrades = trades.filter((trade) => trade.outcome === null).length;
-  const londonDate = londonToday();
-  const thisMonth = londonDate.slice(0, 7);
-  const monthlyR = trades.reduce(
-    (total, trade) =>
-      trade.outcome &&
-      trade.tradeDate.startsWith(thisMonth) &&
-      trade.tradeDate <= londonDate
-        ? total + trade.resultR
-        : total,
-    0,
+  const backtestEntries = useMemo<OverviewEntry[]>(
+    () =>
+      backtests.toSorted(compareBacktestEntries).map((entry) => ({
+        id: entry.id,
+        date: entry.backtestDate,
+        resultR: entry.resultR,
+        won: entry.resultR > 0,
+        timeframe: entry.timeframe,
+        images: entry.imageUrl
+          ? [{ url: entry.imageUrl, label: 'Chart screenshot' }]
+          : [],
+      })),
+    [backtests],
   );
-  const data = isLive ? live : research;
-  const values = data.map((trade) => trade.resultR);
-  const wins = isLive
-    ? live.filter((trade) => trade.outcome === 'Win').length
-    : values.filter((value) => value > 0).length;
-  const stats = performanceStats(values);
-  const metrics = [
-    { label: 'Net R', value: signedResult(stats.net), tone: stats.net },
-    { label: 'Expectancy', value: signedResult(stats.expectancy ?? 0, 2) },
-    {
-      label: 'Win rate',
-      value: `${((wins / Math.max(1, data.length)) * 100).toFixed(1)}%`,
-    },
-    { label: 'Max drawdown', value: `${stats.maxDrawdown.toFixed(1)}R` },
-  ];
   return (
-    <div className="space-y-5">
-      <PageHeading
-        eyebrow="GBPUSD · London session"
-        title="Trading overview"
-        featured
-        description="Live execution and research performance for your 5m and 15m strategies."
-        action={
-          <Button onClick={onLogTrade}>
-            <Plus /> Add trade
-          </Button>
-        }
+    <>
+      <OverviewPage
+        trades={liveEntries}
+        backtests={backtestEntries}
+        openTrades={trades.length - liveEntries.length}
+        loading={source === 'live' ? loading : backtestsLoading}
+        failed={source === 'live' ? liveLoadFailed : backtestsLoadFailed}
+        source={source}
+        onSourceChange={setPreference}
+        today={londonToday()}
+        formatDate={formatBacktestDate}
+        formatR={signedResult}
+        onOpenJournal={onOpenJournal}
+        onOpenBacktests={onOpenBacktests}
+        onStartBacktest={onStartBacktest}
+        onLogTrade={onLogTrade}
+        onScreenshot={setPreview}
       />
-      <div
-        className="metric-strip grid grid-cols-2"
-        aria-label="Live trading now"
-      >
-        <BacktestStat
-          label="Open live trades"
-          value={loading ? '—' : String(openTrades)}
-        />
-        <BacktestStat
-          label="Realized R this month"
-          value={loading ? '—' : signedResult(monthlyR)}
-          tone={monthlyR}
-        />
-      </div>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex gap-1 rounded-lg border border-border bg-card p-1">
-          {(
-            [
-              { label: 'Live Trading', id: 'live' },
-              { label: 'Backtesting', id: 'backtests' },
-            ] as const
-          ).map(({ label, id }) => (
-            <button
-              key={id}
-              type="button"
-              className="workspace-section rounded-md px-3 py-2 text-sm font-medium"
-              aria-pressed={source === id}
-              onClick={() => setPreference(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <DateRangeFilter value={range} onChange={setRange} />
-      </div>
-      {pending ? (
-        <WorkspaceLoading kind="chart" />
-      ) : (
-        <>
-          <dl
-            className="metric-strip grid grid-cols-2 md:grid-cols-4"
-            aria-label={isLive ? 'Live performance' : 'Backtest performance'}
-          >
-            {metrics.map(({ label, value, tone }) => (
-              <div key={label} className="metric-cell p-4 sm:p-5">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  {label}
-                </dt>
-                <dd
-                  className={`mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl ${resultTone(tone)}`}
-                >
-                  {data.length ? value : '—'}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {isLive ? (
-            <LiveEquityCurve trades={live} emptyMessage={emptyMessage} />
-          ) : (
-            <BacktestEquityCurve
-              backtests={research}
-              title="Backtest equity curve"
-              emptyMessage={emptyMessage}
-              description="Cumulative R from saved 5m and 15m GBPUSD backtests in the selected period."
-            />
-          )}
-          {data.length > 0 && (
-            <div className="grid items-start gap-4 xl:grid-cols-2">
-              <section className="surface overflow-hidden">
-                <h2 className="border-b border-border px-4 py-3 text-base font-semibold">
-                  Recent {isLive ? 'live trades' : 'backtests'}
-                </h2>
-                <div className="divide-y divide-border">
-                  {data
-                    .slice(-5)
-                    .reverse()
-                    .map((entry) => (
-                      <div
-                        key={entry.id}
-                        className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
-                      >
-                        <span>
-                          {formatBacktestDate(
-                            'tradeDate' in entry
-                              ? entry.tradeDate
-                              : entry.backtestDate,
-                          )}{' '}
-                          <StrategyLabel timeframe={entry.timeframe} />
-                        </span>
-                        <span
-                          className={`font-mono ${resultTone(entry.resultR)}`}
-                        >
-                          {signedResult(entry.resultR)}
-                        </span>
-                      </div>
-                    ))}
-                </div>
-              </section>
-              <MonthlyResults
-                entries={data.map((entry) => ({
-                  date:
-                    'tradeDate' in entry ? entry.tradeDate : entry.backtestDate,
-                  resultR: entry.resultR,
-                }))}
-              />
-            </div>
-          )}
-        </>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
-        <p className="text-sm text-muted-foreground">
-          {backtestsLoading
-            ? 'Loading research history…'
-            : `${backtests.length} saved GBPUSD backtests · ${trades.filter((trade) => !trade.outcome).length} open live trades`}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" size="sm" onClick={onOpenJournal}>
-            Live journal <ChevronRight />
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onOpenBacktests}>
-            Combined research <ChevronRight />
-          </Button>
-        </div>
-      </div>
-    </div>
+      <ScreenshotDialog
+        preview={preview}
+        onClose={() => setPreview(null)}
+        unoptimized
+      />
+    </>
   );
 }
 
 function resultTone(value?: number) {
   if (value === undefined || value === 0) return '';
   return value > 0 ? 'text-profit' : 'text-destructive';
-}
-
-function MonthlyResults({
-  entries,
-}: {
-  entries: { date: string; resultR: number }[];
-}) {
-  const months = monthlyNet(entries).slice(-6).reverse();
-  const scale = Math.max(1, ...months.map(({ net }) => Math.abs(net)));
-  return (
-    <section className="surface p-4">
-      <h2 className="text-base font-semibold">Monthly net R</h2>
-      <ol className="mt-3 space-y-2.5">
-        {months.map(({ month, net }) => (
-          <li
-            key={month}
-            className="grid grid-cols-[5rem_1fr_4rem] items-center gap-2 text-xs"
-          >
-            <time dateTime={month} className="font-mono text-muted-foreground">
-              {month}
-            </time>
-            <span aria-hidden="true" className="relative block h-2 bg-muted">
-              <span className="absolute inset-y-0 left-1/2 border-l border-muted-foreground/30" />
-              <span
-                className={`absolute inset-y-0 ${net < 0 ? 'bg-destructive' : 'bg-profit'}`}
-                style={{
-                  width: `${(Math.abs(net) / scale) * 50}%`,
-                  ...(net < 0 ? { right: '50%' } : { left: '50%' }),
-                }}
-              />
-            </span>
-            <span
-              className={`text-right font-mono tabular-nums ${resultTone(net)}`}
-            >
-              {signedResult(net)}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
 }
 
 function StrategyLabel({ timeframe }: { timeframe: BacktestTimeframe }) {
@@ -5085,9 +4997,11 @@ type ScreenshotPreview = { url: string; label: string };
 function ScreenshotDialog({
   preview,
   onClose,
+  unoptimized,
 }: {
   preview: ScreenshotPreview | null;
   onClose: () => void;
+  unoptimized?: boolean;
 }) {
   return (
     <Dialog open={Boolean(preview)} onOpenChange={(open) => !open && onClose()}>
@@ -5102,6 +5016,7 @@ function ScreenshotDialog({
               src={preview.url}
               alt={preview.label}
               fill
+              unoptimized={unoptimized}
               sizes="96vw"
               className="object-contain"
             />
