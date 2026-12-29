@@ -1,0 +1,93 @@
+html[data-theme='gta-6'] {
+  --background: #1c1423;
+  --foreground: #fff1f5;
+  --card: #271c30;
+  --card-foreground: var(--foreground);
+  --popover: #312238;
+  --popover-foreground: var(--foreground);
+  --primary: #ff9cb5;
+  --primary-foreground: #291520;
+  --secondary: #83dbc9;
+  --secondary-foreground: #172720;
+  --muted: #34263e;
+  --muted-foreground: #c9b0cb;
+  --accent: #482740;
+  --accent-foreground: #ffbbcc;
+  --profit: #83d9ad;
+  --destructive: #ff8c96;
+  --strategy-five: #83dbc9;
+  --strategy-fifteen: #ff9cb5;
+  --strategy-combined: #ffcf9b;
+  --border: #46334c;
+  --input: #5a415e;
+  --ring: #ff9cb5;
+  --sidebar: #18111f;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  color-scheme: dark;
+}
+
+html[data-theme='space'] {
+  --background: #0c1023;
+  --foreground: #eef1ff;
+  --card: #151c36;
+  --card-foreground: var(--foreground);
+  --popover: #1c2544;
+  --popover-foreground: var(--foreground);
+  --primary: #a8baff;
+  --primary-foreground: #10182e;
+  --secondary: #c4acef;
+  --secondary-foreground: #1c1533;
+  --muted: #202a48;
+  --muted-foreground: #acb8d7;
+  --accent: #283660;
+  --accent-foreground: #c8d5ff;
+  --profit: #7cd8b1;
+  --destructive: #fb95a5;
+  --strategy-five: #a8baff;
+  --strategy-fifteen: #d0b0ff;
+  --strategy-combined: #82dce8;
+  --border: #323e60;
+  --input: #465378;
+  --ring: #a8baff;
+  --sidebar: #0b0e1d;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  color-scheme: dark;
+}
+
+.theme-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 2px solid;
+  border-radius: 50%;
+}
+
+.theme-swatch[data-theme-preview='dark'] {
+  background: #11151d;
+  border-color: #d2b478;
+}
+.theme-swatch[data-theme-preview='light'] {
+  background: #f5f7fa;
+  border-color: #775517;
+}
+.theme-swatch[data-theme-preview='gta-6'] {
+  background: #1c1423;
+  border-color: #ff9cb5;
+}
+.theme-swatch[data-theme-preview='space'] {
+  background: #0c1023;
+  border-color: #a8baff;
+}
