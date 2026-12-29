@@ -18,24 +18,58 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-type Mode = 'sign-in' | 'sign-up';
+type Mode = 'sign-in' | 'sign-up' | 'reset-password' | 'update-password';
+
+const formCopy = {
+  'sign-in': {
+    heading: 'Welcome back',
+    description: 'Sign in to review your trades and backtests.',
+    submit: 'Sign in',
+    pending: 'Signing in…',
+  },
+  'sign-up': {
+    heading: 'Create your journal',
+    description: 'Create an account to start tracking your GBPUSD trades.',
+    submit: 'Create account',
+    pending: 'Creating account…',
+  },
+  'reset-password': {
+    heading: 'Reset your password',
+    description:
+      'Enter the email you use for Potato Journal. Open the reset link in this same browser.',
+    submit: 'Send reset link',
+    pending: 'Sending…',
+  },
+  'update-password': {
+    heading: 'Set a new password',
+    description: 'Choose a new password for your existing journal account.',
+    submit: 'Save new password',
+    pending: 'Saving…',
+  },
+};
 
 export function LoginForm({
   configured,
+  initialMode = 'sign-in',
   initialError,
-  setupPending,
+  setupPending = false,
 }: {
   configured: boolean;
+  initialMode?: Mode;
   initialError?: string;
-  setupPending: boolean;
+  setupPending?: boolean;
 }) {
-  const [mode, setMode] = useState<Mode>('sign-in');
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(initialError ?? '');
   const sending = useRef(false);
+  const copy = formCopy[mode];
+  const isResetRequest = mode === 'reset-password';
+  const isPasswordUpdate = mode === 'update-password';
   useEffect(() => {
     try {
       document.documentElement.classList.toggle(
@@ -45,15 +79,60 @@ export function LoginForm({
     } catch {}
   }, []);
 
+  const changeMode = (next: Mode) => {
+    setMode(next);
+    setPassword('');
+    setConfirmPassword('');
+    setShowPassword(false);
+    setMessage('');
+  };
+
   const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!configured || sending.current) return;
+    if (isPasswordUpdate && password !== confirmPassword) {
+      setMessage('The passwords do not match.');
+      return;
+    }
     sending.current = true;
     setLoading(true);
     setMessage('');
 
     try {
       const supabase = createClient();
+      if (isResetRequest) {
+        const { error } = await supabase.auth.resetPasswordForEmail(
+          email.trim(),
+          {
+            redirectTo: `${window.location.origin}/auth/callback`,
+          },
+        );
+        setMessage(
+          error?.status === 429
+            ? 'Too many requests. Wait a moment before trying again.'
+            : error
+              ? 'Could not send a reset link. Try again in a few minutes.'
+              : 'If an account exists for that email, check your inbox for a reset link.',
+        );
+        return;
+      }
+
+      if (isPasswordUpdate) {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) {
+          setMessage(
+            error.code === 'same_password'
+              ? 'Choose a password you haven’t used for this account.'
+              : error.code === 'weak_password'
+                ? 'Choose a stronger password and try again.'
+                : 'Could not save your password. Try again or request a new reset link.',
+          );
+          return;
+        }
+        window.location.replace('/');
+        return;
+      }
+
       const result =
         mode === 'sign-in'
           ? await supabase.auth.signInWithPassword({ email, password })
@@ -167,12 +246,10 @@ export function LoginForm({
 
           <div className="mb-8">
             <h1 className="text-3xl font-semibold tracking-[-.035em]">
-              {mode === 'sign-in' ? 'Welcome back' : 'Create your journal'}
+              {copy.heading}
             </h1>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              {mode === 'sign-in'
-                ? 'Sign in to review your trades and backtests.'
-                : 'Create an account to start tracking your GBPUSD trades.'}
+              {copy.description}
             </p>
           </div>
 
@@ -195,86 +272,119 @@ export function LoginForm({
           )}
 
           <form onSubmit={submit} className="space-y-5">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                className="h-12 rounded-xl bg-card"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                disabled={!configured || loading}
-              />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                {mode === 'sign-up' && (
-                  <span className="text-xs text-muted-foreground">
-                    Minimum 8 characters
-                  </span>
-                )}
-              </div>
-              <div className="relative">
+            {!isPasswordUpdate && (
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
                 <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete={
-                    mode === 'sign-in' ? 'current-password' : 'new-password'
-                  }
-                  minLength={mode === 'sign-up' ? 8 : undefined}
-                  className="h-12 rounded-xl bg-card pr-12"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  className="h-12 rounded-xl bg-card"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
                   required
                   disabled={!configured || loading}
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((current) => !current)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? (
-                    <EyeOff className="size-4" />
-                  ) : (
-                    <Eye className="size-4" />
-                  )}
-                </button>
               </div>
-            </div>
+            )}
+            {!isResetRequest && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">
+                    {isPasswordUpdate ? 'New password' : 'Password'}
+                  </Label>
+                  {mode === 'sign-in' ? (
+                    <button
+                      type="button"
+                      onClick={() => changeMode('reset-password')}
+                      disabled={loading}
+                      className="text-xs font-semibold text-primary hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      Minimum 8 characters
+                    </span>
+                  )}
+                </div>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={
+                      mode === 'sign-in' ? 'current-password' : 'new-password'
+                    }
+                    minLength={mode === 'sign-in' ? undefined : 8}
+                    className="h-12 rounded-xl bg-card pr-12"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                    disabled={!configured || loading}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((current) => !current)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
+                    aria-label={
+                      showPassword ? 'Hide password' : 'Show password'
+                    }
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+            {isPasswordUpdate && (
+              <div className="space-y-2">
+                <Label htmlFor="confirm-password">Confirm new password</Label>
+                <Input
+                  id="confirm-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={8}
+                  className="h-12 rounded-xl bg-card"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  required
+                  disabled={loading}
+                />
+              </div>
+            )}
             <Button
               type="submit"
               className="h-12 w-full rounded-xl font-semibold"
               disabled={!configured || loading}
             >
-              {loading
-                ? 'Connecting…'
-                : mode === 'sign-in'
-                  ? 'Sign in'
-                  : 'Create account'}
+              {loading ? copy.pending : copy.submit}
               {!loading && <ArrowRight className="size-4" />}
             </Button>
           </form>
 
-          <p className="mt-8 text-center text-sm text-muted-foreground">
-            {mode === 'sign-in'
-              ? 'New to Potato Journal?'
-              : 'Already trading here?'}{' '}
-            <button
-              type="button"
-              className="font-semibold text-primary hover:underline"
-              onClick={() => {
-                setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in');
-                setMessage('');
-              }}
-            >
-              {mode === 'sign-in' ? 'Create an account' : 'Sign in'}
-            </button>
-          </p>
+          {!isPasswordUpdate && (
+            <p className="mt-8 text-center text-sm text-muted-foreground">
+              {mode === 'sign-in'
+                ? 'New to Potato Journal?'
+                : mode === 'sign-up'
+                  ? 'Already trading here?'
+                  : ''}{' '}
+              <button
+                type="button"
+                className="font-semibold text-primary hover:underline"
+                disabled={loading}
+                onClick={() =>
+                  changeMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')
+                }
+              >
+                {mode === 'sign-in' ? 'Create an account' : 'Back to sign in'}
+              </button>
+            </p>
+          )}
         </div>
       </section>
     </main>
