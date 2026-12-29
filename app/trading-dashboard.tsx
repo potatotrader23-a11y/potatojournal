@@ -12,6 +12,13 @@ import {
 } from 'react';
 import Image from 'next/image';
 import CausewayDashboard from './causeway-dashboard';
+import {
+  AppLibrary,
+  AppPreview,
+  PotatoBrand,
+  potatoApps,
+  type PotatoApp,
+} from './app-library';
 import { CausewayTradeForm } from './causeway-forms';
 import {
   journalSetup,
@@ -45,6 +52,7 @@ import {
   FlaskConical,
   GitCompareArrows,
   LayoutDashboard,
+  LayoutGrid,
   ImagePlus,
   LogOut,
   Menu,
@@ -138,13 +146,14 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 
-type View =
+type JournalView =
   | 'overview'
   | 'analytics-overview'
   | 'backtesting'
   | 'backtesting-15m'
   | 'backtesting-combined'
   | 'journal';
+type View = JournalView | 'apps' | 'finance' | 'workout';
 type AccountType = 'Personal' | 'Forex' | 'Prop firm';
 type TradingAccount = {
   id: string;
@@ -246,18 +255,19 @@ class JournalRequestError extends Error {
   }
 }
 
-const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'journal', label: 'Journal', icon: BookOpenCheck },
-  { id: 'backtesting', label: '5m Backtest', icon: FlaskConical },
-  { id: 'backtesting-15m', label: '15m Backtest', icon: GitCompareArrows },
-  {
-    id: 'backtesting-combined',
-    label: 'Combined Backtest',
-    icon: BarChart3,
-  },
-  { id: 'analytics-overview', label: 'Analytics overview', icon: Activity },
-];
+const nav: { id: JournalView; label: string; icon: typeof LayoutDashboard }[] =
+  [
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'journal', label: 'Journal', icon: BookOpenCheck },
+    { id: 'backtesting', label: '5m Backtest', icon: FlaskConical },
+    { id: 'backtesting-15m', label: '15m Backtest', icon: GitCompareArrows },
+    {
+      id: 'backtesting-combined',
+      label: 'Combined Backtest',
+      icon: BarChart3,
+    },
+    { id: 'analytics-overview', label: 'Analytics overview', icon: Activity },
+  ];
 const money = (value: number, currency = 'USD') =>
   new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -317,7 +327,7 @@ export default function TradingDashboard({
   userEmail: string;
   initialBalance: JournalBalance;
 }) {
-  const [view, setView] = useState<View>('overview');
+  const [view, setView] = useState<View>('apps');
   const [backtests, setBacktests] = useState<SavedBacktest[]>([]);
   const forexBacktests = useMemo(
     () => backtests.filter((backtest) => backtest.instrument === 'GBPUSD'),
@@ -350,10 +360,12 @@ export default function TradingDashboard({
   const changeView = (next: View) => {
     setMenuOpen(false);
     if (next === view) return;
-    window.history.pushState(null, '', next === 'overview' ? '/' : `#${next}`);
+    window.history.pushState(null, '', next === 'apps' ? '/' : `#${next}`);
     setView(next);
     window.scrollTo(0, 0);
   };
+  const openApp = (app: PotatoApp) =>
+    changeView(app === 'journal' ? 'overview' : app);
   const signOut = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
@@ -372,7 +384,13 @@ export default function TradingDashboard({
   useEffect(() => {
     const syncView = () => {
       const hash = window.location.hash.slice(1);
-      setView(nav.find((item) => item.id === hash)?.id ?? 'overview');
+      if (hash === 'finance' || hash === 'workout') {
+        setView(hash);
+      } else if (hash === 'workspace-content' || hash.startsWith('causeway-')) {
+        setView('overview');
+      } else {
+        setView(nav.find((item) => item.id === hash)?.id ?? 'apps');
+      }
     };
     syncView();
     window.addEventListener('popstate', syncView);
@@ -434,7 +452,13 @@ export default function TradingDashboard({
     window.addEventListener('keydown', openSearch);
     return () => window.removeEventListener('keydown', openSearch);
   }, []);
-  const activeSection = nav.find((item) => item.id === view)!;
+  const activeSection = nav.find((item) => item.id === view);
+  const preview = view === 'finance' || view === 'workout' ? view : null;
+  const appName = activeSection
+    ? potatoApps.journal.name
+    : preview
+      ? potatoApps[preview].name
+      : '';
   const causeway = view === 'overview';
   const source =
     overviewSource === 'live' || overviewSource === 'backtests'
@@ -455,9 +479,7 @@ export default function TradingDashboard({
     [forexBacktests],
   );
   return (
-    <main
-      className={`workspace-shell flex min-h-screen items-start bg-background text-foreground ${causeway ? 'causeway-shell' : ''}`}
-    >
+    <main className="workspace-shell potato-shell min-h-screen bg-background text-foreground">
       <a
         href="#workspace-content"
         onClick={(event) => {
@@ -468,169 +490,172 @@ export default function TradingDashboard({
       >
         Skip to workspace
       </a>
-      {!causeway && (
-        <DesktopSidebar
-          view={view}
-          onView={changeView}
-          collapsed={collapsed}
-          onToggle={() => setRailPreference(collapsed ? 'expanded' : 'compact')}
-        />
-      )}
-      <section className="min-w-0 flex-1">
-        <header
-          className={`workspace-topbar sticky top-0 z-30 flex items-center border-b border-border px-4 sm:px-6 ${causeway ? 'causeway-topbar' : ''}`}
-        >
+      <header className="workspace-topbar potato-topbar">
+        {activeSection && (
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger
               render={
                 <Button
                   variant="ghost"
                   size="icon-lg"
-                  className="mr-2 lg:hidden"
+                  className="lg:hidden"
                   aria-label="Open navigation"
                 />
               }
             >
-              <Menu />
+              <Menu aria-hidden="true" />
             </SheetTrigger>
             <SheetContent side="left" className="w-[280px] bg-popover">
               <SheetHeader>
                 <SheetTitle className="flex items-center gap-2">
                   <Logo /> Potato Journal
                 </SheetTitle>
+                <SheetDescription className="sr-only">
+                  Choose a journal section.
+                </SheetDescription>
               </SheetHeader>
               <div className="space-y-1 px-3">
-                <WorkspaceNav view={view} onView={changeView} />
-                <div className="mt-5 border-t border-border pt-4">
-                  <p className="truncate px-3 text-xs text-muted-foreground">
-                    {userEmail}
-                  </p>
-                  <Button
-                    variant="ghost"
-                    className="mt-1 h-10 w-full justify-start gap-3"
-                    onClick={signOut}
-                  >
-                    <LogOut /> Sign out
-                  </Button>
-                </div>
+                <WorkspaceNav view={activeSection.id} onView={changeView} />
+                <Button
+                  variant="outline"
+                  className="mt-5 h-10 w-full justify-start"
+                  onClick={() => changeView('apps')}
+                >
+                  <LayoutGrid aria-hidden="true" /> All apps
+                </Button>
               </div>
             </SheetContent>
           </Sheet>
-          {causeway ? (
-            <>
-              <button
-                className="causeway-brand"
-                type="button"
-                onClick={() => {
-                  window.scrollTo({ top: 0 });
-                }}
-              >
-                <Logo /> Potato Journal
-              </button>
-              <nav
-                className="causeway-header-nav"
-                aria-label="Journal sections"
-              >
-                <a href="#causeway-trades">Trades</a>
-                <a href="#causeway-backtests">Backtests</a>
-                <a href="#causeway-calendar">Calendar</a>
-              </nav>
-            </>
-          ) : (
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="truncate text-sm font-semibold">
-                {activeSection.label}
-              </span>
-              <span className="hidden border-l border-border pl-3 text-xs text-muted-foreground md:block">
-                GBPUSD
-              </span>
-            </div>
-          )}
-          <div className="ml-auto flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setCommandsOpen(true)}
-              aria-label="Search workspace"
-              title="Search workspace (Ctrl or Command + K)"
-            >
-              <Search />
-              <span className="hidden md:inline">Search</span>
-              <kbd className="hidden rounded border border-border px-1 font-mono text-xs text-muted-foreground lg:inline">
-                Ctrl K
-              </kbd>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-lg"
-                    aria-label="Theme"
-                    title="Theme"
-                  />
-                }
-              >
-                <Palette aria-hidden="true" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <ThemeOptions theme={theme} onValueChange={setTheme} />
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label="Account menu"
-                    className="ml-1 hidden sm:inline-flex"
-                  />
-                }
-              >
-                <span className="grid size-6 place-items-center rounded-full bg-accent text-[10px] font-semibold">
-                  {userEmail.slice(0, 2).toUpperCase()}
-                </span>
-                <span className="max-w-24 truncate text-[11px] text-muted-foreground lg:max-w-32">
-                  {userEmail}
-                </span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="max-w-52 truncate">
-                    {userEmail}
-                  </DropdownMenuLabel>
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger>
-                      <Palette className="size-4" aria-hidden="true" /> Theme
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent>
-                      <ThemeOptions theme={theme} onValueChange={setTheme} />
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                  <DropdownMenuItem onClick={signOut}>
-                    <LogOut /> Sign out
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-          {causeway && (
+        )}
+        <button
+          type="button"
+          className="potato-brand-button"
+          onClick={() => changeView('apps')}
+          aria-label="Potato OS home"
+        >
+          <PotatoBrand />
+        </button>
+        {appName && (
+          <nav className="potato-breadcrumb" aria-label="Breadcrumb">
             <button
               type="button"
-              className="causeway-primary ml-2"
-              onClick={() => setLogOpen(true)}
+              className="potato-crumb-button"
+              onClick={() => changeView('apps')}
             >
-              <Plus size={14} /> Log trade
+              <LayoutGrid size={15} aria-hidden="true" /> All apps
             </button>
-          )}
-        </header>
+            <span aria-hidden="true">/</span>
+            {activeSection ? (
+              <>
+                <button type="button" onClick={() => changeView('overview')}>
+                  Potato Journal
+                </button>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">{activeSection.label}</span>
+              </>
+            ) : (
+              <span aria-current="page">{appName}</span>
+            )}
+          </nav>
+        )}
+        <div className="ml-auto flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setCommandsOpen(true)}
+            aria-label="Search workspace"
+            title="Search workspace (Ctrl or Command + K)"
+          >
+            <Search />
+            <span className="hidden md:inline">Search</span>
+            <kbd className="hidden rounded border border-border px-1 font-mono text-xs text-muted-foreground lg:inline">
+              Ctrl K
+            </kbd>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label="Theme"
+                  title="Theme"
+                />
+              }
+            >
+              <Palette aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <ThemeOptions theme={theme} onValueChange={setTheme} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label="Account menu"
+                  className="ml-1"
+                />
+              }
+            >
+              <span className="grid size-6 place-items-center rounded-full bg-accent text-[10px] font-semibold">
+                {userEmail.slice(0, 2).toUpperCase()}
+              </span>
+              <span className="hidden max-w-32 truncate text-[11px] text-muted-foreground xl:block">
+                {userEmail}
+              </span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="max-w-52 truncate">
+                  {userEmail}
+                </DropdownMenuLabel>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <Palette className="size-4" aria-hidden="true" /> Theme
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <ThemeOptions theme={theme} onValueChange={setTheme} />
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuItem onClick={signOut}>
+                  <LogOut /> Sign out
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        {activeSection && view !== 'journal' && (
+          <Button
+            size="sm"
+            className="potato-log-button"
+            onClick={() => setLogOpen(true)}
+            aria-label="Log trade"
+          >
+            <Plus aria-hidden="true" /> <span>Log trade</span>
+          </Button>
+        )}
+      </header>
+      <div className="potato-workspace-layout">
+        {activeSection && (
+          <DesktopSidebar
+            view={activeSection.id}
+            onView={changeView}
+            collapsed={collapsed}
+            onToggle={() =>
+              setRailPreference(collapsed ? 'expanded' : 'compact')
+            }
+          />
+        )}
         <div
           id="workspace-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-[2300px] scroll-mt-20 px-4 py-4 sm:px-6 lg:px-8"
+          data-view={view}
+          className="potato-workspace-content min-w-0 flex-1"
         >
-          {(loadErrors.trades || loadErrors.backtests) && (
+          {activeSection && (loadErrors.trades || loadErrors.backtests) && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
               <p role="alert">
                 {sessionExpired ? (
@@ -665,7 +690,11 @@ export default function TradingDashboard({
               </Button>
             </div>
           )}
-          <div key={view} className="min-w-0">
+          <div key={view} className="potato-page min-w-0">
+            {view === 'apps' && <AppLibrary onOpen={openApp} />}
+            {preview && (
+              <AppPreview app={preview} onBack={() => changeView('apps')} />
+            )}
             {causeway && (
               <CausewayDashboard
                 userEmail={userEmail}
@@ -740,7 +769,7 @@ export default function TradingDashboard({
             )}
           </div>
         </div>
-      </section>
+      </div>
       <Dialog open={commandsOpen} onOpenChange={setCommandsOpen}>
         <DialogContent className="overflow-hidden p-0">
           <DialogHeader className="sr-only">
@@ -751,7 +780,31 @@ export default function TradingDashboard({
             <CommandInput placeholder="Find a section or action…" />
             <CommandList>
               <CommandEmpty>No matching commands.</CommandEmpty>
-              <CommandGroup heading="Go to">
+              <CommandGroup heading="Apps">
+                <CommandItem
+                  onSelect={() => {
+                    setCommandsOpen(false);
+                    changeView('apps');
+                  }}
+                >
+                  <LayoutGrid /> All apps
+                </CommandItem>
+                {(['journal', 'finance', 'workout'] as const).map((app) => {
+                  const { icon: Icon, name } = potatoApps[app];
+                  return (
+                    <CommandItem
+                      key={app}
+                      onSelect={() => {
+                        setCommandsOpen(false);
+                        openApp(app);
+                      }}
+                    >
+                      <Icon /> {name}
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+              <CommandGroup heading="Journal">
                 {nav.map(({ id, label, icon: Icon }) => (
                   <CommandItem
                     key={id}
@@ -792,7 +845,7 @@ export default function TradingDashboard({
           </Command>
         </DialogContent>
       </Dialog>
-      {logOpen && causeway && (
+      {logOpen && (
         <CausewayTradeForm
           close={() => setLogOpen(false)}
           saved={refreshLiveJournal}
@@ -813,14 +866,6 @@ export default function TradingDashboard({
         onClose={() => setCausewayScreenshot(null)}
         unoptimized
       />
-      {logOpen && !causeway && (
-        <TradeDialog
-          open={logOpen}
-          onOpenChange={setLogOpen}
-          initialDate={londonToday()}
-          onSaved={refreshLiveJournal}
-        />
-      )}
       <Toaster />
     </main>
   );
@@ -876,8 +921,8 @@ function WorkspaceNav({
   onView,
   compact = false,
 }: {
-  view: View;
-  onView: (view: View) => void;
+  view: JournalView;
+  onView: (view: JournalView) => void;
   compact?: boolean;
 }) {
   return (
@@ -891,7 +936,7 @@ function WorkspaceNav({
         { label: 'Research', items: nav.slice(2) },
       ].map(({ label, items }) => (
         <div className="space-y-1" key={label}>
-          <p className="sr-only">{label}</p>
+          <p className={compact ? 'sr-only' : 'potato-nav-group'}>{label}</p>
           {items.map((item) => (
             <button
               key={item.id}
@@ -925,14 +970,14 @@ function DesktopSidebar({
   collapsed,
   onToggle,
 }: {
-  view: View;
-  onView: (v: View) => void;
+  view: JournalView;
+  onView: (v: JournalView) => void;
   collapsed: boolean;
   onToggle: () => void;
 }) {
   return (
     <aside
-      className="sticky top-0 z-40 hidden h-dvh shrink-0 flex-col border-r border-border bg-sidebar p-3 transition-[width] duration-150 lg:flex motion-reduce:transition-none"
+      className="potato-rail hidden shrink-0 flex-col border-r border-border bg-sidebar p-3 transition-[width] duration-150 lg:flex motion-reduce:transition-none"
       style={{ width: collapsed ? 72 : 224 }}
     >
       <div className="flex h-12 items-center gap-2.5 px-1">

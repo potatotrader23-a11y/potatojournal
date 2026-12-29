@@ -1,9 +1,8 @@
 'use client';
 
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import { PotatoBrand } from '../app-library';
 import { SignInRoad } from '../causeway-road';
-import '../causeway.css';
 import { ArrowRight, Check, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -21,7 +20,7 @@ type Mode = 'sign-in' | 'sign-up' | 'reset-password' | 'update-password';
 const formCopy = {
   'sign-in': {
     heading: 'Welcome back',
-    description: 'Sign in to review your trades and backtests.',
+    description: 'Sign in to open your Potato OS apps.',
     submit: 'Sign in',
     pending: 'Signing in…',
   },
@@ -176,16 +175,7 @@ export function LoginForm({
       >
         <SignInRoad />
         <div className="causeway-login-brand">
-          <div className="causeway-brand">
-            <Image
-              src="/potatojournal-logo.png"
-              alt=""
-              width={32}
-              height={32}
-              priority
-            />
-            Potato Journal
-          </div>
+          <PotatoBrand />
           <p>Every pip, on the record</p>
         </div>
       </section>

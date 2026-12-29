@@ -25,7 +25,6 @@ import {
 import CausewayRoad from './causeway-road';
 import { CausewayBalanceForm } from './causeway-forms';
 import WorkspaceDateFilter from './workspace-date-filter';
-import './causeway.css';
 
 type Source = 'live' | 'backtests';
 type Period = 'Month' | 'Quarter' | 'Year' | 'All time' | 'Custom';
