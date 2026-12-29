@@ -11,6 +11,15 @@ import {
   useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
+import CausewayDashboard from './causeway-dashboard';
+import { CausewayTradeForm } from './causeway-forms';
+import {
+  journalSetup,
+  journalSetups,
+  type JournalBalance,
+  type JournalSetup,
+  type CausewayRecord,
+} from '@/lib/causeway';
 import OverviewPage, { TradeStrip, type OverviewEntry } from './overview';
 import WorkspaceDateFilter from './workspace-date-filter';
 import EquityCurve from './overview-equity';
@@ -131,6 +140,7 @@ import {
 
 type View =
   | 'overview'
+  | 'analytics-overview'
   | 'backtesting'
   | 'backtesting-15m'
   | 'backtesting-combined'
@@ -155,6 +165,7 @@ type SavedBacktest = {
   instrument: 'GBPUSD' | 'ES1!';
   timeframe: BacktestTimeframe;
   resultR: number;
+  variables?: { journalSetup?: JournalSetup };
   backtestDate: string;
   imageUrl: string | null;
   createdAt: string;
@@ -167,6 +178,10 @@ type SavedTrade = {
   tradeDate: string;
   tradeTime: string;
   direction: 'Buy' | 'Sell';
+  setup?: JournalSetup | null;
+  stopPips?: number | null;
+  resultPips?: number | null;
+  pnlUsd?: number | null;
   entryPrice: number | null;
   stopLoss: number | null;
   lotSize: number | null;
@@ -241,6 +256,7 @@ const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
     label: 'Combined Backtest',
     icon: BarChart3,
   },
+  { id: 'analytics-overview', label: 'Analytics overview', icon: Activity },
 ];
 const money = (value: number, currency = 'USD') =>
   new Intl.NumberFormat('en-US', {
@@ -294,7 +310,13 @@ function useWideReview() {
   );
 }
 
-export default function TradingDashboard({ userEmail }: { userEmail: string }) {
+export default function TradingDashboard({
+  userEmail,
+  initialBalance,
+}: {
+  userEmail: string;
+  initialBalance: JournalBalance;
+}) {
   const [view, setView] = useState<View>('overview');
   const [backtests, setBacktests] = useState<SavedBacktest[]>([]);
   const forexBacktests = useMemo(
@@ -312,6 +334,13 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
   const collapsed = railPreference === 'compact';
   const [commandsOpen, setCommandsOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const [causewayCompletion, setCausewayCompletion] =
+    useState<SavedTrade | null>(null);
+  const [causewayScreenshot, setCausewayScreenshot] =
+    useState<ScreenshotPreview | null>(null);
+  const [overviewSource, setOverviewSource] = useWorkspacePreference(
+    'potato-overview-source',
+  );
   const [sessionExpired, setSessionExpired] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loadErrors, setLoadErrors] = useState<{
@@ -406,8 +435,29 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
     return () => window.removeEventListener('keydown', openSearch);
   }, []);
   const activeSection = nav.find((item) => item.id === view)!;
+  const causeway = view === 'overview';
+  const source =
+    overviewSource === 'live' || overviewSource === 'backtests'
+      ? overviewSource
+      : !tradesLoading &&
+          !trades.some(({ outcome }) => outcome !== null) &&
+          forexBacktests.length
+        ? 'backtests'
+        : 'live';
+  const liveRecords = useMemo(() => trades.map(causewayTrade), [trades]);
+  const backtestRecords = useMemo(
+    () =>
+      forexBacktests.flatMap((entry) =>
+        entry.timeframe === 'ES1!'
+          ? []
+          : [causewayBacktest(entry, entry.timeframe)],
+      ),
+    [forexBacktests],
+  );
   return (
-    <main className="workspace-shell flex min-h-screen items-start bg-background text-foreground">
+    <main
+      className={`workspace-shell flex min-h-screen items-start bg-background text-foreground ${causeway ? 'causeway-shell' : ''}`}
+    >
       <a
         href="#workspace-content"
         onClick={(event) => {
@@ -418,14 +468,18 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
       >
         Skip to workspace
       </a>
-      <DesktopSidebar
-        view={view}
-        onView={changeView}
-        collapsed={collapsed}
-        onToggle={() => setRailPreference(collapsed ? 'expanded' : 'compact')}
-      />
+      {!causeway && (
+        <DesktopSidebar
+          view={view}
+          onView={changeView}
+          collapsed={collapsed}
+          onToggle={() => setRailPreference(collapsed ? 'expanded' : 'compact')}
+        />
+      )}
       <section className="min-w-0 flex-1">
-        <header className="workspace-topbar sticky top-0 z-30 flex items-center border-b border-border px-4 sm:px-6">
+        <header
+          className={`workspace-topbar sticky top-0 z-30 flex items-center border-b border-border px-4 sm:px-6 ${causeway ? 'causeway-topbar' : ''}`}
+        >
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger
               render={
@@ -462,14 +516,36 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
               </div>
             </SheetContent>
           </Sheet>
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="truncate text-sm font-semibold">
-              {activeSection.label}
-            </span>
-            <span className="hidden border-l border-border pl-3 text-xs text-muted-foreground md:block">
-              GBPUSD
-            </span>
-          </div>
+          {causeway ? (
+            <>
+              <button
+                className="causeway-brand"
+                type="button"
+                onClick={() => {
+                  window.scrollTo({ top: 0 });
+                }}
+              >
+                <Logo /> Potato Journal
+              </button>
+              <nav
+                className="causeway-header-nav"
+                aria-label="Journal sections"
+              >
+                <a href="#causeway-trades">Trades</a>
+                <a href="#causeway-backtests">Backtests</a>
+                <a href="#causeway-calendar">Calendar</a>
+              </nav>
+            </>
+          ) : (
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="truncate text-sm font-semibold">
+                {activeSection.label}
+              </span>
+              <span className="hidden border-l border-border pl-3 text-xs text-muted-foreground md:block">
+                GBPUSD
+              </span>
+            </div>
+          )}
           <div className="ml-auto flex items-center gap-1">
             <Button
               variant="ghost"
@@ -539,6 +615,15 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+          {causeway && (
+            <button
+              type="button"
+              className="causeway-primary ml-2"
+              onClick={() => setLogOpen(true)}
+            >
+              <Plus size={14} /> Log trade
+            </button>
+          )}
         </header>
         <div
           id="workspace-content"
@@ -581,7 +666,32 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
             </div>
           )}
           <div key={view} className="min-w-0">
-            {view === 'overview' && (
+            {causeway && (
+              <CausewayDashboard
+                userEmail={userEmail}
+                trades={liveRecords}
+                backtests={backtestRecords}
+                source={source}
+                setSource={setOverviewSource}
+                today={londonToday()}
+                loading={source === 'live' ? tradesLoading : backtestsLoading}
+                failed={Boolean(
+                  source === 'live' ? loadErrors.trades : loadErrors.backtests,
+                )}
+                initialBalance={initialBalance}
+                openBacktests={() => changeView('backtesting-combined')}
+                openJournal={() => changeView('journal')}
+                openTrade={() => setLogOpen(true)}
+                completeTrade={(id) =>
+                  setCausewayCompletion(
+                    trades.find((trade) => trade.id === id) ?? null,
+                  )
+                }
+                showScreenshot={setCausewayScreenshot}
+                saved={refreshLiveJournal}
+              />
+            )}
+            {view === 'analytics-overview' && (
               <Overview
                 backtests={forexBacktests}
                 trades={trades}
@@ -682,7 +792,28 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
           </Command>
         </DialogContent>
       </Dialog>
-      {logOpen && (
+      {logOpen && causeway && (
+        <CausewayTradeForm
+          close={() => setLogOpen(false)}
+          saved={refreshLiveJournal}
+        />
+      )}
+      {causewayCompletion && (
+        <CompleteTradeDialog
+          key={causewayCompletion.id}
+          trade={causewayCompletion}
+          onOpenChange={(open) => {
+            if (!open) setCausewayCompletion(null);
+          }}
+          onSaved={refreshLiveJournal}
+        />
+      )}
+      <ScreenshotDialog
+        preview={causewayScreenshot}
+        onClose={() => setCausewayScreenshot(null)}
+        unoptimized
+      />
+      {logOpen && !causeway && (
         <TradeDialog
           open={logOpen}
           onOpenChange={setLogOpen}
@@ -835,6 +966,42 @@ function DesktopSidebar({
       </div>
     </aside>
   );
+}
+
+function causewayTrade(trade: SavedTrade): CausewayRecord {
+  return {
+    id: trade.id,
+    date: trade.tradeDate,
+    time: trade.tradeTime,
+    timeframe: trade.timeframe,
+    setup: trade.setup ?? null,
+    direction: trade.direction,
+    lots: trade.lotSize,
+    stopPips: trade.stopPips,
+    usd: trade.pnlUsd,
+    pips: trade.resultPips,
+    r: trade.resultR,
+    outcome: trade.outcome,
+    notes: trade.notes,
+    images: liveTradeSnapshot(trade).images,
+  };
+}
+
+function causewayBacktest(
+  entry: SavedBacktest,
+  timeframe: '5m' | '15m',
+): CausewayRecord {
+  return {
+    id: entry.id,
+    date: entry.backtestDate,
+    time: '',
+    timeframe,
+    setup: journalSetup(entry.variables?.journalSetup),
+    r: entry.resultR,
+    outcome:
+      entry.resultR > 0 ? 'Win' : entry.resultR < 0 ? 'Loss' : 'Breakeven',
+    images: backtestSnapshot(entry).images,
+  };
 }
 
 function liveTradeSnapshot(trade: SavedTrade): OverviewEntry {
@@ -1414,6 +1581,7 @@ function Backtesting({
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [setup, setSetup] = useState('');
   const [removeExistingImage, setRemoveExistingImage] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<SavedBacktest | null>(null);
   const [deleteAllOpen, setDeleteAllOpen] = useState(false);
@@ -1440,7 +1608,10 @@ function Backtesting({
     setSaveState('saving');
     try {
       const formData = new FormData();
-      formData.set('variables', '{}');
+      formData.set(
+        'variables',
+        JSON.stringify({ journalSetup: setup || null }),
+      );
       formData.set('timeframe', timeframe);
       formData.set('resultR', resultRInput);
       formData.set('backtestDate', backtestDate);
@@ -1480,6 +1651,7 @@ function Backtesting({
     setImageFile(null);
     setPreviewUrl(null);
     setEditingId(null);
+    setSetup('');
     setRemoveExistingImage(false);
   };
   const editBacktest = (item: SavedBacktest) => {
@@ -1488,6 +1660,7 @@ function Backtesting({
     setImageFile(null);
     setPreviewUrl(item.imageUrl);
     setEditingId(item.id);
+    setSetup(item.variables?.journalSetup ?? '');
     setRemoveExistingImage(false);
     setSaveState('idle');
     setBacktestTab('log');
@@ -1736,6 +1909,18 @@ function Backtesting({
               </div>
             </div>
             <div className="border-t border-border pt-5">
+              <Field label="Setup (optional)">
+                <select
+                  className="workspace-select"
+                  value={setup}
+                  onChange={(event) => setSetup(event.target.value)}
+                >
+                  <option value="">Untagged</option>
+                  {journalSetups.map((label) => (
+                    <option key={label}>{label}</option>
+                  ))}
+                </select>
+              </Field>
               <Field label="Backtest date">
                 <Input
                   type="date"

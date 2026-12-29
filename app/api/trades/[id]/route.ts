@@ -1,4 +1,5 @@
 import { createClient, hasSupabaseEnvironment } from '@/lib/supabase/server';
+import { grossUsd, journalSetup } from '@/lib/causeway';
 import {
   cleanTradeNumber,
   tradeImagePath,
@@ -25,8 +26,9 @@ export async function PATCH(
   const { id } = await params;
   const { data: trade, error: findError } = await supabase
     .from('trades')
-    .select('id, timeframe, post_image_path')
+    .select('*')
     .eq('id', id)
+    .eq('user_id', user.id)
     .maybeSingle();
   if (findError)
     return Response.json({ error: findError.message }, { status: 500 });
@@ -34,6 +36,20 @@ export async function PATCH(
     return Response.json({ error: 'Trade not found' }, { status: 404 });
 
   const formData = await request.formData();
+  if (formData.get('intent') === 'setup') {
+    const raw = formData.get('setup');
+    const setup = journalSetup(raw);
+    if (raw && !setup)
+      return Response.json({ error: 'Choose a valid setup' }, { status: 400 });
+    const { error } = await supabase
+      .from('trades')
+      .update({ setup })
+      .eq('id', id)
+      .eq('user_id', user.id);
+    return error
+      ? Response.json({ error: error.message }, { status: 500 })
+      : Response.json({ setup });
+  }
   const resultR = cleanTradeNumber(formData.get('resultR'), { limit: 100 });
   const reward = trade.timeframe === '15m' ? 3 : 2;
   const maePips =
@@ -55,6 +71,10 @@ export async function PATCH(
     );
   }
   const outcome = resultR === reward ? 'Win' : 'Loss';
+  const estimatedPips =
+    trade.stop_pips != null && trade.lot_size != null
+      ? Math.round(Number(trade.stop_pips) * resultR * 100) / 100
+      : null;
 
   const postImage = formData.get('postImage');
   const imageError = validateTradeImage(postImage);
@@ -79,6 +99,12 @@ export async function PATCH(
     .update({
       outcome,
       result_r: resultR,
+      ...(estimatedPips === null
+        ? {}
+        : {
+            result_pips: estimatedPips,
+            pnl_usd: grossUsd(estimatedPips, Number(trade.lot_size)),
+          }),
       mae_pips: maePips,
       notes,
       post_image_path: nextPostImagePath,

@@ -1,5 +1,12 @@
-export function cleanBacktestVariables(_value: unknown) {
-  return {};
+import { journalSetup } from './causeway';
+
+export function cleanBacktestVariables(value: unknown) {
+  const setup = journalSetup(
+    value && typeof value === 'object' && 'journalSetup' in value
+      ? value.journalSetup
+      : null,
+  );
+  return setup ? { journalSetup: setup } : {};
 }
 
 export function parseVariables(value: FormDataEntryValue | null) {

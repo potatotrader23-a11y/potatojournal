@@ -1,6 +1,8 @@
 import { createClient, hasSupabaseEnvironment } from '@/lib/supabase/server';
+import { grossUsd, journalSetup } from '@/lib/causeway';
 import {
   cleanTradeDate,
+  cleanTradeNumber,
   cleanTradeTime,
   cleanTradeTimeframe,
   tradeImagePath,
@@ -21,18 +23,22 @@ export async function GET() {
   } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { data, error } = await supabase
-    .from('trades')
-    .select(
-      'id, instrument, session, timeframe, trade_date, trade_time, direction, entry_price, stop_loss, lot_size, exit_price, result_r, mae_pips, notes, image_path, post_image_path, outcome, completed_at, created_at',
-    )
-    .order('trade_date', { ascending: false })
-    .order('trade_time', { ascending: false })
-    .order('created_at', { ascending: false });
-
-  if (error) return Response.json({ error: error.message }, { status: 500 });
-
-  const rows = data ?? [];
+  const pageSize = 500;
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from('trades')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('trade_date', { ascending: false })
+      .order('trade_time', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) return Response.json({ error: error.message }, { status: 500 });
+    rows.push(...data);
+    if (data.length < pageSize) break;
+  }
   const signedImages = await Promise.all(
     rows.map(async (row) => {
       const paths = [row.image_path, row.post_image_path];
@@ -57,6 +63,10 @@ export async function GET() {
       tradeDate: row.trade_date,
       tradeTime: String(row.trade_time).slice(0, 5),
       direction: row.direction,
+      setup: journalSetup(row.setup),
+      stopPips: row.stop_pips == null ? null : Number(row.stop_pips),
+      resultPips: row.result_pips == null ? null : Number(row.result_pips),
+      pnlUsd: row.pnl_usd == null ? null : Number(row.pnl_usd),
       entryPrice: row.entry_price === null ? null : Number(row.entry_price),
       stopLoss: row.stop_loss === null ? null : Number(row.stop_loss),
       lotSize: row.lot_size === null ? null : Number(row.lot_size),
@@ -92,6 +102,30 @@ export async function POST(request: Request) {
   const tradeDate = cleanTradeDate(formData.get('tradeDate'));
   const tradeTime = cleanTradeTime(formData.get('tradeTime'));
   const timeframe = cleanTradeTimeframe(formData.get('timeframe'));
+  const rawSetup = formData.get('setup');
+  const setup = journalSetup(rawSetup);
+  const detailed =
+    formData.get('entryMode') === 'open' ||
+    formData.get('entryMode') === 'closed';
+  const closed = formData.get('entryMode') === 'closed';
+  const rawStop = formData.get('stopPips');
+  const rawLots = formData.get('lots');
+  const stopPips = cleanTradeNumber(rawStop, { positive: true, limit: 10000 });
+  const lots = cleanTradeNumber(rawLots, { positive: true, limit: 10000 });
+  const resultPips = closed
+    ? cleanTradeNumber(formData.get('resultPips'), { limit: 10000 })
+    : null;
+  const result =
+    resultPips === null || stopPips === null
+      ? 0
+      : Math.round((resultPips / stopPips) * 100) / 100;
+  const outcome = closed
+    ? result > 0
+      ? 'Win'
+      : result < 0
+        ? 'Loss'
+        : 'Breakeven'
+    : null;
   const rawNotes = formData.get('notes');
   const notes =
     typeof rawNotes === 'string' ? rawNotes.trim().slice(0, 5000) : '';
@@ -108,6 +142,30 @@ export async function POST(request: Request) {
   if (!timeframe) {
     return Response.json(
       { error: 'Choose the 5m or 15m strategy' },
+      { status: 400 },
+    );
+  }
+  if (rawSetup && !setup)
+    return Response.json({ error: 'Choose a valid setup' }, { status: 400 });
+  if (
+    detailed &&
+    ((rawStop && (stopPips === null || stopPips < 0.01)) ||
+      (rawLots && (lots === null || lots < 0.01)))
+  ) {
+    return Response.json(
+      { error: 'Enter a valid stop in pips and a valid lot size' },
+      { status: 400 },
+    );
+  }
+  if (
+    closed &&
+    (resultPips === null || stopPips === null || Math.abs(result) > 100)
+  ) {
+    return Response.json(
+      {
+        error:
+          'Enter the pips and stop distance for a result between -100R and +100R',
+      },
       { status: 400 },
     );
   }
@@ -139,12 +197,24 @@ export async function POST(request: Request) {
     direction,
     entry_price: null,
     stop_loss: null,
-    lot_size: null,
+    lot_size: detailed ? lots : null,
     exit_price: null,
-    result_r: 0,
+    result_r: result,
     pnl: 0,
     notes,
     image_path: imagePath,
+    ...(detailed || setup ? { setup, stop_pips: stopPips } : {}),
+    ...(closed
+      ? {
+          result_pips: resultPips,
+          pnl_usd:
+            lots === null || resultPips === null
+              ? null
+              : grossUsd(resultPips, lots),
+          outcome,
+          completed_at: new Date().toISOString(),
+        }
+      : {}),
   });
 
   if (error) {

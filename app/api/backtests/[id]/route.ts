@@ -20,7 +20,7 @@ async function authenticatedBacktest(id: string) {
 
   const { data, error } = await supabase
     .from('backtests')
-    .select('id, image_path, timeframe')
+    .select('id, image_path, timeframe, variables')
     .eq('id', id)
     .eq('user_id', user.id)
     .maybeSingle();
@@ -82,10 +82,24 @@ export async function PATCH(
     if (error) return Response.json({ error: error.message }, { status: 500 });
   }
 
+  const savedVariables =
+    context.backtest.variables &&
+    typeof context.backtest.variables === 'object' &&
+    !Array.isArray(context.backtest.variables)
+      ? { ...context.backtest.variables }
+      : {};
+  if (
+    variables &&
+    typeof variables === 'object' &&
+    'journalSetup' in variables
+  ) {
+    delete savedVariables.journalSetup;
+    Object.assign(savedVariables, cleanBacktestVariables(variables));
+  }
   const { error } = await context.supabase
     .from('backtests')
     .update({
-      variables: cleanBacktestVariables(variables),
+      variables: savedVariables,
       results: { resultR },
       backtest_date: backtestDate,
       image_path: nextImagePath,

@@ -2,6 +2,8 @@
 
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { SignInRoad } from '../causeway-road';
+import '../causeway.css';
 import { ArrowRight, Check, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -167,60 +169,28 @@ export function LoginForm({
   };
 
   return (
-    <main className="journal-login grid min-h-screen lg:grid-cols-[1.08fr_.92fr]">
-      <section className="login-brand relative hidden overflow-hidden border-r border-border p-12 lg:flex lg:flex-col lg:justify-between xl:p-16">
-        <div className="relative flex items-center gap-3">
-          <span className="workspace-brand-mark relative block size-12 shrink-0 overflow-hidden rounded-md">
+    <main className="causeway-login journal-login min-h-screen">
+      <section
+        className="causeway-login-hero"
+        aria-label="Potato Journal, GBPUSD and London session"
+      >
+        <SignInRoad />
+        <div className="causeway-login-brand">
+          <div className="causeway-brand">
             <Image
               src="/potatojournal-logo.png"
               alt=""
-              fill
-              sizes="48px"
-              className="object-contain"
-              aria-hidden="true"
+              width={32}
+              height={32}
               priority
             />
-          </span>
-          <div>
-            <p className="font-semibold">Potato Journal</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              GBPUSD trading journal
-            </p>
+            Potato Journal
           </div>
+          <p>Every pip, on the record</p>
         </div>
-
-        <div className="relative max-w-2xl">
-          <p className="max-w-xl text-5xl font-semibold leading-[1.04] tracking-[-.05em] xl:text-6xl">
-            Review your trades. Compare your strategies.
-          </p>
-          <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground">
-            Track live execution alongside your 5m and 15m backtests, with
-            charts, notes, and calendar views in one workspace.
-          </p>
-        </div>
-
-        <p className="relative text-xs text-muted-foreground">
-          GBPUSD · London session
-        </p>
       </section>
-
-      <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
+      <section className="causeway-login-form flex items-center justify-center">
         <div className="login-form-panel">
-          <div className="mb-9 flex items-center gap-3 lg:hidden">
-            <span className="workspace-brand-mark relative block size-11 shrink-0 overflow-hidden rounded-md">
-              <Image
-                src="/potatojournal-logo.png"
-                alt=""
-                fill
-                sizes="44px"
-                className="object-contain"
-                aria-hidden="true"
-                priority
-              />
-            </span>
-            <span className="font-semibold">Potato Journal</span>
-          </div>
-
           <div className="mb-8">
             <h1 className="text-3xl font-semibold tracking-[-.035em]">
               {copy.heading}
