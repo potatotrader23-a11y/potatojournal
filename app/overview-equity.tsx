@@ -63,14 +63,18 @@ function chartPoints(entries: { date: string; resultR: number }[]) {
   return { points, ticks, years, line, y, peak };
 }
 
-export default function OverviewEquity({
+export default function EquityCurve({
   entries,
   formatDate,
   formatR,
+  title = 'Equity curve',
+  showDrawdown = false,
 }: {
   entries: { date: string; resultR: number }[];
   formatDate: (date: string) => string;
   formatR: (result: number) => string;
+  title?: string;
+  showDrawdown?: boolean;
 }) {
   const chart = useMemo(() => chartPoints(entries), [entries]);
   const [cursor, setCursor] = useState<number | null>(null);
@@ -78,6 +82,7 @@ export default function OverviewEquity({
   const point = chart.points[index];
   const dateLabel = index ? formatDate(entries[index - 1].date) : 'Start';
   const detail =
+    (index ? 'Trade ' + index + ' of ' + entries.length + ' · ' : '') +
     dateLabel +
     ' · Equity ' +
     formatR(point.equity) +
@@ -99,7 +104,7 @@ export default function OverviewEquity({
     );
   }
   return (
-    <section className="overview-equity" aria-label="Equity curve">
+    <section className="overview-equity" aria-label={title}>
       <div className="overview-equity-plot">
         <div className="overview-y-axis" aria-hidden="true">
           {chart.ticks.map((tick) => (
@@ -116,6 +121,7 @@ export default function OverviewEquity({
             type="range"
             className="overview-equity-slider"
             aria-label="Inspect equity by trade"
+            tabIndex={showDrawdown ? -1 : undefined}
             min={0}
             max={entries.length}
             value={index}
@@ -209,6 +215,81 @@ export default function OverviewEquity({
           {detail} · Peak {formatR(chart.peak)}
         </div>
       )}
+      {showDrawdown && (
+        <>
+          <div className="workspace-chart-position">
+            <label>
+              Trade position
+              <input
+                type="range"
+                min={0}
+                max={entries.length}
+                value={index}
+                aria-valuetext={detail}
+                onChange={(event) =>
+                  setCursor(event.currentTarget.valueAsNumber)
+                }
+                onBlur={() => setCursor(null)}
+              />
+            </label>
+            <span>Peak {formatR(chart.peak)}</span>
+          </div>
+          <details className="workspace-drawdown">
+            <summary>Drawdown chart</summary>
+            <DrawdownPlot points={chart.points} />
+          </details>
+        </>
+      )}
     </section>
+  );
+}
+
+function DrawdownPlot({
+  points,
+}: {
+  points: { x: number; drawdown: number }[];
+}) {
+  const max = Math.max(...points.map(({ drawdown }) => drawdown));
+  const baseline = 2;
+  const plotHeight = 50;
+  const path = points
+    .map(
+      ({ x, drawdown }) =>
+        x.toFixed(2) +
+        ',' +
+        (baseline + (drawdown / (max || 1)) * (plotHeight - baseline)).toFixed(
+          2,
+        ),
+    )
+    .join(' ');
+  return (
+    <figure aria-label="Distance below the previous equity peak over time">
+      <svg
+        viewBox={'0 0 ' + width + ' ' + plotHeight}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <line
+          x1={0}
+          x2={width}
+          y1={baseline}
+          y2={baseline}
+          stroke="var(--border)"
+          vectorEffect="non-scaling-stroke"
+        />
+        <polygon
+          points={'0,' + baseline + ' ' + path + ' ' + width + ',' + baseline}
+          fill="var(--destructive)"
+          fillOpacity={0.12}
+        />
+        <polyline
+          points={path}
+          fill="none"
+          stroke="var(--destructive)"
+          strokeWidth={1.4}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    </figure>
   );
 }

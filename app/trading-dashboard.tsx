@@ -11,7 +11,10 @@ import {
   useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
-import OverviewPage, { type OverviewEntry } from './overview';
+import OverviewPage, { TradeStrip, type OverviewEntry } from './overview';
+import WorkspaceDateFilter from './workspace-date-filter';
+import EquityCurve from './overview-equity';
+import PerformanceSummary from './performance-summary';
 import {
   CartesianGrid,
   Line,
@@ -44,10 +47,7 @@ import {
   Pencil,
   Plus,
   ShieldCheck,
-  Sparkles,
-  Target,
   Trash2,
-  TrendingUp,
   WalletCards,
   X,
   ZoomIn,
@@ -64,7 +64,6 @@ import { backtestReward, type BacktestTimeframe } from '@/lib/backtests';
 import {
   allDates,
   inDateRange,
-  periodRange,
   performanceStats,
   strategySeries,
   type DateRange,
@@ -216,8 +215,6 @@ const availableYears = (dates: string[]) =>
   [...new Set(dates.map((date) => date.slice(0, 4)))]
     .filter((year) => /^\d{4}$/.test(year))
     .sort((a, b) => b.localeCompare(a));
-const isInYear = (date: string, year: string) =>
-  year === 'all' || date.startsWith(`${year}-`);
 async function fetchBacktests() {
   const response = await fetch('/api/backtests', { cache: 'no-store' });
   if (!response.ok) throw new JournalRequestError(response.status);
@@ -409,11 +406,8 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
     return () => window.removeEventListener('keydown', openSearch);
   }, []);
   const activeSection = nav.find((item) => item.id === view)!;
-  const showOverview = view === 'overview';
   return (
-    <main
-      className={`flex min-h-screen items-start bg-background text-foreground transition-colors duration-150 ${showOverview ? 'overview-workspace' : ''}`}
-    >
+    <main className="workspace-shell flex min-h-screen items-start bg-background text-foreground">
       <a
         href="#workspace-content"
         onClick={(event) => {
@@ -431,7 +425,7 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
         onToggle={() => setRailPreference(collapsed ? 'expanded' : 'compact')}
       />
       <section className="min-w-0 flex-1">
-        <header className="overview-topbar sticky top-0 z-30 flex h-16 items-center border-b border-border bg-background/86 px-4 backdrop-blur-xl sm:px-6">
+        <header className="workspace-topbar sticky top-0 z-30 flex items-center border-b border-border px-4 sm:px-6">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger
               render={
@@ -469,13 +463,10 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
             </SheetContent>
           </Sheet>
           <div className="flex min-w-0 items-center gap-3">
-            {!showOverview && (
-              <activeSection.icon className="hidden size-4 text-primary sm:block" />
-            )}
             <span className="truncate text-sm font-semibold">
               {activeSection.label}
             </span>
-            <span className="overview-ticker hidden border-l border-border pl-3 font-mono text-xs text-muted-foreground md:block">
+            <span className="hidden border-l border-border pl-3 text-xs text-muted-foreground md:block">
               GBPUSD
             </span>
           </div>
@@ -510,18 +501,6 @@ export default function TradingDashboard({ userEmail }: { userEmail: string }) {
                 <ThemeOptions theme={theme} onValueChange={setTheme} />
               </DropdownMenuContent>
             </DropdownMenu>
-            {(view === 'backtesting' ||
-              view === 'backtesting-15m' ||
-              view === 'backtesting-combined') && (
-              <Badge variant="outline" className="hidden sm:flex">
-                {view === 'backtesting'
-                  ? '5m'
-                  : view === 'backtesting-15m'
-                    ? '15m'
-                    : '5m + 15m'}{' '}
-                backtest workspace
-              </Badge>
-            )}
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -749,7 +728,7 @@ function ThemeOptions({
 
 function Logo() {
   return (
-    <span className="overview-brand-mark relative block size-9 shrink-0 overflow-hidden rounded-xl shadow-[0_8px_24px_rgba(58,134,255,.22)]">
+    <span className="workspace-brand-mark relative block size-9 shrink-0 overflow-hidden rounded-md">
       <Image
         src="/potatojournal-logo.png"
         alt=""
@@ -774,22 +753,14 @@ function WorkspaceNav({
     <nav
       aria-label="Workspace"
       className="space-y-5"
-      data-overview-nav={compact ? 'compact' : 'expanded'}
+      data-workspace-nav={compact ? 'compact' : 'expanded'}
     >
       {[
         { label: 'Workspace', items: nav.slice(0, 2) },
         { label: 'Research', items: nav.slice(2) },
       ].map(({ label, items }) => (
         <div className="space-y-1" key={label}>
-          <p
-            className={
-              compact || view === 'overview'
-                ? 'sr-only'
-                : 'px-3 pb-1 font-mono text-[11px] font-semibold tracking-widest text-muted-foreground uppercase'
-            }
-          >
-            {label}
-          </p>
+          <p className="sr-only">{label}</p>
           {items.map((item) => (
             <button
               key={item.id}
@@ -838,11 +809,6 @@ function DesktopSidebar({
         {!collapsed && (
           <div>
             <p className="text-sm font-semibold">Potato Journal</p>
-            {view !== 'overview' && (
-              <p className="text-[9px] uppercase tracking-[.18em] text-muted-foreground">
-                Trading OS
-              </p>
-            )}
           </div>
         )}
       </div>
@@ -850,19 +816,6 @@ function DesktopSidebar({
         <WorkspaceNav view={view} onView={onView} compact={collapsed} />
       </div>
       <div className="mt-auto space-y-2">
-        {!collapsed && view !== 'overview' && (
-          <div className="rounded-lg border border-border p-3">
-            <div className="mb-3 flex items-center gap-2 text-accent-foreground dark:text-accent">
-              <Sparkles className="size-4" />
-              <span className="text-[10px] font-semibold uppercase tracking-wider">
-                Focus market
-              </span>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              GBPUSD · London session · 5m and 15m strategies.
-            </p>
-          </div>
-        )}
         <Button
           variant="ghost"
           size="sm"
@@ -882,6 +835,35 @@ function DesktopSidebar({
       </div>
     </aside>
   );
+}
+
+function liveTradeSnapshot(trade: SavedTrade): OverviewEntry {
+  const images = [];
+  if (trade.imageUrl)
+    images.push({ url: trade.imageUrl, label: 'Entry screenshot' });
+  if (trade.postImageUrl)
+    images.push({ url: trade.postImageUrl, label: 'Post-trade screenshot' });
+  return {
+    id: trade.id,
+    date: trade.tradeDate,
+    resultR: trade.resultR,
+    won: trade.outcome === 'Win',
+    timeframe: trade.timeframe,
+    images,
+  };
+}
+
+function backtestSnapshot(entry: SavedBacktest): OverviewEntry {
+  return {
+    id: entry.id,
+    date: entry.backtestDate,
+    resultR: entry.resultR,
+    won: entry.resultR > 0,
+    timeframe: entry.timeframe,
+    images: entry.imageUrl
+      ? [{ url: entry.imageUrl, label: 'Chart screenshot' }]
+      : [],
+  };
 }
 
 function Overview({
@@ -920,37 +902,12 @@ function Overview({
           backtests.length > 0
         ? 'backtests'
         : 'live';
-  const liveEntries = useMemo<OverviewEntry[]>(
-    () =>
-      completedTradesInOrder(trades).map((trade) => ({
-        id: trade.id,
-        date: trade.tradeDate,
-        resultR: trade.resultR,
-        won: trade.outcome === 'Win',
-        timeframe: trade.timeframe,
-        images: [
-          ...(trade.imageUrl
-            ? [{ url: trade.imageUrl, label: 'Entry screenshot' }]
-            : []),
-          ...(trade.postImageUrl
-            ? [{ url: trade.postImageUrl, label: 'Post-trade screenshot' }]
-            : []),
-        ],
-      })),
+  const liveEntries = useMemo(
+    () => completedTradesInOrder(trades).map(liveTradeSnapshot),
     [trades],
   );
-  const backtestEntries = useMemo<OverviewEntry[]>(
-    () =>
-      backtests.toSorted(compareBacktestEntries).map((entry) => ({
-        id: entry.id,
-        date: entry.backtestDate,
-        resultR: entry.resultR,
-        won: entry.resultR > 0,
-        timeframe: entry.timeframe,
-        images: entry.imageUrl
-          ? [{ url: entry.imageUrl, label: 'Chart screenshot' }]
-          : [],
-      })),
+  const backtestEntries = useMemo(
+    () => backtests.toSorted(compareBacktestEntries).map(backtestSnapshot),
     [backtests],
   );
   return (
@@ -1020,89 +977,6 @@ function WorkspaceLoading({ kind }: { kind: 'chart' | 'table' }) {
   );
 }
 
-function DateRangeFilter({
-  value,
-  onChange,
-}: {
-  value: DateRange;
-  onChange: (range: DateRange) => void;
-}) {
-  const fieldId = useId();
-  const today = londonToday();
-  const periods = [
-    { id: '1m', label: '1M' },
-    { id: '3m', label: '3M' },
-    { id: '6m', label: '6M' },
-    { id: 'ytd', label: 'YTD' },
-  ] as const;
-  const hasRange = Boolean(value.from || value.to);
-  return (
-    <fieldset className="flex min-w-0 flex-wrap items-end gap-2 rounded-lg border border-border bg-card p-2">
-      <legend className="sr-only">Date range</legend>
-      <div className="flex flex-wrap gap-1">
-        {periods.map(({ id, label }) => {
-          const range = periodRange(today, id);
-          return (
-            <button
-              type="button"
-              key={id}
-              aria-pressed={range.from === value.from && range.to === value.to}
-              className="workspace-section rounded-md px-2.5 py-2 text-xs font-medium"
-              onClick={() => onChange(range)}
-            >
-              {label}
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          aria-pressed={!hasRange}
-          className="workspace-section rounded-md px-2.5 py-2 text-xs font-medium"
-          onClick={() => onChange(allDates)}
-        >
-          All time
-        </button>
-      </div>
-      <label
-        htmlFor={`${fieldId}-from`}
-        className="grid min-w-0 gap-1 text-xs text-muted-foreground"
-      >
-        From
-        <Input
-          id={`${fieldId}-from`}
-          type="date"
-          value={value.from}
-          max={value.to || undefined}
-          onChange={(event) => onChange({ ...value, from: event.target.value })}
-        />
-      </label>
-      <label
-        htmlFor={`${fieldId}-to`}
-        className="grid min-w-0 gap-1 text-xs text-muted-foreground"
-      >
-        Through
-        <Input
-          id={`${fieldId}-to`}
-          type="date"
-          value={value.to}
-          min={value.from || undefined}
-          onChange={(event) => onChange({ ...value, to: event.target.value })}
-        />
-      </label>
-      {hasRange && (
-        <Button size="sm" variant="ghost" onClick={() => onChange(allDates)}>
-          Reset dates
-        </Button>
-      )}
-      {value.from && value.to && value.from > value.to && (
-        <p className="basis-full text-xs text-destructive">
-          Start date must be on or before the end date.
-        </p>
-      )}
-    </fieldset>
-  );
-}
-
 function compareBacktestEntries(a: SavedBacktest, b: SavedBacktest) {
   return (
     a.backtestDate.localeCompare(b.backtestDate) ||
@@ -1112,37 +986,6 @@ function compareBacktestEntries(a: SavedBacktest, b: SavedBacktest) {
 
 function signedResult(value: number, digits = 1) {
   return `${value > 0 ? '+' : ''}${value.toFixed(digits)}R`;
-}
-
-function Metric({
-  label,
-  value,
-  detail,
-  positive,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  positive?: boolean;
-  icon: typeof Activity;
-}) {
-  return (
-    <article className="metric-cell p-4 sm:p-5">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium text-muted-foreground">
-          {label}
-        </span>
-        <Icon
-          className={`size-4 ${positive ? 'text-profit' : 'text-primary'}`}
-        />
-      </div>
-      <p className="mt-2 font-mono text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">
-        {value}
-      </p>
-      <p className="mt-1 text-[10px] text-muted-foreground">{detail}</p>
-    </article>
-  );
 }
 
 function longestUnderwaterRun(results: number[]) {
@@ -1440,7 +1283,6 @@ function Accounts({
   return (
     <>
       <PageHeading
-        eyebrow="Risk-separated portfolios"
         title="Trading accounts"
         description="Each account keeps its own capital, loss limits, and automatic position risk."
         action={
@@ -1560,7 +1402,6 @@ function Backtesting({
   const marketLabel = `${instrument} ${timeframe}`;
   const reward = backtestReward(timeframe);
   const [backtestTab, setBacktestTab] = useState<BacktestTab>('log');
-  const [backtestYear, setBacktestYear] = useState('all');
   const [backtestRange, setBacktestRange] = useState<DateRange>(allDates);
   const [historyOutcome, setHistoryOutcome] = useState('all');
   const [resultRInput, setResultRInput] = useState<'-1' | '2' | '3'>(
@@ -1695,10 +1536,8 @@ function Backtesting({
   const analyticsYears = availableYears(
     backtests.map((item) => item.backtestDate),
   );
-  const filteredBacktests = backtests.filter(
-    (item) =>
-      isInYear(item.backtestDate, backtestYear) &&
-      inDateRange(item.backtestDate, backtestRange),
+  const filteredBacktests = backtests.filter((item) =>
+    inDateRange(item.backtestDate, backtestRange),
   );
   const historyEntries =
     historyOutcome === 'all'
@@ -1708,10 +1547,6 @@ function Backtesting({
         );
   const winCount = filteredBacktests.filter((item) => item.resultR > 0).length;
   const lossCount = filteredBacktests.filter((item) => item.resultR < 0).length;
-  const netR = filteredBacktests.reduce(
-    (total, item) => total + item.resultR,
-    0,
-  );
   const bestResult = filteredBacktests.length
     ? Math.max(...filteredBacktests.map((item) => item.resultR))
     : null;
@@ -1741,15 +1576,10 @@ function Backtesting({
       resultR: item.resultR,
     })),
   );
-  const percentage = (count: number) =>
-    filteredBacktests.length
-      ? `${Math.round((count / filteredBacktests.length) * 100)}%`
-      : '—';
 
   return (
     <>
       <PageHeading
-        eyebrow="Strategy laboratory"
         title={`${timeframe} backtesting`}
         description={`${marketLabel} · +${reward}R win / -1R loss.`}
       />
@@ -1764,20 +1594,10 @@ function Backtesting({
         backtestTab === 'heatmap' ||
         backtestTab === 'history') && (
         <WorkspaceFilters
-          value={backtestYear}
           years={analyticsYears}
-          onChange={setBacktestYear}
           range={backtestRange}
           onRangeChange={setBacktestRange}
         />
-      )}
-      {backtestTab === 'analytics' && !loading && (
-        <div className="mb-4">
-          <BacktestMetrics
-            stats={backtestPerformance}
-            winRate={backtestWinRate}
-          />
-        </div>
       )}
       {backtestTab === 'weekdays' && (
         <BacktestWeekdayAnalytics
@@ -1803,28 +1623,25 @@ function Backtesting({
         <WorkspaceLoading kind="chart" />
       )}
       {backtestTab === 'analytics' && !loading && (
-        <div className="premium-enter space-y-4">
+        <div className="workspace-performance space-y-5">
+          <PerformanceSummary
+            stats={filteredBacktests.length ? backtestPerformance : null}
+            winRate={backtestWinRate}
+            formatR={signedResult}
+          />
           <BacktestEquityCurve
-            backtests={filteredBacktests}
-            timeframe={timeframe}
-            description={`Cumulative R across saved ${marketLabel} trades, ordered by backtest date.`}
+            backtests={chronologicalBacktests}
+            emptyMessage={
+              backtestRange.from || backtestRange.to
+                ? 'No backtests in this date range.'
+                : 'Save a backtest to start your equity curve.'
+            }
           />
           <OutcomeAnalytics
             title="Backtest outcomes"
             wins={winCount}
             losses={lossCount}
             rows={[
-              {
-                label: 'Win rate',
-                value: percentage(winCount),
-              },
-              {
-                label: 'Net RR',
-                value: filteredBacktests.length
-                  ? `${netR > 0 ? '+' : ''}${netR.toFixed(1)}R`
-                  : '—',
-                tone: netR > 0 ? 'win' : netR < 0 ? 'loss' : undefined,
-              },
               {
                 label: 'Best result',
                 value:
@@ -1857,21 +1674,6 @@ function Backtesting({
                 tone: backtestStreaks.losses ? 'loss' : undefined,
               },
               {
-                label: 'Expectancy per entry',
-                value:
-                  backtestPerformance.expectancy === null
-                    ? '—'
-                    : `${backtestPerformance.expectancy >= 0 ? '+' : ''}${backtestPerformance.expectancy.toFixed(2)}R`,
-                tone:
-                  backtestPerformance.expectancy === null
-                    ? undefined
-                    : backtestPerformance.expectancy > 0
-                      ? 'win'
-                      : backtestPerformance.expectancy < 0
-                        ? 'loss'
-                        : undefined,
-              },
-              {
                 label: 'Profit factor',
                 value: formatRatio(backtestPerformance.profitFactor),
               },
@@ -1887,11 +1689,6 @@ function Backtesting({
                     : backtestWinRate > requiredWinRate
                       ? 'win'
                       : 'loss',
-              },
-              {
-                label: 'Maximum drawdown',
-                value: `${backtestPerformance.maxDrawdown.toFixed(1)}R`,
-                tone: backtestPerformance.maxDrawdown > 0 ? 'loss' : undefined,
               },
               {
                 label: 'Recovery factor',
@@ -1931,18 +1728,12 @@ function Backtesting({
             {editingId && <Badge variant="secondary">Editing</Badge>}
           </div>
           <div className="mt-5 space-y-4">
-            <div className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary/[.055] p-4">
+            <div className="border-b border-border pb-4">
               <div>
-                <p className="text-[9px] font-semibold uppercase tracking-[.16em] text-muted-foreground">
-                  Backtest market
-                </p>
                 <p className="mt-1 text-lg font-semibold tracking-tight">
                   {instrument} · {timeframe}
                 </p>
               </div>
-              <Badge className="bg-primary/12 text-primary" variant="secondary">
-                Fixed pair
-              </Badge>
             </div>
             <div className="border-t border-border pt-5">
               <Field label="Backtest date">
@@ -2283,16 +2074,13 @@ function CombinedBacktesting({
   loading: boolean;
 }) {
   const [tab, setTab] = useState<CombinedBacktestTab>('analytics');
-  const [year, setYear] = useState('all');
   const [range, setRange] = useState<DateRange>(allDates);
   const [calendarMonth, setCalendarMonth] = useState(() =>
     manilaToday().slice(0, 7),
   );
   const years = availableYears(backtests.map((item) => item.backtestDate));
-  const filteredBacktests = backtests.filter(
-    (item) =>
-      isInYear(item.backtestDate, year) &&
-      inDateRange(item.backtestDate, range),
+  const filteredBacktests = backtests.filter((item) =>
+    inDateRange(item.backtestDate, range),
   );
   const chronologicalBacktests = filteredBacktests.toSorted(
     (a, b) =>
@@ -2353,9 +2141,8 @@ function CombinedBacktesting({
   return (
     <>
       <PageHeading
-        eyebrow="Unified strategy review"
-        title="Combined backtesting"
-        description="One read-only performance view merging every saved GBPUSD 5m and 15m backtest."
+        title="Combined backtest"
+        description="Combined results for the GBPUSD 5m and 15m strategies."
       />
       <SectionSwitcher
         label="Combined backtesting sections"
@@ -2365,9 +2152,7 @@ function CombinedBacktesting({
       />
       {(tab === 'analytics' || tab === 'comparison' || tab === 'heatmap') && (
         <WorkspaceFilters
-          value={year}
           years={years}
-          onChange={setYear}
           range={range}
           onRangeChange={setRange}
         />
@@ -2389,28 +2174,20 @@ function CombinedBacktesting({
       )}
       {tab === 'analytics' && loading && <WorkspaceLoading kind="chart" />}
       {tab === 'analytics' && !loading && (
-        <div className="premium-enter space-y-4">
-          <BacktestMetrics stats={stats} winRate={winRate} />
-          <div className="flex flex-wrap gap-x-6 gap-y-2 px-1 text-xs text-muted-foreground">
-            <span className="flex items-center gap-2">
-              <StrategyLabel timeframe="5m" />
-              {fiveMinute.entries} entries ·{' '}
-              <span className="font-mono tabular-nums text-foreground">
-                {formatStrategy(fiveMinute)}
-              </span>
-            </span>
-            <span className="flex items-center gap-2">
-              <StrategyLabel timeframe="15m" />
-              {fifteenMinute.entries} entries ·{' '}
-              <span className="font-mono tabular-nums text-foreground">
-                {formatStrategy(fifteenMinute)}
-              </span>
-            </span>
-          </div>
+        <div className="workspace-performance space-y-5">
+          <PerformanceSummary
+            stats={filteredBacktests.length ? stats : null}
+            winRate={winRate}
+            formatR={signedResult}
+          />
           <BacktestEquityCurve
-            backtests={filteredBacktests}
+            backtests={chronologicalBacktests}
             title="Combined equity curve"
-            description="Cumulative RR from 5m and 15m backtests merged in chronological order."
+            emptyMessage={
+              range.from || range.to
+                ? 'No backtests in this date range.'
+                : 'Save a 5m or 15m backtest to start the combined curve.'
+            }
           />
           <OutcomeAnalytics
             title="Combined backtest outcomes"
@@ -2418,25 +2195,8 @@ function CombinedBacktesting({
             losses={losses}
             rows={[
               {
-                label: 'Combined win rate',
-                value: winRate === null ? '—' : `${winRate.toFixed(1)}%`,
-              },
-              {
-                label: 'Average RR',
-                value: filteredBacktests.length
-                  ? `${stats.net / filteredBacktests.length >= 0 ? '+' : ''}${(stats.net / filteredBacktests.length).toFixed(2)}R`
-                  : '—',
-                tone:
-                  stats.net > 0 ? 'win' : stats.net < 0 ? 'loss' : undefined,
-              },
-              {
                 label: 'Profit factor',
                 value: formatRatio(stats.profitFactor),
-              },
-              {
-                label: 'Maximum drawdown',
-                value: `${stats.maxDrawdown.toFixed(1)}R`,
-                tone: stats.maxDrawdown > 0 ? 'loss' : undefined,
               },
               {
                 label: 'Recovery factor',
@@ -3266,7 +3026,10 @@ function CalendarWorkspace({
   backtests,
   liveTrades,
   ...calendar
-}: Omit<React.ComponentProps<typeof BacktestCalendar>, 'onResultSelect' | 'inspectedDate'>) {
+}: Omit<
+  React.ComponentProps<typeof BacktestCalendar>,
+  'onResultSelect' | 'inspectedDate'
+>) {
   const wide = useWideReview();
   const [day, setDay] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ url: string; label: string } | null>(
@@ -3482,7 +3245,10 @@ function BacktestCalendar({
         date: trade.tradeDate,
         result: trade.outcome === null ? null : trade.resultR,
       }))
-    : backtests.map((entry) => ({ date: entry.backtestDate, result: entry.resultR }));
+    : backtests.map((entry) => ({
+        date: entry.backtestDate,
+        result: entry.resultR,
+      }));
   const resultsByDate = new Map<string, CalendarDayResult & { open: number }>();
   for (const entry of entries) {
     if (!entry.date.startsWith(`${month}-`)) continue;
@@ -3653,11 +3419,14 @@ function BacktestCalendar({
                   <span
                     className={`calendar-net font-mono font-semibold tabular-nums ${resultTone(net) || 'text-foreground'}`}
                   >
-                    {onlyOpen ? 'Open' : signedResult(net, Number.isInteger(net) ? 0 : 1)}
+                    {onlyOpen
+                      ? 'Open'
+                      : signedResult(net, Number.isInteger(net) ? 0 : 1)}
                   </span>
                   {!onlyOpen && (
                     <span className="whitespace-nowrap font-mono text-[8px] tabular-nums text-muted-foreground sm:text-[10px]">
-                      {result.wins}W <span className="hidden sm:inline">· </span>
+                      {result.wins}W{' '}
+                      <span className="hidden sm:inline">· </span>
                       {result.losses}L
                     </span>
                   )}
@@ -3709,390 +3478,39 @@ function CalendarLegend({
     </span>
   );
 }
-function EquityCurveCard({
-  values,
-  dates,
-  title,
-  description,
-  countLabel,
-  timeframe,
-}: {
-  values: number[];
-  dates: string[];
-  title: string;
-  description: string;
-  countLabel: string;
-  timeframe?: BacktestTimeframe;
-}) {
-  const chartId = `equity-${useId().replaceAll(':', '')}`;
-  const [cursor, setCursor] = useState<number | null>(null);
-  const [hover, setHover] = useState<number | null>(null);
-  const width = 1000;
-  const drawdownHeight = 44;
-  const height = 300;
-  const chart = useMemo(() => {
-    const series = [{ equity: 0, drawdown: 0 }];
-    let equity = 0;
-    let peak = 0;
-    let min = 0;
-    let maxDrawdown = 0;
-    for (const result of values) {
-      equity += result;
-      peak = Math.max(peak, equity);
-      min = Math.min(min, equity);
-      const drawdown = peak - equity;
-      maxDrawdown = Math.max(maxDrawdown, drawdown);
-      series.push({ equity, drawdown });
-    }
-    const padding = Math.max(0.5, (peak - min) * 0.08);
-    const low = min - padding;
-    const high = peak + padding;
-    const xFor = (i: number) => (i / Math.max(1, values.length)) * width;
-    const yFor = (value: number) => ((high - value) / (high - low)) * height;
-    const ticks = Array.from(
-      { length: 5 },
-      (_, i) => high - ((high - low) * i) / 4,
-    );
-    const line = series
-      .map(
-        (point, i) => `${xFor(i).toFixed(1)},${yFor(point.equity).toFixed(1)}`,
-      )
-      .join(' ');
-    const drawdownY = (value: number) =>
-      (value / (maxDrawdown || 1)) * (drawdownHeight - 3);
-    const drawdownLine = series
-      .map(
-        (point, i) =>
-          `${xFor(i).toFixed(1)},${drawdownY(point.drawdown).toFixed(1)}`,
-      )
-      .join(' ');
-    return {
-      series,
-      equity,
-      peak,
-      maxDrawdown,
-      xFor,
-      yFor,
-      ticks,
-      line,
-      drawdownY,
-      drawdownLine,
-    };
-  }, [values]);
-  const {
-    series,
-    equity,
-    peak,
-    maxDrawdown,
-    xFor,
-    yFor,
-    ticks,
-    line,
-    drawdownY,
-    drawdownLine,
-  } = chart;
-  const index = Math.min(hover ?? cursor ?? values.length, values.length);
-  const percent = (xFor(index) / width) * 100;
-  const trackPointer = (event: React.PointerEvent<HTMLDivElement>) => {
-    const { left, width: plotWidth } =
-      event.currentTarget.getBoundingClientRect();
-    if (!plotWidth) return;
-    const progress = Math.min(
-      1,
-      Math.max(0, (event.clientX - left) / plotWidth),
-    );
-    const point = Math.round(progress * values.length);
-    if (event.pointerType === 'touch') setCursor(point);
-    else setHover(point);
-  };
-  const selected = series[index];
-  const position =
-    index === 0
-      ? 'Start'
-      : `Trade ${index} of ${values.length} · ${formatBacktestDate(dates[index - 1])}`;
-
-  return (
-    <article
-      data-strategy={timeframe}
-      className="surface equity-card overflow-hidden p-4 sm:p-6"
-    >
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-          <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            {description}
-          </p>
-        </div>
-        {values.length > 0 && (
-          <dl className="flex flex-wrap gap-x-5 gap-y-2">
-            {[
-              {
-                label: 'Net',
-                value: signedResult(equity),
-                tone: resultTone(equity),
-              },
-              { label: 'Peak', value: signedResult(peak) },
-              { label: 'Max drawdown', value: `${maxDrawdown.toFixed(1)}R` },
-            ].map((metric) => (
-              <div key={metric.label} className="border-l border-border pl-3">
-                <dt className="text-xs text-muted-foreground">
-                  {metric.label}
-                </dt>
-                <dd
-                  className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${metric.tone ?? ''}`}
-                >
-                  {metric.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </header>
-      {values.length ? (
-        <>
-          <div className="mt-5 flex gap-3 sm:gap-4">
-            <div
-              aria-hidden="true"
-              className="-my-2 flex w-12 shrink-0 flex-col justify-between text-right font-mono text-[10px] tabular-nums text-muted-foreground"
-            >
-              {ticks.map((tick) => (
-                <span key={tick}>{tick.toFixed(1)}R</span>
-              ))}
-            </div>
-            <div
-              className="equity-plot relative min-w-0 flex-1 cursor-crosshair"
-              onPointerMove={trackPointer}
-              onPointerDown={trackPointer}
-              onPointerLeave={() => setHover(null)}
-              onPointerCancel={() => setHover(null)}
-            >
-              <svg
-                viewBox={`0 0 ${width} ${height}`}
-                className="h-full w-full overflow-visible"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <defs>
-                  <linearGradient id={chartId} x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="0%"
-                      stopColor="var(--strategy-color, var(--primary))"
-                      stopOpacity=".18"
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor="var(--strategy-color, var(--primary))"
-                      stopOpacity="0"
-                    />
-                  </linearGradient>
-                </defs>
-                {ticks.map((tick) => (
-                  <line
-                    key={tick}
-                    x1="0"
-                    x2={width}
-                    y1={yFor(tick)}
-                    y2={yFor(tick)}
-                    stroke="var(--border)"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                ))}
-                <line
-                  x1="0"
-                  x2={width}
-                  y1={yFor(0)}
-                  y2={yFor(0)}
-                  stroke="var(--muted-foreground)"
-                  strokeOpacity=".4"
-                  strokeDasharray="3 5"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <polygon
-                  points={`0,${height} ${line} ${width},${height}`}
-                  fill={`url(#${chartId})`}
-                />
-                <polyline
-                  points={line}
-                  pathLength={1}
-                  fill="none"
-                  stroke="var(--strategy-color, var(--primary))"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  vectorEffect="non-scaling-stroke"
-                  className="equity-line"
-                />
-                <line
-                  x1={xFor(index)}
-                  x2={xFor(index)}
-                  y1="0"
-                  y2={height}
-                  stroke="var(--strategy-color, var(--primary))"
-                  strokeOpacity=".55"
-                  vectorEffect="non-scaling-stroke"
-                />
-              </svg>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-[var(--strategy-color,var(--primary))]"
-                style={{
-                  left: `${percent}%`,
-                  top: `${(yFor(selected.equity) / height) * 100}%`,
-                }}
-              />
-            </div>
-          </div>
-          <div className="mt-3 flex items-stretch gap-3 sm:gap-4">
-            <div
-              aria-hidden="true"
-              className="flex w-12 shrink-0 flex-col justify-between text-right font-mono text-[10px] tabular-nums text-muted-foreground"
-            >
-              <span>0.0R</span>
-              <span>
-                {maxDrawdown > 0 ? `−${maxDrawdown.toFixed(1)}R` : ''}
-              </span>
-            </div>
-            <div
-              className="relative h-10 min-w-0 flex-1 cursor-crosshair"
-              onPointerMove={trackPointer}
-              onPointerDown={trackPointer}
-              onPointerLeave={() => setHover(null)}
-              onPointerCancel={() => setHover(null)}
-            >
-              <svg
-                viewBox={`0 0 ${width} ${drawdownHeight}`}
-                className="h-full w-full overflow-visible"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <line
-                  x1="0"
-                  x2={width}
-                  y1="0"
-                  y2="0"
-                  stroke="var(--border)"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <polygon
-                  points={`0,0 ${drawdownLine} ${width},0`}
-                  fill="var(--destructive)"
-                  fillOpacity=".13"
-                />
-                <polyline
-                  points={drawdownLine}
-                  fill="none"
-                  stroke="var(--destructive)"
-                  strokeWidth="1.25"
-                  strokeLinejoin="round"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <line
-                  x1={xFor(index)}
-                  x2={xFor(index)}
-                  y1="0"
-                  y2={drawdownHeight}
-                  stroke="var(--strategy-color, var(--primary))"
-                  strokeOpacity=".55"
-                  vectorEffect="non-scaling-stroke"
-                />
-              </svg>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-card bg-destructive"
-                style={{
-                  left: `${percent}%`,
-                  top: `${(drawdownY(selected.drawdown) / drawdownHeight) * 100}%`,
-                }}
-              />
-              <span className="pointer-events-none absolute right-1 top-1 rounded bg-card/85 px-1 font-mono text-[10px] text-muted-foreground">
-                Drawdown
-              </span>
-              {hover !== null && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-full z-10 mb-1 w-max max-w-full rounded-lg border border-border bg-popover px-3 py-2 text-xs leading-relaxed shadow-lg"
-                  style={{
-                    left: `clamp(0px, calc(${percent}% - 5rem), max(0px, 100% - 10rem))`,
-                  }}
-                >
-                  <p className="font-semibold">
-                    {index === 0
-                      ? 'Start'
-                      : formatBacktestDate(dates[index - 1])}
-                  </p>
-                  <p className="font-mono tabular-nums">
-                    Equity {signedResult(selected.equity)}
-                  </p>
-                  <p className="font-mono tabular-nums text-destructive">
-                    Underwater {selected.drawdown.toFixed(1)}R
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-            <label className="flex min-w-36 flex-1 items-center gap-3 text-xs text-muted-foreground sm:max-w-72">
-              Trade position
-              <input
-                type="range"
-                min={0}
-                max={values.length}
-                value={index}
-                aria-valuetext={`${position}, equity ${signedResult(selected.equity)}, drawdown ${selected.drawdown.toFixed(1)}R`}
-                onChange={(event) => {
-                  setHover(null);
-                  setCursor(Number(event.target.value));
-                }}
-                className="min-w-0 flex-1 accent-primary"
-              />
-            </label>
-            <p className="font-mono text-xs tabular-nums text-muted-foreground">
-              <span className="text-foreground">{position}</span> · Equity{' '}
-              {signedResult(selected.equity)} · Drawdown{' '}
-              {selected.drawdown.toFixed(1)}R
-            </p>
-          </div>
-          <div className="mt-2 flex justify-between gap-2 font-mono text-xs text-muted-foreground">
-            <span>{formatBacktestDate(dates[0])}</span>
-            <span>{formatBacktestDate(dates.at(-1)!)}</span>
-          </div>
-        </>
-      ) : (
-        <p className="mt-5 grid min-h-36 place-items-center border-t border-border text-sm text-muted-foreground">
-          {countLabel}
-        </p>
-      )}
-    </article>
-  );
-}
-
 function BacktestEquityCurve({
   backtests,
-  timeframe,
   title = 'Backtest equity curve',
-  description = 'Cumulative RR across saved GBPUSD backtests, ordered by test date.',
-  emptyMessage = 'No entries yet',
+  emptyMessage,
 }: {
   backtests: SavedBacktest[];
-  timeframe?: BacktestTimeframe;
   title?: string;
-  description?: string;
-  emptyMessage?: string;
+  emptyMessage: string;
 }) {
-  const chronological = backtests.toSorted(
-    (a, b) =>
-      a.backtestDate.localeCompare(b.backtestDate) ||
-      Date.parse(a.createdAt) - Date.parse(b.createdAt),
-  );
+  const entries = useMemo(() => backtests.map(backtestSnapshot), [backtests]);
   return (
-    <EquityCurveCard
-      timeframe={timeframe}
-      values={chronological.map((item) => item.resultR)}
-      dates={chronological.map((item) => item.backtestDate)}
-      title={title}
-      description={description}
-      countLabel={emptyMessage}
-    />
+    <div>
+      <h2 className="workspace-chart-heading">{title}</h2>
+      {entries.length ? (
+        <>
+          <EquityCurve
+            entries={entries}
+            title={title}
+            formatDate={formatBacktestDate}
+            formatR={signedResult}
+            showDrawdown
+          />
+          <TradeStrip
+            entries={entries}
+            isLive={false}
+            formatDate={formatBacktestDate}
+            formatR={signedResult}
+          />
+        </>
+      ) : (
+        <p className="workspace-chart-empty">{emptyMessage}</p>
+      )}
+    </div>
   );
 }
 
@@ -4109,20 +3527,35 @@ function completedTradesInOrder(trades: SavedTrade[]) {
 
 function LiveEquityCurve({
   trades,
-  emptyMessage = 'Complete a trade to begin',
+  emptyMessage,
 }: {
   trades: SavedTrade[];
-  emptyMessage?: string;
+  emptyMessage: string;
 }) {
-  const chronological = completedTradesInOrder(trades);
+  const entries = useMemo(() => trades.map(liveTradeSnapshot), [trades]);
   return (
-    <EquityCurveCard
-      values={chronological.map((trade) => trade.resultR)}
-      dates={chronological.map((trade) => trade.tradeDate)}
-      title="Live equity curve"
-      description="Cumulative RR from completed live entries, ordered by London date and time."
-      countLabel={emptyMessage}
-    />
+    <div>
+      <h2 className="workspace-chart-heading">Live equity curve</h2>
+      {entries.length ? (
+        <>
+          <EquityCurve
+            entries={entries}
+            title="Live equity curve"
+            formatDate={formatBacktestDate}
+            formatR={signedResult}
+            showDrawdown
+          />
+          <TradeStrip
+            entries={entries}
+            isLive
+            formatDate={formatBacktestDate}
+            formatR={signedResult}
+          />
+        </>
+      ) : (
+        <p className="workspace-chart-empty">{emptyMessage}</p>
+      )}
+    </div>
   );
 }
 
@@ -4138,113 +3571,39 @@ function BacktestStat({
   return (
     <div className="metric-cell p-3.5 sm:px-5 sm:py-4">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className={`mt-1.5 break-words font-mono text-lg font-semibold tracking-tight tabular-nums sm:text-2xl ${resultTone(tone)}`}>
+      <p
+        className={`mt-1.5 break-words font-mono text-lg font-semibold tracking-tight tabular-nums sm:text-2xl ${resultTone(tone)}`}
+      >
         {value}
       </p>
     </div>
   );
 }
 
-function BacktestMetrics({
-  stats,
-  winRate,
-}: {
-  stats: ReturnType<typeof performanceStats>;
-  winRate: number | null;
-}) {
-  return (
-    <section
-      className="metric-strip grid grid-cols-2 md:grid-cols-4"
-      aria-label="Backtest performance"
-    >
-      <BacktestStat
-        label="Net R"
-        value={winRate === null ? '—' : signedResult(stats.net)}
-        tone={stats.net}
-      />
-      <BacktestStat
-        label="Expectancy"
-        value={
-          stats.expectancy === null ? '—' : signedResult(stats.expectancy, 2)
-        }
-      />
-      <BacktestStat
-        label="Win rate"
-        value={winRate === null ? '—' : `${winRate.toFixed(1)}%`}
-      />
-      <BacktestStat
-        label="Max drawdown"
-        value={winRate === null ? '—' : `${stats.maxDrawdown.toFixed(1)}R`}
-      />
-    </section>
-  );
-}
 function WorkspaceFilters({
   range,
+  years,
   onRangeChange,
-  ...year
-}: React.ComponentProps<typeof YearFilter> & {
+}: {
   range: DateRange;
+  years: string[];
   onRangeChange: (range: DateRange) => void;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end gap-2">
-      <YearFilter {...year} />
-      <DateRangeFilter value={range} onChange={onRangeChange} />
-      {(year.value !== 'all' || range.from || range.to) && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            year.onChange('all');
-            onRangeChange(allDates);
-          }}
-        >
-          Reset filters
-        </Button>
-      )}
+    <div className="workspace-filters">
+      <WorkspaceDateFilter
+        value={range}
+        onChange={onRangeChange}
+        years={years}
+        earliest={years.at(-1) && years.at(-1) + '-01-01'}
+        latest={years[0] && years[0] + '-12-31'}
+        today={londonToday()}
+        formatDate={formatBacktestDate}
+      />
     </div>
   );
 }
 
-function YearFilter({
-  value,
-  years,
-  onChange,
-}: {
-  value: string;
-  years: string[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className="flex justify-end">
-      <div className="flex w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 sm:w-auto">
-        <Label className="shrink-0 text-xs text-muted-foreground">Period</Label>
-        <Select
-          value={value}
-          onValueChange={(nextValue) => {
-            if (nextValue) onChange(nextValue);
-          }}
-        >
-          <SelectTrigger
-            className="h-9 min-w-0 flex-1 sm:w-36"
-            aria-label="Filter performance by year"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All time</SelectItem>
-            {years.map((year) => (
-              <SelectItem key={year} value={year}>
-                {year}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    </div>
-  );
-}
 function formatBacktestDate(value: string) {
   return new Date(`${value}T00:00:00Z`).toLocaleDateString(undefined, {
     year: 'numeric',
@@ -4263,7 +3622,6 @@ function Journal({
   onChanged: () => Promise<void>;
 }) {
   const [journalTab, setJournalTab] = useState<JournalTab>('analytics');
-  const [journalYear, setJournalYear] = useState('all');
   const [journalRange, setJournalRange] = useState<DateRange>(allDates);
   const [journalDate, setJournalDate] = useState(londonToday);
   const [calendarMonth, setCalendarMonth] = useState(() =>
@@ -4274,15 +3632,12 @@ function Journal({
   const [deleteTarget, setDeleteTarget] = useState<SavedTrade | null>(null);
   const [deleting, setDeleting] = useState(false);
   const analyticsYears = availableYears(trades.map((item) => item.tradeDate));
-  const filteredTrades = trades.filter(
-    (item) =>
-      isInYear(item.tradeDate, journalYear) &&
-      inDateRange(item.tradeDate, journalRange),
+  const filteredTrades = trades.filter((item) =>
+    inDateRange(item.tradeDate, journalRange),
   );
   const completed = filteredTrades.filter((item) => item.outcome !== null);
   const wins = completed.filter((item) => item.outcome === 'Win').length;
   const losses = completed.filter((item) => item.outcome === 'Loss').length;
-  const netR = completed.reduce((total, item) => total + item.resultR, 0);
   const liveStreaks = longestOutcomeStreaks(
     completed.map((item) => item.outcome!),
   );
@@ -4349,9 +3704,8 @@ function Journal({
   return (
     <>
       <PageHeading
-        eyebrow="Live execution record"
-        title="GBPUSD trading journal"
-        description="Your London-session live trades across the 5m (+2R / -1R) and 15m (+3R / -1R) strategies."
+        title="Trading journal"
+        description="GBPUSD · London session · 5m and 15m"
         action={
           <Button onClick={() => openTrade()}>
             <Plus /> Add trade
@@ -4365,9 +3719,7 @@ function Journal({
       />
       {journalTab !== 'calendar' ? (
         <WorkspaceFilters
-          value={journalYear}
           years={analyticsYears}
-          onChange={setJournalYear}
           range={journalRange}
           onRangeChange={setJournalRange}
         />
@@ -4389,151 +3741,89 @@ function Journal({
         <WorkspaceLoading kind="chart" />
       )}
       {journalTab === 'analytics' && !loading ? (
-        <>
-          <div className="metric-strip mb-4 grid grid-cols-2 xl:grid-cols-4">
-            <Metric
-              label="Live trades"
-              value={loading ? '…' : `${filteredTrades.length}`}
-              detail="GBPUSD · London · 5m + 15m"
-              icon={BookOpenCheck}
-            />
-            <Metric
-              label="Win rate"
-              value={
-                loading
-                  ? '…'
-                  : completed.length
-                    ? `${Math.round((wins / completed.length) * 100)}%`
-                    : '—'
-              }
-              detail={`${wins} winning trade${wins === 1 ? '' : 's'}`}
-              positive={wins > 0}
-              icon={Target}
-            />
-            <Metric
-              label="Net RR"
-              value={
-                loading
-                  ? '…'
-                  : completed.length
-                    ? `${netR > 0 ? '+' : ''}${netR.toFixed(1)}R`
-                    : '—'
-              }
-              detail="Cumulative live-trade result"
-              positive={netR > 0}
-              icon={TrendingUp}
-            />
-            <Metric
-              label="Open trades"
-              value={
-                loading ? '…' : String(filteredTrades.length - completed.length)
-              }
-              detail="Waiting for a final result"
-              icon={Activity}
-            />
-          </div>
-          <div className="premium-enter space-y-4">
-            <LiveEquityCurve trades={filteredTrades} />
-            <OutcomeAnalytics
-              title="Live trade outcomes"
-              wins={wins}
-              losses={losses}
-              rows={[
-                {
-                  label: 'Win rate',
-                  value: completed.length
-                    ? `${Math.round((wins / completed.length) * 100)}%`
-                    : '—',
-                },
-                {
-                  label: 'Net RR',
-                  value: completed.length
-                    ? `${netR > 0 ? '+' : ''}${netR.toFixed(1)}R`
-                    : '—',
-                  tone: netR > 0 ? 'win' : netR < 0 ? 'loss' : undefined,
-                },
-                {
-                  label: 'Most wins in a row',
-                  value: completed.length ? String(liveStreaks.wins) : '—',
-                  tone: liveStreaks.wins ? 'win' : undefined,
-                },
-                {
-                  label: 'Most losses in a row',
-                  value: completed.length ? String(liveStreaks.losses) : '—',
-                  tone: liveStreaks.losses ? 'loss' : undefined,
-                },
-                {
-                  label: 'Expectancy per entry',
-                  value:
-                    livePerformance.expectancy === null
-                      ? '—'
-                      : `${livePerformance.expectancy >= 0 ? '+' : ''}${livePerformance.expectancy.toFixed(2)}R`,
-                  tone:
-                    livePerformance.expectancy === null
-                      ? undefined
-                      : livePerformance.expectancy > 0
-                        ? 'win'
-                        : livePerformance.expectancy < 0
-                          ? 'loss'
-                          : undefined,
-                },
-                {
-                  label: 'Profit factor',
-                  value: formatRatio(livePerformance.profitFactor),
-                },
-                {
-                  label: `Edge vs ${liveBreakevenWinRate === null ? '—' : liveBreakevenWinRate.toFixed(1)}% breakeven`,
-                  value:
-                    liveWinRate === null || liveBreakevenWinRate === null
-                      ? '—'
-                      : `${liveWinRate - liveBreakevenWinRate >= 0 ? '+' : ''}${(liveWinRate - liveBreakevenWinRate).toFixed(1)}%`,
-                  tone:
-                    liveWinRate === null || liveBreakevenWinRate === null
-                      ? undefined
-                      : liveWinRate > liveBreakevenWinRate
-                        ? 'win'
-                        : 'loss',
-                },
-                {
-                  label: 'Maximum drawdown',
-                  value: `${livePerformance.maxDrawdown.toFixed(1)}R`,
-                  tone: livePerformance.maxDrawdown > 0 ? 'loss' : undefined,
-                },
-                {
-                  label: 'Recovery factor',
-                  value: formatRatio(livePerformance.recoveryFactor),
-                },
-                { label: 'Best entry hour', value: bestEntryHour },
-                { label: 'Best weekday', value: bestLiveDay },
-                {
-                  label: 'Average MAE on wins',
-                  value:
-                    averageWinningMae === null
-                      ? '—'
-                      : `${averageWinningMae.toFixed(1)} pips`,
-                },
-                {
-                  label: '5m strategy',
-                  value: strategyPerformanceLabel('5m'),
-                },
-                {
-                  label: '15m strategy',
-                  value: strategyPerformanceLabel('15m'),
-                },
-                { label: 'Market', value: 'GBPUSD · London · 5m + 15m' },
-              ]}
-            />
-          </div>
-        </>
+        <div className="workspace-performance space-y-5">
+          <PerformanceSummary
+            stats={completed.length ? livePerformance : null}
+            winRate={completed.length ? (wins / completed.length) * 100 : null}
+            formatR={signedResult}
+            extra={[
+              { label: 'Live trades', value: String(filteredTrades.length) },
+              {
+                label: 'Open trades',
+                value: String(filteredTrades.length - completed.length),
+              },
+            ]}
+          />
+          <LiveEquityCurve
+            trades={completedTradesInOrder(filteredTrades)}
+            emptyMessage={
+              journalRange.from || journalRange.to
+                ? 'No closed trades in this date range.'
+                : 'Close a live trade to start your equity curve.'
+            }
+          />
+          <OutcomeAnalytics
+            title="Live trade outcomes"
+            wins={wins}
+            losses={losses}
+            rows={[
+              {
+                label: 'Most wins in a row',
+                value: completed.length ? String(liveStreaks.wins) : '—',
+                tone: liveStreaks.wins ? 'win' : undefined,
+              },
+              {
+                label: 'Most losses in a row',
+                value: completed.length ? String(liveStreaks.losses) : '—',
+                tone: liveStreaks.losses ? 'loss' : undefined,
+              },
+              {
+                label: 'Profit factor',
+                value: formatRatio(livePerformance.profitFactor),
+              },
+              {
+                label: `Edge vs ${liveBreakevenWinRate === null ? '—' : liveBreakevenWinRate.toFixed(1)}% breakeven`,
+                value:
+                  liveWinRate === null || liveBreakevenWinRate === null
+                    ? '—'
+                    : `${liveWinRate - liveBreakevenWinRate >= 0 ? '+' : ''}${(liveWinRate - liveBreakevenWinRate).toFixed(1)}%`,
+                tone:
+                  liveWinRate === null || liveBreakevenWinRate === null
+                    ? undefined
+                    : liveWinRate > liveBreakevenWinRate
+                      ? 'win'
+                      : 'loss',
+              },
+              {
+                label: 'Recovery factor',
+                value: formatRatio(livePerformance.recoveryFactor),
+              },
+              { label: 'Best entry hour', value: bestEntryHour },
+              { label: 'Best weekday', value: bestLiveDay },
+              {
+                label: 'Average MAE on wins',
+                value:
+                  averageWinningMae === null
+                    ? '—'
+                    : `${averageWinningMae.toFixed(1)} pips`,
+              },
+              {
+                label: '5m strategy',
+                value: strategyPerformanceLabel('5m'),
+              },
+              {
+                label: '15m strategy',
+                value: strategyPerformanceLabel('15m'),
+              },
+            ]}
+          />
+        </div>
       ) : null}
       {journalTab === 'trades' ? (
         <LiveTradeHistory
           trades={filteredTrades}
           allTradeCount={trades.length}
-          onResetPeriod={() => {
-            setJournalYear('all');
-            setJournalRange(allDates);
-          }}
+          onResetPeriod={() => setJournalRange(allDates)}
           loading={loading}
           onAdd={() => openTrade()}
           onComplete={setCompleteTarget}
@@ -5611,9 +4901,9 @@ function OutcomeAnalytics({
   rows: OutcomeAnalyticsRow[];
 }) {
   return (
-    <article className="surface p-5">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <div className="mt-5 grid grid-cols-2 gap-2">
+    <article className="surface py-5">
+      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+      <div className="mt-4 flex flex-wrap gap-y-3">
         <OutcomeStat label="Wins" value={wins} tone="win" />
         <OutcomeStat label="Losses" value={losses} tone="loss" />
       </div>
@@ -5660,7 +4950,7 @@ function OutcomeStat({
   tone?: 'win' | 'loss';
 }) {
   return (
-    <div className="rounded-xl bg-muted/50 p-3 text-center">
+    <div className="workspace-outcome-total">
       <p className="text-[9px] text-muted-foreground">{label}</p>
       <p
         className={`mt-1 text-xl font-semibold ${tone === 'win' ? 'text-profit' : tone === 'loss' ? 'text-destructive' : ''}`}
@@ -5691,32 +4981,19 @@ function AnalyticsRow({
   );
 }
 function PageHeading({
-  eyebrow,
   title,
   description,
   action,
-  featured = false,
 }: {
-  eyebrow: string;
   title: string;
   description: string;
   action?: React.ReactNode;
-  featured?: boolean;
 }) {
   return (
-    <header
-      className={`workspace-heading mb-5 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border px-4 py-4 sm:px-6 sm:py-5 ${featured ? 'is-featured' : ''}`}
-    >
+    <header className="workspace-heading">
       <div>
-        <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[.15em] text-primary">
-          {eyebrow}
-        </p>
-        <h1 className="text-2xl font-semibold tracking-[-.045em] sm:text-[34px]">
-          {title}
-        </h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          {description}
-        </p>
+        <h1>{title}</h1>
+        <p>{description}</p>
       </div>
       {action}
     </header>
@@ -5742,25 +5019,19 @@ function SectionSwitcher<T extends string>({
   timeframe?: BacktestTimeframe;
 }) {
   return (
-    <fieldset
-      data-strategy={timeframe}
-      className="mb-5 flex min-w-0 flex-wrap gap-1 rounded-xl border border-border bg-card p-1.5"
-    >
+    <fieldset data-strategy={timeframe} className="workspace-tabs">
       <legend className="sr-only">{label}</legend>
-      {items.map(({ value: key, label: name, icon: Icon, count }) => (
+      {items.map(({ value: key, label: name, count }) => (
         <button
           key={key}
           type="button"
           aria-pressed={value === key}
           onClick={() => onChange(key)}
-          className="workspace-section flex min-h-11 items-center gap-2 rounded-lg px-3 text-xs font-medium sm:text-sm"
+          className="workspace-tab"
         >
-          <Icon className="size-4 shrink-0" />
           {name}
           {count !== undefined && (
-            <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-              {count}
-            </span>
+            <span className="workspace-tab-count">{count}</span>
           )}
         </button>
       ))}

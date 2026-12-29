@@ -56,83 +56,6 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
-:root {
-  --background: #f7f5f1;
-  --foreground: #182233;
-  --card: #ffffff;
-  --card-foreground: #11172b;
-  --popover: #ffffff;
-  --popover-foreground: #11172b;
-  --primary: #1c55bb;
-  --primary-foreground: #ffffff;
-  --secondary: #bdb2ff;
-  --secondary-foreground: #352f62;
-  --muted: #eeece7;
-  --muted-foreground: #53627a;
-  --accent: #e9effb;
-  --accent-foreground: #244888;
-  --profit: #146c43;
-  --strategy-five: #235ec8;
-  --strategy-fifteen: #7146b4;
-  --strategy-combined: #147469;
-  --destructive: #a62b4c;
-  --border: rgb(36 53 91 / 11%);
-  --input: rgb(36 53 91 / 15%);
-  --ring: #3a86ff80;
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.5rem;
-  --sidebar: #f1eee8;
-  --sidebar-foreground: #11172b;
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: #0a1120;
-  --foreground: #f1f5f9;
-  --card: #121c2e;
-  --card-foreground: #f1f5f9;
-  --popover: #18243a;
-  --popover-foreground: #f1f5f9;
-  --primary: #6aa5ff;
-  --primary-foreground: #071124;
-  --secondary: #bdb2ff;
-  --secondary-foreground: #11172b;
-  --muted: #1c2638;
-  --muted-foreground: #a4b2c6;
-  --accent: #1c3150;
-  --accent-foreground: #bad7ff;
-  --profit: #52d889;
-  --strategy-five: #6aa5ff;
-  --strategy-fifteen: #bda3ff;
-  --strategy-combined: #53d2be;
-  --destructive: #ff829c;
-  --border: #232d3e;
-  --input: oklch(1 0 0 / 15%);
-  --ring: #3a86ff80;
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: #090d16;
-  --sidebar-foreground: #f0f3ff;
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -152,18 +75,6 @@ body {
       border-color 220ms ease,
       box-shadow 220ms ease,
       transform 220ms ease;
-  }
-
-  .workspace-heading {
-    background: var(--card);
-  }
-
-  .login-brand {
-    background-color: var(--sidebar);
-    background-image:
-      linear-gradient(to right, var(--border) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--border) 1px, transparent 1px);
-    background-size: 48px 48px;
   }
 
   .workspace-skeleton {
@@ -282,31 +193,6 @@ body {
     box-shadow: 0 12px 30px
       color-mix(in srgb, var(--destructive) 10%, transparent);
   }
-
-  .equity-card {
-    position: relative;
-    isolation: isolate;
-  }
-
-  .equity-line {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-    animation: equity-trace 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  }
-
-  .app-canvas {
-    background-image:
-      radial-gradient(
-        circle at 78% -8%,
-        rgba(58, 134, 255, 0.12),
-        transparent 34%
-      ),
-      radial-gradient(
-        circle at 18% 110%,
-        rgba(189, 178, 255, 0.12),
-        transparent 32%
-      );
-  }
 }
 
 @keyframes premium-enter {
@@ -320,39 +206,14 @@ body {
   }
 }
 
-@keyframes equity-trace {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .premium-enter {
     animation: none;
   }
 
-  .equity-line {
-    animation: none;
-    stroke-dashoffset: 0;
-  }
-
   .result-choice:hover {
     transform: none;
   }
-}
-
-.dark .app-canvas {
-  background-image:
-    radial-gradient(
-      circle at 78% -8%,
-      rgba(58, 134, 255, 0.16),
-      transparent 34%
-    ),
-    radial-gradient(
-      circle at 18% 110%,
-      rgba(189, 178, 255, 0.08),
-      transparent 32%
-    );
 }
 
 [data-strategy='5m'] {
@@ -371,20 +232,6 @@ fieldset[data-strategy] .workspace-section[aria-pressed='true'] {
   color: var(--strategy-color);
   background: color-mix(in srgb, var(--strategy-color) 15%, var(--card));
   --tw-ring-color: color-mix(in srgb, var(--strategy-color) 30%, transparent);
-}
-
-.workspace-heading.is-featured {
-  background:
-    radial-gradient(
-      ellipse at top right,
-      color-mix(in srgb, var(--primary) 15%, transparent),
-      transparent 63%
-    ),
-    var(--card);
-}
-
-.equity-plot {
-  height: clamp(10rem, 23vh, 18rem);
 }
 
 .calendar-day {

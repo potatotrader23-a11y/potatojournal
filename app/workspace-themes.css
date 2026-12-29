@@ -1,27 +1,38 @@
-html[data-theme='gta-6'] {
-  --background: #1c1423;
-  --foreground: #fff1f5;
-  --card: #271c30;
+:root {
+  --background: #f5f7fa;
+  --foreground: #222a35;
+  --card: #eef1f6;
   --card-foreground: var(--foreground);
-  --popover: #312238;
+  --popover: #f5f7fa;
   --popover-foreground: var(--foreground);
-  --primary: #ff9cb5;
-  --primary-foreground: #291520;
-  --secondary: #83dbc9;
-  --secondary-foreground: #172720;
-  --muted: #34263e;
-  --muted-foreground: #c9b0cb;
-  --accent: #482740;
-  --accent-foreground: #ffbbcc;
-  --profit: #83d9ad;
-  --destructive: #ff8c96;
-  --strategy-five: #83dbc9;
-  --strategy-fifteen: #ff9cb5;
-  --strategy-combined: #ffcf9b;
-  --border: #46334c;
-  --input: #5a415e;
-  --ring: #ff9cb5;
-  --sidebar: #18111f;
+  --primary: #775517;
+  --primary-foreground: #fffaf0;
+  --secondary: #e7edf5;
+  --secondary-foreground: var(--foreground);
+  --muted: #e9edf3;
+  --muted-foreground: #576474;
+  --accent: #efe8d9;
+  --accent-foreground: #634515;
+  --profit: #327555;
+  --strategy-five: #41668a;
+  --strategy-fifteen: #735782;
+  --strategy-combined: #397263;
+  --destructive: #a44942;
+  --border: #d7dee8;
+  --input: #c8d1de;
+  --ring: #775517;
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.375rem;
+  --workspace-action-bg: #e9dbbb;
+  --workspace-action-text: #31250d;
+  --workspace-equity-fill: #e7edf5;
+  --workspace-scrollbar: #96a4b5;
+  color-scheme: light;
+  --sidebar: #f5f7fa;
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -29,6 +40,88 @@ html[data-theme='gta-6'] {
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+}
+
+.dark {
+  --background: #11151d;
+  --foreground: #eef1f6;
+  --card: #191f2a;
+  --card-foreground: var(--foreground);
+  --popover: #191f2a;
+  --popover-foreground: var(--foreground);
+  --primary: #d2b478;
+  --primary-foreground: #19150d;
+  --secondary: #293142;
+  --secondary-foreground: var(--foreground);
+  --muted: #202938;
+  --muted-foreground: #a7b2c3;
+  --accent: #352d23;
+  --accent-foreground: #ead1a0;
+  --profit: #82b69a;
+  --strategy-five: #a3baca;
+  --strategy-fifteen: #bea7cb;
+  --strategy-combined: #8abda9;
+  --destructive: #d58d87;
+  --border: #2c3646;
+  --input: #39465a;
+  --ring: #d2b478;
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: #11151d;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --workspace-action-bg: var(--primary);
+  --workspace-action-text: var(--primary-foreground);
+  --workspace-equity-fill: #1b2635;
+  --workspace-scrollbar: #506075;
+  color-scheme: dark;
+}
+
+html[data-theme='gta-6'] {
+  --background: #151027;
+  --foreground: #f9f1ff;
+  --card: #211737;
+  --card-foreground: var(--foreground);
+  --popover: #281a42;
+  --popover-foreground: var(--foreground);
+  --primary: #ffa1db;
+  --primary-foreground: #2c1032;
+  --secondary: #b2a3ff;
+  --secondary-foreground: #1c123b;
+  --muted: #2c2047;
+  --muted-foreground: #c5b6db;
+  --accent: #45265b;
+  --accent-foreground: #ffd0ed;
+  --profit: #91d6b8;
+  --destructive: #ffa5ab;
+  --strategy-five: #b7aaff;
+  --strategy-fifteen: #ffa1db;
+  --strategy-combined: #ffc2a5;
+  --border: #46345c;
+  --input: #5a4773;
+  --ring: #ffa1db;
+  --sidebar: #151027;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --workspace-equity-fill: color-mix(
+    in srgb,
+    var(--primary) 10%,
+    var(--background)
+  );
+  --workspace-scrollbar: var(--input);
   color-scheme: dark;
 }
 
@@ -63,6 +156,12 @@ html[data-theme='space'] {
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+  --workspace-equity-fill: color-mix(
+    in srgb,
+    var(--primary) 10%,
+    var(--background)
+  );
+  --workspace-scrollbar: var(--input);
   color-scheme: dark;
 }
 
@@ -84,8 +183,8 @@ html[data-theme='space'] {
   border-color: #775517;
 }
 .theme-swatch[data-theme-preview='gta-6'] {
-  background: #1c1423;
-  border-color: #ff9cb5;
+  background: #4c32a0;
+  border-color: #ffa1db;
 }
 .theme-swatch[data-theme-preview='space'] {
   background: #0c1023;

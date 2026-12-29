@@ -1,7 +1,6 @@
 'use client';
 
 import Image from 'next/image';
-import { ChevronDown } from 'lucide-react';
 import {
   useEffect,
   useMemo,
@@ -9,22 +8,16 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import { DayPicker } from 'react-day-picker';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTitle,
-  PopoverTrigger,
-} from '@/components/ui/popover';
 import {
   allDates,
   inDateRange,
   monthlyNet,
-  periodRange,
   performanceStats,
   type DateRange,
 } from '@/lib/journal-analytics';
-import OverviewEquity from './overview-equity';
+import EquityCurve from './overview-equity';
+import PerformanceSummary from './performance-summary';
+import WorkspaceDateFilter from './workspace-date-filter';
 import './overview.css';
 
 export type OverviewEntry = {
@@ -57,173 +50,7 @@ function tone(value: number) {
   return value > 0 ? 'profit' : value < 0 ? 'loss' : 'flat';
 }
 
-function dateFromText(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const utc = new Date(value + 'T00:00:00Z');
-  if (!Number.isFinite(+utc) || !utc.toISOString().startsWith(value))
-    return undefined;
-  return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate());
-}
-
-function dateText(date: Date | undefined) {
-  if (!date) return '';
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, '0'),
-    String(date.getDate()).padStart(2, '0'),
-  ].join('-');
-}
-
-function OverviewDateFilter({
-  value,
-  onChange,
-  earliest,
-  latest,
-  today,
-  formatDate,
-}: {
-  value: DateRange;
-  onChange: (range: DateRange) => void;
-  earliest?: string;
-  latest?: string;
-  today: string;
-  formatDate: (date: string) => string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(value);
-  const [month, setMonth] = useState(() => dateFromText(latest ?? today)!);
-  const from = dateFromText(draft.from);
-  const to = dateFromText(draft.to);
-  const invalid = Boolean(
-    (draft.from && !from) ||
-    (draft.to && !to) ||
-    (draft.to && draft.from > draft.to),
-  );
-  const label =
-    value.from && value.to
-      ? value.from === value.to
-        ? formatDate(value.from)
-        : formatDate(value.from) + ' – ' + formatDate(value.to)
-      : value.from
-        ? 'From ' + formatDate(value.from)
-        : value.to
-          ? 'Through ' + formatDate(value.to)
-          : 'All time';
-  const presets = [
-    { label: 'All time', range: allDates },
-    { label: '1 month', range: periodRange(today, '1m') },
-    { label: '3 months', range: periodRange(today, '3m') },
-    { label: '6 months', range: periodRange(today, '6m') },
-    { label: 'This year', range: periodRange(today, 'ytd') },
-  ];
-  function apply(range: DateRange) {
-    onChange(range);
-    setOpen(false);
-  }
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          setDraft(value);
-          setMonth(dateFromText(value.to || value.from || latest || today)!);
-        }
-        setOpen(next);
-      }}
-    >
-      <PopoverTrigger
-        className="overview-date-trigger"
-        aria-label={'Date range, ' + label}
-      >
-        <span>{label}</span>
-        <ChevronDown size={14} aria-hidden="true" />
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        sideOffset={8}
-        className="overview-date-popover"
-      >
-        <PopoverTitle>Date range</PopoverTitle>
-        <div className="overview-date-presets" aria-label="Date presets">
-          {presets.map(({ label: preset, range }) => (
-            <button
-              key={preset}
-              type="button"
-              aria-pressed={range.from === value.from && range.to === value.to}
-              onClick={() => apply(range)}
-            >
-              {preset}
-            </button>
-          ))}
-        </div>
-        <div className="overview-date-fields">
-          <label>
-            From
-            <input
-              type="text"
-              autoComplete="off"
-              placeholder="YYYY-MM-DD"
-              value={draft.from}
-              onChange={(event) =>
-                setDraft({ ...draft, from: event.target.value })
-              }
-            />
-          </label>
-          <label>
-            Through
-            <input
-              type="text"
-              autoComplete="off"
-              placeholder="YYYY-MM-DD"
-              value={draft.to}
-              onChange={(event) =>
-                setDraft({ ...draft, to: event.target.value })
-              }
-            />
-          </label>
-        </div>
-        <DayPicker
-          className="overview-calendar"
-          mode="range"
-          month={month}
-          onMonthChange={setMonth}
-          captionLayout="dropdown"
-          startMonth={
-            new Date(Math.min(2023, Number((earliest ?? today).slice(0, 4))), 0)
-          }
-          endMonth={
-            new Date(
-              Math.max(
-                Number(today.slice(0, 4)),
-                Number((latest ?? today).slice(0, 4)),
-              ),
-              11,
-            )
-          }
-          selected={from ? { from, to } : undefined}
-          onSelect={(range) =>
-            setDraft({ from: dateText(range?.from), to: dateText(range?.to) })
-          }
-        />
-        {invalid && (
-          <p className="overview-date-error" role="alert">
-            Use YYYY-MM-DD and put the earlier date first.
-          </p>
-        )}
-        <button
-          type="button"
-          className="overview-action"
-          disabled={invalid}
-          onClick={() => apply(draft)}
-        >
-          Apply dates
-        </button>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function TradeStrip({
+export function TradeStrip({
   entries,
   isLive,
   formatDate,
@@ -540,6 +367,9 @@ export default function Overview({
   const [range, setRange] = useState<DateRange>(allDates);
   const isLive = source === 'live';
   const records = isLive ? trades : backtests;
+  const years = [...new Set(records.map(({ date }) => date.slice(0, 4)))]
+    .toSorted()
+    .reverse();
   const entries = useMemo(
     () => records.filter(({ date }) => inDateRange(date, range)),
     [records, range],
@@ -581,10 +411,11 @@ export default function Overview({
           </button>
         </fieldset>
         <div className="overview-tools">
-          <OverviewDateFilter
+          <WorkspaceDateFilter
             value={range}
             onChange={setRange}
             today={today}
+            years={years}
             formatDate={formatDate}
             earliest={records[0]?.date}
             latest={records.at(-1)?.date}
@@ -602,24 +433,13 @@ export default function Overview({
         className="overview-main"
         aria-label={isLive ? 'Live performance' : 'Backtest performance'}
       >
-        <p className="overview-net-label">Net R</p>
-        <p className="overview-net">{hasResults ? formatR(stats.net) : '—'}</p>
-        <dl className="overview-metrics">
-          <div>
-            <dt>Win rate</dt>
-            <dd>{hasResults ? winRate.toFixed(1) + '%' : '—'}</dd>
-          </div>
-          <div>
-            <dt>Expectancy</dt>
-            <dd>{hasResults ? formatR(stats.expectancy ?? 0, 2) : '—'}</dd>
-          </div>
-          <div>
-            <dt>Max drawdown</dt>
-            <dd>{hasResults ? stats.maxDrawdown.toFixed(1) + 'R' : '—'}</dd>
-          </div>
-        </dl>
+        <PerformanceSummary
+          stats={hasResults ? stats : null}
+          winRate={hasResults ? winRate : null}
+          formatR={formatR}
+        />
         {hasResults ? (
-          <OverviewEquity
+          <EquityCurve
             key={filterKey}
             entries={entries}
             formatDate={formatDate}

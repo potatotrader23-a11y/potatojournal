@@ -2,16 +2,7 @@
 
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import {
-  ArrowRight,
-  BarChart3,
-  Check,
-  Eye,
-  EyeOff,
-  Activity,
-  LockKeyhole,
-  CalendarDays,
-} from 'lucide-react';
+import { ArrowRight, Check, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
   applyWorkspaceTheme,
@@ -176,10 +167,10 @@ export function LoginForm({
   };
 
   return (
-    <main className="app-canvas grid min-h-screen bg-background text-foreground lg:grid-cols-[1.08fr_.92fr]">
+    <main className="journal-login grid min-h-screen lg:grid-cols-[1.08fr_.92fr]">
       <section className="login-brand relative hidden overflow-hidden border-r border-border p-12 lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div className="relative flex items-center gap-3">
-          <span className="relative block size-12 shrink-0 overflow-hidden rounded-2xl shadow-[0_14px_40px_rgba(58,134,255,.3)]">
+          <span className="workspace-brand-mark relative block size-12 shrink-0 overflow-hidden rounded-md">
             <Image
               src="/potatojournal-logo.png"
               alt=""
@@ -192,16 +183,13 @@ export function LoginForm({
           </span>
           <div>
             <p className="font-semibold">Potato Journal</p>
-            <p className="text-[10px] uppercase tracking-[.22em] text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               GBPUSD trading journal
             </p>
           </div>
         </div>
 
         <div className="relative max-w-2xl">
-          <p className="mb-4 font-mono text-xs tracking-widest text-primary">
-            GBPUSD / LONDON SESSION
-          </p>
           <p className="max-w-xl text-5xl font-semibold leading-[1.04] tracking-[-.05em] xl:text-6xl">
             Review your trades. Compare your strategies.
           </p>
@@ -209,32 +197,17 @@ export function LoginForm({
             Track live execution alongside your 5m and 15m backtests, with
             charts, notes, and calendar views in one workspace.
           </p>
-          <div className="mt-10 grid max-w-xl grid-cols-3 gap-3">
-            {[
-              { Icon: Activity, label: 'Live journal' },
-              { Icon: CalendarDays, label: 'Trade calendar' },
-              { Icon: BarChart3, label: 'Backtesting' },
-            ].map(({ Icon, label }) => (
-              <div
-                key={label}
-                className="rounded-2xl border border-border bg-card/60 p-4 backdrop-blur"
-              >
-                <Icon className="mb-4 size-5 text-primary" />
-                <p className="text-xs font-medium">{label}</p>
-              </div>
-            ))}
-          </div>
         </div>
 
         <p className="relative text-xs text-muted-foreground">
-          Private journal
+          GBPUSD · London session
         </p>
       </section>
 
       <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
-        <div className="surface w-full max-w-[460px] p-5 sm:p-8">
+        <div className="login-form-panel">
           <div className="mb-9 flex items-center gap-3 lg:hidden">
-            <span className="relative block size-11 shrink-0 overflow-hidden rounded-xl">
+            <span className="workspace-brand-mark relative block size-11 shrink-0 overflow-hidden rounded-md">
               <Image
                 src="/potatojournal-logo.png"
                 alt=""

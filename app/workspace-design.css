@@ -1,0 +1,345 @@
+html {
+  background: var(--background);
+  scrollbar-width: thin;
+  scrollbar-color: var(--workspace-scrollbar) var(--background);
+}
+
+.workspace-shell,
+.journal-login {
+  font-variant-numeric: tabular-nums;
+  --font-geist-mono: var(--font-geist-sans);
+}
+
+.workspace-topbar {
+  height: 60px;
+  background: var(--background);
+}
+
+.workspace-brand-mark {
+  filter: grayscale(1);
+}
+
+.workspace-shell #workspace-content {
+  max-width: 2300px;
+  padding: clamp(20px, 3vw, 44px) clamp(20px, 4vw, 92px) 50px;
+}
+
+[data-workspace-nav='expanded'] .workspace-nav-icon {
+  display: none;
+}
+
+[data-workspace-nav] button {
+  position: relative;
+  transition-duration: 120ms;
+}
+
+[data-workspace-nav] button[aria-current='page'] {
+  background: transparent;
+  color: var(--primary);
+}
+
+[data-workspace-nav] button[aria-current='page']::before {
+  position: absolute;
+  inset-block: 10px;
+  left: 0;
+  width: 2px;
+  background: var(--primary);
+  content: '';
+}
+
+.workspace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-bottom: clamp(15px, 2vw, 26px);
+}
+
+.workspace-heading h1 {
+  font-size: clamp(25px, 3vw, 42px);
+  font-weight: 620;
+  letter-spacing: -0.055em;
+  line-height: 1.06;
+}
+
+.workspace-heading p {
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.workspace-tabs {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0 clamp(13px, 2vw, 28px);
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.workspace-tab {
+  position: relative;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.workspace-tab:hover,
+.workspace-tab[aria-pressed='true'] {
+  color: var(--primary);
+}
+
+.workspace-tab[aria-pressed='true']::after {
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--primary);
+  content: '';
+}
+
+.workspace-tab-count {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.workspace-filters {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 20px;
+}
+
+.workspace-year-options {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.workspace-shell .surface {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.workspace-shell .metric-strip {
+  gap: 12px 0;
+  border: 0;
+  border-block: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.workspace-shell .metric-cell {
+  background: transparent;
+}
+
+.workspace-shell .metric-cell + .metric-cell {
+  border-left: 1px solid var(--border);
+}
+
+.workspace-shell .review-sidebar {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.workspace-shell .review-frame {
+  border-radius: var(--radius);
+}
+
+.workspace-shell .history-entry > *,
+.workspace-shell .history-table thead th,
+.workspace-shell .history-month th {
+  background: var(--background);
+}
+
+.workspace-shell .history-entry:hover > *,
+.workspace-shell .history-entry[data-selected] > * {
+  background: var(--muted);
+}
+
+.workspace-shell .history-entry .history-date {
+  box-shadow: none;
+}
+
+.workspace-shell .result-choice {
+  min-height: 70px;
+  border-radius: var(--radius);
+  background: transparent;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.workspace-shell .result-choice::before {
+  display: none;
+}
+
+.workspace-shell .result-choice:hover {
+  transform: none;
+  border-color: var(--primary);
+}
+
+.workspace-shell .result-choice.is-active {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 8%, var(--background));
+  box-shadow: none;
+}
+
+.workspace-shell [data-slot='button']:focus-visible,
+.workspace-tab:focus-visible,
+.journal-login [data-slot='button']:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.workspace-performance {
+  padding-top: clamp(12px, 2vw, 26px);
+}
+
+.workspace-performance .overview-metrics {
+  margin-bottom: 20px;
+}
+
+.workspace-performance .overview-net {
+  font-size: clamp(57px, 7vw, 104px);
+}
+
+.workspace-chart-heading {
+  margin-bottom: 13px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.workspace-chart-empty {
+  display: grid;
+  min-height: 164px;
+  place-items: center;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.workspace-drawdown {
+  margin-top: 12px;
+}
+
+.workspace-chart-position {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.workspace-chart-position label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.workspace-chart-position input {
+  accent-color: var(--primary);
+}
+
+.workspace-drawdown summary {
+  width: fit-content;
+  color: var(--primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.workspace-drawdown svg {
+  display: block;
+  width: calc(100% - var(--axis-gutter) - 4px);
+  height: 52px;
+  margin: 10px 4px 0 var(--axis-gutter);
+}
+
+.workspace-drawdown figcaption {
+  padding-top: 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.workspace-outcome-total {
+  min-width: 78px;
+  padding-right: 16px;
+}
+
+.workspace-outcome-total + .workspace-outcome-total {
+  border-left: 1px solid var(--border);
+  padding-left: 16px;
+}
+
+.journal-login {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.journal-login .login-brand {
+  background: var(--card);
+}
+
+.journal-login .login-form-panel {
+  width: min(100%, 425px);
+}
+
+html[data-theme='gta-6'] .workspace-shell {
+  background-image:
+    radial-gradient(ellipse 70% 520px at 91% 0%, #5334a149, transparent 75%),
+    radial-gradient(ellipse 42% 420px at 100% 270px, #c843951e, transparent 80%);
+}
+
+html[data-theme='gta-6'] .workspace-topbar {
+  border-bottom-color: #a164c45c;
+}
+
+html[data-theme='gta-6'] .workspace-tabs {
+  border-image: linear-gradient(90deg, #7051c780, #cc6bc57d, #e2989e42) 1;
+}
+
+html[data-theme='gta-6'] .journal-login .login-brand {
+  background:
+    radial-gradient(ellipse at 35% 95%, #bd4e9c92, transparent 70%),
+    radial-gradient(ellipse at 52% 15%, #493895aa, transparent 75%),
+    linear-gradient(155deg, #191338 10%, #37245a 65%, #56244f);
+}
+
+@media (max-width: 600px) {
+  .workspace-tab {
+    font-size: 13px;
+  }
+  .workspace-filters {
+    justify-content: flex-start;
+  }
+  .workspace-performance .overview-metrics[data-count='5'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .workspace-performance .overview-metrics[data-count='5'] > div:nth-child(4) {
+    padding-left: 0;
+    border: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shell *,
+  .overview-date-popover * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

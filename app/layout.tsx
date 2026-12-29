@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './workspace.css';
 import './workspace-themes.css';
+import './workspace-design.css';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -14,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Potato Journal — Trading OS',
+  title: 'Potato Journal',
   description:
     'An advanced trading journal for deliberate, data-driven performance.',
   icons: {
