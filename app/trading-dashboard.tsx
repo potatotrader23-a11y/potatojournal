@@ -12,6 +12,7 @@ import {
 } from 'react';
 import Image from 'next/image';
 import CausewayDashboard from './causeway-dashboard';
+import { CoastIcon, type CoastIconName } from './coast/icons';
 import {
   AppLibrary,
   AppPreview,
@@ -254,6 +255,15 @@ class JournalRequestError extends Error {
     super('Unable to load journal data');
   }
 }
+
+const coastNavIcons: Record<JournalView, CoastIconName> = {
+  overview: 'Overview',
+  journal: 'Journal',
+  backtesting: '5m backtest',
+  'backtesting-15m': '15m backtest',
+  'backtesting-combined': 'Combined backtest',
+  'analytics-overview': 'Analytics',
+};
 
 const nav: { id: JournalView; label: string; icon: typeof LayoutDashboard }[] =
   [
@@ -583,7 +593,10 @@ export default function TradingDashboard({
                 />
               }
             >
-              <Palette aria-hidden="true" />
+              <CoastIcon
+                name="Theme"
+                fallback={<Palette aria-hidden="true" />}
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <ThemeOptions theme={theme} onValueChange={setTheme} />
@@ -634,7 +647,11 @@ export default function TradingDashboard({
             onClick={() => setLogOpen(true)}
             aria-label="Log trade"
           >
-            <Plus aria-hidden="true" /> <span>Log trade</span>
+            <CoastIcon
+              name="Log trade"
+              fallback={<Plus aria-hidden="true" />}
+            />{' '}
+            <span>Log trade</span>
           </Button>
         )}
       </header>
@@ -954,7 +971,12 @@ function WorkspaceNav({
               onClick={() => onView(item.id)}
               className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground aria-[current=page]:bg-primary/12 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
             >
-              <item.icon className="workspace-nav-icon size-4 shrink-0" />
+              <CoastIcon
+                name={coastNavIcons[item.id]}
+                fallback={
+                  <item.icon className="workspace-nav-icon size-4 shrink-0" />
+                }
+              />
               {!compact && item.label}
             </button>
           ))}

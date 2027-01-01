@@ -1,0 +1,176 @@
+.coast-icon,
+.coast-only {
+  display: none;
+}
+
+.coast-icon-fallback {
+  display: contents;
+}
+
+html[data-theme='gta-6'] {
+  & body,
+  & .workspace-shell,
+  & .journal-login {
+    font-family: var(--font-archivo), var(--font-geist-sans), sans-serif;
+    --font-geist-mono: var(--font-archivo), var(--font-geist-sans);
+  }
+
+  & :is(h1, h2, h3) {
+    font-stretch: 120%;
+  }
+
+  & .coast-icon-fallback {
+    display: none;
+  }
+
+  & .coast-icon {
+    display: inline-block;
+    flex: none;
+    width: 1.16em;
+    height: 1.16em;
+    vertical-align: middle;
+  }
+
+  & .coast-icon-fill {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 170ms ease;
+  }
+
+  & button:hover .coast-icon-fill,
+  & button:focus-visible .coast-icon-fill,
+  & [aria-current='page'] .coast-icon-fill {
+    transform: translateY(-7%) scale(1.16);
+  }
+
+  & .workspace-shell {
+    background: var(--background);
+  }
+
+  & .potato-shell .potato-topbar,
+  & .potato-rail {
+    background: var(--coast-deep);
+    border-color: var(--coast-line);
+  }
+
+  & .potato-topbar [data-slot='button'] {
+    min-width: 36px;
+    border-radius: 9px;
+  }
+
+  & [data-workspace-nav] button[aria-current='page'] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  & [data-workspace-nav] button[aria-current='page'] .coast-icon-fill {
+    fill: var(--primary-foreground);
+  }
+
+  & .potato-nav-group,
+  & .potato-rail > div:first-child .workspace-brand-mark {
+    opacity: 0.92;
+  }
+
+  & .potato-shell .workspace-tabs {
+    padding-block: 10px;
+    border-color: var(--coast-line);
+    border-image: none;
+  }
+
+  & .potato-shell .workspace-tab {
+    border-color: var(--border);
+    color: var(--foreground);
+  }
+
+  & .potato-shell .workspace-tab[aria-pressed='true'],
+  & .overview-sources button[aria-pressed='true'] {
+    background: var(--foreground);
+    color: var(--coast-deep);
+    border-color: var(--foreground);
+  }
+
+  & .workspace-tab[aria-pressed='true'] .workspace-tab-count {
+    color: inherit;
+  }
+
+  &
+    :is(
+      .workspace-select,
+      .overview-date-trigger,
+      .overview-date-fields input,
+      [data-slot='input'],
+      [data-slot='textarea'],
+      [data-slot='select-trigger']
+    ) {
+    border-color: var(--input);
+    background: var(--coast-deep);
+    color: var(--foreground);
+  }
+
+  &
+    :is(
+      [data-slot='dialog-content'],
+      [data-slot='alert-dialog-content'],
+      [data-slot='sheet-content'],
+      [data-slot='popover-content'],
+      [data-slot='dropdown-menu-content'],
+      [data-slot='dropdown-menu-sub-content'],
+      [data-slot='select-content']
+    ) {
+    background: var(--popover);
+    border-color: var(--border);
+    color: var(--foreground);
+  }
+
+  &
+    :is(
+      [data-slot='dialog-backdrop'],
+      [data-slot='alert-dialog-backdrop'],
+      [data-slot='sheet-backdrop'],
+      [data-slot='dialog-overlay'],
+      [data-slot='sheet-overlay']
+    ) {
+    background: color-mix(in srgb, var(--coast-deep) 78%, transparent);
+  }
+
+  & .overview-date-popover .rdp-root {
+    --rdp-accent-color: var(--primary);
+    --rdp-accent-background-color: var(--secondary);
+    --rdp-range_middle-background-color: var(--secondary);
+    --rdp-range_middle-color: var(--foreground);
+    --rdp-range_start-color: var(--primary-foreground);
+    --rdp-range_end-color: var(--primary-foreground);
+  }
+
+  & .overview-calendar :is(.rdp-range_start, .rdp-range_end) .rdp-day_button {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  & .workspace-shell .surface {
+    border-color: var(--coast-line);
+  }
+
+  & .workspace-shell .review-sidebar {
+    background: var(--card);
+    border-color: var(--border);
+  }
+
+  & [data-slot='dropdown-menu-radio-item'][data-checked] {
+    color: var(--primary-foreground);
+    background: var(--primary);
+  }
+
+  & :is(button, input, select, textarea, a):focus-visible {
+    outline: 2px solid var(--coast-highlight);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='gta-6'] .coast-icon-fill {
+    transition: none;
+    transform: none !important;
+  }
+}
