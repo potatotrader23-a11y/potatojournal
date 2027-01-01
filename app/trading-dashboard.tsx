@@ -692,7 +692,6 @@ export default function TradingDashboard({
           )}
           {activeSection && <CoastDeep />}
           <div key={view} className="potato-page min-w-0">
-            <div className="coast-page-wave coast-only" aria-hidden="true" />
             {view === 'apps' && <AppLibrary onOpen={openApp} />}
             {preview && (
               <AppPreview app={preview} onBack={() => changeView('apps')} />

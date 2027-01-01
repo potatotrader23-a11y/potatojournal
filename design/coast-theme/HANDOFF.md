@@ -31,6 +31,8 @@ This section replaces anything below that disagrees with it.
 
 **Checked on sample data only:** types, lint for `app`, `lib` and `tests`, all 12 tests, a production build, add, close, edit and delete in the browser, 390px without sideways scroll, and no movement with reduced motion. About 60 frames per second in headless Chromium. Real phones and Safari are still untested.
 
+**Removed at the owner's request:** the wave that washed over the screen on page changes, and the flicker on the selected sidebar item. Do not add them back.
+
 **Open question:** Overview opens on Live trading for the current month. With no live trades, that is an empty bridge.
 
 ---
