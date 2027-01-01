@@ -28,6 +28,7 @@ export type BackupTrade = {
   resultR: number;
   maePips: number | null;
   notes: string;
+  followedPlan?: boolean | null;
   imageUrl: string | null;
   postImageUrl: string | null;
   outcome: string | null;
@@ -51,6 +52,7 @@ const columns = [
   'MAE pips',
   'Setup',
   'Notes',
+  'Followed plan',
   'Entry or chart screenshot',
   'Exit screenshot',
   'Saved at',
@@ -93,6 +95,7 @@ export function backupCsv(backtests: BackupBacktest[], trades: BackupTrade[]) {
         trade.maePips,
         trade.setup,
         trade.notes,
+        trade.followedPlan == null ? null : trade.followedPlan ? 'Yes' : 'No',
         trade.imageUrl ? 'Yes' : 'No',
         trade.postImageUrl ? 'Yes' : 'No',
         trade.createdAt,
@@ -117,6 +120,7 @@ export function backupCsv(backtests: BackupBacktest[], trades: BackupTrade[]) {
         null,
         null,
         entry.variables?.journalSetup,
+        null,
         null,
         entry.imageUrl ? 'Yes' : 'No',
         null,

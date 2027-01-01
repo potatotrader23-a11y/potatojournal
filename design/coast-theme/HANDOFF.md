@@ -83,6 +83,21 @@ Amounts are in Philippine pesos and days follow the device clock. Download backu
 
 **Checked on sample data only:** 33 tests, 52 checks of the table rules on a throwaway Postgres (without both the key and the passcode nothing can be read or changed), 27 checks of the passcode screen, failed and offline saves, Undo, double taps, the same bill paid on two devices, seven widths from 320 to 1920, contrast at seven times of day, calm mode and reduced motion.
 
+## Journal review, 2 January 2027
+
+Journal has a fourth tab, **Review**, for four things the owner asked for. They share one tab on purpose, to keep the journal calm.
+
+- **Weekly recap.** The week in R, the best trade and one thing to work on. It moves to the new week every Sunday, London date. A week without live trades shows the backtests saved in it. The one thing comes from fixed rules in `lib/review.ts`, in order of cost: trades off plan, a weak strategy, losses without notes, unanswered trades.
+- **Did I follow my plan?** One Yes or No when a trade is closed or edited. Never required.
+- **Losing streak.** The current run of losses against the runs in the backtests of the same strategy.
+- **Live against backtest.** After 20 closed trades, whether the average is within two standard errors of the backtests, for the same mix of 5m and 15m.
+
+`ReviewNotice` shows one line on Overview and Journal when there are three losses in a row, or the recap on Sunday and Monday until it is read.
+
+The plan answer is stored as the last line of a trade's notes ("Followed my plan: Yes"), because the journal's database could not be changed. `lib/plan.ts` adds and removes that line, and the app never shows it. If a column is added later, move the answers there first.
+
+**Checked on sample data only:** nine hand-worked tests of the sums, and 20 browser checks of saving, editing, the quick form, the notice, the backup and three phone and tablet widths.
+
 ---
 
 Reviewed branch `coast-theme` at `b31b864` before this handoff. The feature branch starts from `bb7d5cc`, the existing Potato OS journal. The Coast experience is selected through **GTA 6** in the current theme menu. The branch is for review and remains unmerged. Only this branch is excluded from automatic Git deployments in [vercel.json][vercel], and Vercel production tracks `main`.

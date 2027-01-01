@@ -1,5 +1,6 @@
 import { createClient, hasSupabaseEnvironment } from '@/lib/supabase/server';
 import { grossUsd, journalSetup } from '@/lib/causeway';
+import { joinPlan, readPlanAnswer, splitPlan } from '@/lib/plan';
 import {
   cleanTradeNumber,
   tradeImagePath,
@@ -57,8 +58,17 @@ export async function PATCH(
       ? null
       : cleanTradeNumber(formData.get('maePips'), { limit: 100000 });
   const rawNotes = formData.get('notes');
-  const notes =
-    typeof rawNotes === 'string' ? rawNotes.trim().slice(0, 5000) : '';
+  const notes = joinPlan(
+    typeof rawNotes === 'string' ? rawNotes.trim() : '',
+    formData.has('followedPlan')
+      ? readPlanAnswer(formData.get('followedPlan'))
+      : splitPlan(trade.notes).followedPlan,
+  );
+  if (notes === null)
+    return Response.json(
+      { error: 'Your notes are too long. Shorten them a little.' },
+      { status: 400 },
+    );
   if (
     (resultR !== -1 && resultR !== reward) ||
     (resultR === reward && (maePips === null || maePips < 0))

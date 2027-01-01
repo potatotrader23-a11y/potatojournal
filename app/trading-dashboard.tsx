@@ -58,6 +58,8 @@ import {
 } from './app-library';
 import { CausewayTradeForm } from './causeway-forms';
 import Finance from './finance';
+import JournalReview, { PlanChoice, ReviewNotice } from './journal-review';
+import type { ReviewTest, ReviewTrade } from '@/lib/review';
 import {
   journalSetup,
   journalSetups,
@@ -242,6 +244,7 @@ type SavedTrade = {
   resultR: number;
   maePips: number | null;
   notes: string;
+  followedPlan: boolean | null;
   imageUrl: string | null;
   postImageUrl: string | null;
   outcome: 'Win' | 'Loss' | 'Breakeven' | null;
@@ -256,7 +259,7 @@ type BacktestTab =
   | 'heatmap'
   | 'history';
 type CombinedBacktestTab = 'calendar' | 'analytics' | 'comparison' | 'heatmap';
-type JournalTab = 'trades' | 'calendar' | 'analytics';
+type JournalTab = 'trades' | 'calendar' | 'analytics' | 'review';
 const manilaToday = () =>
   new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const nextCalendarDate = (value: string) => {
@@ -279,6 +282,8 @@ const londonTime = () =>
     minute: '2-digit',
     hourCycle: 'h23',
   }).format(new Date());
+const londonDay = (moment: string) =>
+  new Date(moment).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 /** The newest month with an entry, or this month when there are none. */
 const latestMonth = (dates: string[], today: string) =>
   (dates.length
@@ -441,13 +446,22 @@ export default function TradingDashboard({
         timeout: 9000,
       });
   };
+  const [journalStart, setJournalStart] = useState({
+    tab: 'analytics' as JournalTab,
+    visit: 0,
+  });
   const changeView = (next: View) => {
     setMenuOpen(false);
     if (next === view) return;
+    setJournalStart(({ visit }) => ({ tab: 'analytics', visit }));
     window.history.pushState(null, '', next === 'apps' ? '/' : `#${next}`);
     setView(next);
     coastCue('go');
     window.scrollTo(0, 0);
+  };
+  const openReview = () => {
+    changeView('journal');
+    setJournalStart(({ visit }) => ({ tab: 'review', visit: visit + 1 }));
   };
   const openApp = (app: PotatoApp) =>
     changeView(app === 'journal' ? 'overview' : app);
@@ -623,6 +637,47 @@ export default function TradingDashboard({
         ? 'backtests'
         : 'live';
   const liveRecords = useMemo(() => trades.map(causewayTrade), [trades]);
+  const reviewTrades = useMemo<ReviewTrade[]>(
+    () =>
+      completedTradesInOrder(trades).map((trade) => ({
+        date: trade.tradeDate,
+        timeframe: trade.timeframe,
+        r: trade.resultR,
+        outcome: trade.outcome!,
+        notes: trade.notes,
+        followedPlan: trade.followedPlan,
+      })),
+    [trades],
+  );
+  const reviewTests = useMemo<ReviewTest[]>(
+    () =>
+      forexBacktests.toSorted(compareBacktestEntries).flatMap((entry) =>
+        entry.timeframe === 'ES1!'
+          ? []
+          : [
+              {
+                date: entry.backtestDate,
+                loggedOn: londonDay(entry.createdAt),
+                timeframe: entry.timeframe,
+                r: entry.resultR,
+                hasImage: Boolean(entry.imageUrl),
+              },
+            ],
+      ),
+    [forexBacktests],
+  );
+  const reviewNotice = (onOpen: () => void) =>
+    !tradesLoading &&
+    !backtestsLoading &&
+    !loadErrors.trades &&
+    !loadErrors.backtests && (
+      <ReviewNotice
+        trades={reviewTrades}
+        tests={reviewTests}
+        today={londonToday()}
+        onOpen={onOpen}
+      />
+    );
   const backtestRecords = useMemo(
     () =>
       forexBacktests.flatMap((entry) =>
@@ -872,6 +927,7 @@ export default function TradingDashboard({
                 }
                 showScreenshot={setCausewayScreenshot}
                 saved={refreshLiveJournal}
+                notice={reviewNotice(openReview)}
               />
             )}
             {view === 'analytics-overview' && (
@@ -916,6 +972,20 @@ export default function TradingDashboard({
             )}
             {view === 'journal' && (
               <Journal
+                key={journalStart.visit}
+                start={journalStart.tab}
+                notice={reviewNotice}
+                review={
+                  tradesLoading || backtestsLoading ? (
+                    <WorkspaceLoading kind="chart" />
+                  ) : (
+                    <JournalReview
+                      trades={reviewTrades}
+                      tests={reviewTests}
+                      today={londonToday()}
+                    />
+                  )
+                }
                 trades={trades}
                 loading={tradesLoading}
                 onChanged={refreshLiveJournal}
@@ -977,6 +1047,14 @@ export default function TradingDashboard({
                 ))}
               </CommandGroup>
               <CommandGroup heading="Actions">
+                <CommandItem
+                  onSelect={() => {
+                    setCommandsOpen(false);
+                    openReview();
+                  }}
+                >
+                  <Activity /> Weekly review
+                </CommandItem>
                 <CommandItem
                   onSelect={() => {
                     setCommandsOpen(false);
@@ -4133,13 +4211,19 @@ function Journal({
   loading,
   onChanged,
   onDeleted,
+  start,
+  notice,
+  review,
 }: {
+  start: JournalTab;
+  notice: (onOpen: () => void) => React.ReactNode;
+  review: React.ReactNode;
   trades: SavedTrade[];
   loading: boolean;
   onChanged: () => Promise<void>;
   onDeleted: (id: string) => void;
 }) {
-  const [journalTab, setJournalTab] = useState<JournalTab>('analytics');
+  const [journalTab, setJournalTab] = useState<JournalTab>(start);
   const [journalRange, setJournalRange] = useState<DateRange>(allDates);
   const [journalDate, setJournalDate] = useState(londonToday);
   const [pickedMonth, setCalendarMonth] = useState<string | null>(null);
@@ -4243,7 +4327,8 @@ function Journal({
         tradeCount={trades.length}
         onChange={setJournalTab}
       />
-      {journalTab !== 'calendar' ? (
+      {journalTab === 'review' ? review : notice(() => setJournalTab('review'))}
+      {journalTab !== 'calendar' && journalTab !== 'review' ? (
         <WorkspaceFilters
           years={analyticsYears}
           range={journalRange}
@@ -4416,6 +4501,7 @@ function JournalTabs({
     { value: 'analytics', label: 'Analytics', icon: BarChart3 },
     { value: 'trades', label: 'Trades', icon: BookOpenCheck },
     { value: 'calendar', label: 'Calendar', icon: CalendarDays },
+    { value: 'review', label: 'Review', icon: Activity },
   ] as const;
 
   return (
@@ -4919,6 +5005,12 @@ function TradeReview({
             label="MAE"
             value={trade.maePips === null ? '—' : `${trade.maePips} pips`}
           />
+          {trade.followedPlan !== null && (
+            <TradeValue
+              label="Plan"
+              value={trade.followedPlan ? 'Followed' : 'Didn’t follow'}
+            />
+          )}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {[
@@ -5030,6 +5122,7 @@ function CompleteTradeDialog({
   );
   const [maePips, setMaePips] = useState(trade?.maePips?.toString() ?? '');
   const [notes, setNotes] = useState(trade?.notes ?? '');
+  const [followedPlan, setFollowedPlan] = useState(trade?.followedPlan ?? null);
   const [postImage, setPostImage] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -5047,6 +5140,10 @@ function CompleteTradeDialog({
     payload.set('resultR', resultR);
     if (outcome !== 'Loss') payload.set('maePips', maePips);
     payload.set('notes', notes);
+    payload.set(
+      'followedPlan',
+      followedPlan === null ? '' : followedPlan ? 'yes' : 'no',
+    );
     if (postImage) payload.set('postImage', postImage);
     try {
       await settleDeletes();
@@ -5157,6 +5254,7 @@ function CompleteTradeDialog({
               </Field>
             ) : null}
           </div>
+          <PlanChoice value={followedPlan} onChange={setFollowedPlan} />
           <Field label="Post-trade screenshot">
             <label
               htmlFor="post-trade-image"
@@ -5594,6 +5692,7 @@ const coastTabIcons: Partial<Record<string, CoastIconName>> = {
   'Monthly Heatmap': 'Monthly heatmap',
   History: 'History',
   Trades: 'Journal',
+  Review: 'Compare',
   'Compare strategies': 'Compare',
 };
 

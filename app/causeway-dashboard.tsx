@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowDown,
   ArrowUpRight,
@@ -621,7 +621,10 @@ export default function CausewayDashboard({
   completeTrade,
   showScreenshot,
   saved,
+  notice,
 }: {
+  /** One line that matters today, if there is one. */
+  notice?: ReactNode;
   userEmail: string;
   coast?: boolean;
   trades: CausewayRecord[];
@@ -942,6 +945,7 @@ export default function CausewayDashboard({
         />
       </div>
       <div className="causeway-content">
+        {notice}
         <section
           id="causeway-trades"
           className="causeway-section"

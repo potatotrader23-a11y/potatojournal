@@ -9,6 +9,7 @@ import './causeway.css';
 import './potato-os.css';
 import './coast/coast.css';
 import './finance.css';
+import './journal-review.css';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',

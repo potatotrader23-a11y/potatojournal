@@ -11,6 +11,7 @@ import {
 import { CoastIcon } from './coast/icons';
 import { coastCue } from './coast/life';
 import { CoastUploadPreview } from './coast/upload';
+import { PlanChoice } from './journal-review';
 import {
   Dialog,
   DialogContent,
@@ -39,6 +40,7 @@ export function CausewayTradeForm({
   saved: () => Promise<void>;
 }) {
   const [closed, setClosed] = useState(false);
+  const [followedPlan, setFollowedPlan] = useState<boolean | null>(null);
   const [direction, setDirection] = useState('Buy');
   const [pips, setPips] = useState('');
   const [stop, setStop] = useState('');
@@ -76,6 +78,8 @@ export function CausewayTradeForm({
       const form = new FormData(event.currentTarget);
       form.set('direction', direction);
       form.set('entryMode', closed ? 'closed' : 'open');
+      if (closed && followedPlan !== null)
+        form.set('followedPlan', followedPlan ? 'yes' : 'no');
       if (coastSelected()) form.delete('setup');
       await settleDeletes();
       const response = await fetch('/api/trades', {
@@ -246,6 +250,9 @@ export function CausewayTradeForm({
                   ' before fees'
                 : ''}
             </p>
+          )}
+          {closed && (
+            <PlanChoice value={followedPlan} onChange={setFollowedPlan} />
           )}
           <label>
             What did you see?

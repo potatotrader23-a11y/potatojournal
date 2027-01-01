@@ -222,6 +222,7 @@ test(
               resultR: '3',
               maePips: '4.5',
               notes: 'Corrected in fixture',
+              followedPlan: 'yes',
               postImage: chartFile('corrected-close.png'),
             })
           ).status,
@@ -230,6 +231,8 @@ test(
         const [edited] = await list('trades');
         assert.equal(edited.outcome, 'Win');
         assert.equal(edited.maePips, 4.5);
+        assert.equal(edited.followedPlan, true);
+        assert.equal(edited.notes, 'Corrected in fixture');
         await verifyChart(edited.imageUrl);
         await verifyChart(edited.postImageUrl);
         assert.equal((await fetch(closed.postImageUrl)).status, 404);

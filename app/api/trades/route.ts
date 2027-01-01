@@ -1,5 +1,6 @@
 import { createClient, hasSupabaseEnvironment } from '@/lib/supabase/server';
 import { grossUsd, journalSetup } from '@/lib/causeway';
+import { joinPlan, readPlanAnswer, splitPlan } from '@/lib/plan';
 import {
   cleanTradeDate,
   cleanTradeNumber,
@@ -73,7 +74,7 @@ export async function GET() {
       exitPrice: row.exit_price === null ? null : Number(row.exit_price),
       resultR: Number(row.result_r),
       maePips: row.mae_pips === null ? null : Number(row.mae_pips),
-      notes: row.notes,
+      ...splitPlan(row.notes),
       imageUrl: signedImages[index][0],
       postImageUrl: signedImages[index][1],
       outcome: row.outcome,
@@ -127,8 +128,15 @@ export async function POST(request: Request) {
         : 'Breakeven'
     : null;
   const rawNotes = formData.get('notes');
-  const notes =
-    typeof rawNotes === 'string' ? rawNotes.trim().slice(0, 5000) : '';
+  const notes = joinPlan(
+    typeof rawNotes === 'string' ? rawNotes.trim() : '',
+    closed ? readPlanAnswer(formData.get('followedPlan')) : null,
+  );
+  if (notes === null)
+    return Response.json(
+      { error: 'Your notes are too long. Shorten them a little.' },
+      { status: 400 },
+    );
 
   if (direction !== 'Buy' && direction !== 'Sell') {
     return Response.json({ error: 'Choose Buy or Sell' }, { status: 400 });
