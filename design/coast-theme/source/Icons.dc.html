@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Potato Journal icon set</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<style>
+body{margin:0;background:#2e1a5a}
+.ico .f{transform-box:fill-box;transform-origin:center;transition:transform .35s cubic-bezier(.3,1.8,.5,1)}
+.ico:hover .f{transform:scale(1.180)}
+.a-hop{animation:hop 2s ease-in-out infinite}.a-swing{animation:swing 3s ease-in-out infinite}.a-flip{animation:flip 3.600s ease-in-out infinite}.a-puls{animation:puls 2.600s ease-in-out infinite}.a-turn{animation:turn 9s linear infinite}.a-blink{animation:blink 2.800s ease-in-out infinite}.a-drip{animation:drip 1.400s linear infinite}
+@keyframes hop{50%{transform:translateY(-8%)}}@keyframes swing{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}}@keyframes flip{50%{transform:scaleX(.3)}}@keyframes puls{50%{transform:scale(1.200)}}@keyframes turn{to{transform:rotate(360deg)}}@keyframes blink{50%{opacity:.35}}@keyframes drip{from{transform:translateY(-6%);opacity:.3}50%{opacity:1}to{transform:translateY(10%);opacity:.3}}
+@media (prefers-reduced-motion:reduce){.ico .f{transition:none;animation:none}}
+</style>
+</helmet>
+<div style="min-height: 1000px; box-sizing: border-box; padding: 60px max(4vw, 20px); background: #2e1a5a; color: #fff4ee; font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; font-size: 16px; line-height: 1.5">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 40px; margin-bottom: 56px"><h1 style="margin: 0; font-size: clamp(32px, 3.600vw, 50px); line-height: 1.050; font-weight: 720; font-stretch: 122%">Icon set</h1><p style="margin: 0; color: #cfbdec">32 icons, one line weight, one moving part each</p></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 44%), 1fr)); gap: 60px 16px">
+<sc-for list="{{ icons }}" as="i" hint-placeholder-count="32"><div class="ico" style="display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center"><svg width="108" height="108" viewBox="0 0 32 32" aria-hidden="true"><path class="f {{ i.a }}" d="{{ i.f }}" fill="{{ i.c }}"></path><path d="{{ i.l }}" fill="none" stroke="#fff4ee" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>{{ i.n }}</span></div></sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+const o = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+const C = '#ff4f98', M = '#ffd23f', A = '#2ee6c5';
+const SET = [
+  ['Overview', M, 'M9 15A7 7 0 0 1 23 15Z', 'M3 22C11 22 12 11 16 11S21 22 29 22M8 21V28M16 11V28M24 21V28'],
+  ['Journal', C, 'M16 8C19 5.5 24 5.5 28 7V25C24 23.5 19 23.5 16 26Z', 'M16 8C13 5.5 8 5.5 4 7V25C8 23.5 13 23.5 16 26C19 23.5 24 23.5 28 25V7C24 5.5 19 5.5 16 8V26'],
+  ['5m backtest', C, 'M3 17H29L25 23H8Z', 'M3 17H29L25 23H8ZM11 17L14.5 11H20L23 17M4 28q2 -2.5 4 0t4 0t4 0t4 0t4 0t4 0'],
+  ['15m backtest', M, 'M17 5C23 9 25.5 14 25 19H17Z', 'M15 4V19M17 5C23 9 25.5 14 25 19H17ZM15 8C11 12 8 16 8 19H15M4 22H28C26 26 23 27 21 27H11C8 27 5 25 4 22Z'],
+  ['Combined backtest', A, 'M3 18H29L25 25H7Z', 'M3 18H29L25 25H7ZM6 18V10H13V18M17 17C17 14.5 19 14 20.5 14C22 11.5 25 12 26 14.5C27 15 27 16 27 17M4 29q2 -2 4 0t4 0t4 0t4 0t4 0t4 0'],
+  ['Analytics', M, 'M12 9L30 4V15Z', 'M9.5 13H14.5L16.5 27H7.5ZM9 13V8L12 5L15 8V13M4 27H21'],
+  ['Log trade', A, o(16, 16, 11), o(16, 16, 11) + 'M16 11V21M11 16H21'],
+  ['Calendar', M, 'M10 21A6 6 0 0 1 22 21Z', 'M5 8H27V27H5ZM11 4V10M21 4V10M5 21H27'],
+  ['Weekdays', A, 'M16 14C20 16 21 21 20 24C19 27 17 28.500 16 29C15 28.500 13 27 12 24C11 21 12 16 16 14Z', 'M16 3C21 9 21.500 15 21 20C20.500 25 18 28 16 29C14 28 11.500 25 11 20C10.500 15 11 9 16 3ZM16 3V29M6 8C8 12 8.500 17 7.500 22M26 8C24 12 23.500 17 24.500 22'],
+  ['Monthly heatmap', M, 'M8 9H13V14H8ZM19 17H24V22H19Z', 'M4 5H28V27H4ZM8 9H13V14H8ZM19 9H24V14H19ZM8 17H13V22H8ZM19 17H24V22H19Z'],
+  ['History', C, 'M16 16V9A7 7 0 0 1 23 16Z', 'M6 16A10 10 0 1 1 9 23M6 28V22.5H11.5M16 10V16L20 18'],
+  ['Compare', A, o(26, 8, 3), 'M4 26L11 18L16 21L24 10M4 16L12 13L20 19L28 17'],
+  ['Win', M, o(16, 16, 6), o(16, 16, 6) + 'M16 3V6M16 26V29M3 16H6M26 16H29M6.8 6.8L9 9M23 23L25.2 25.2M25.2 6.8L23 9M9 23L6.8 25.2'],
+  ['Loss', A, 'M7 18C5 12 11 9 14 11C17 5 26 7 26 13C31 13 31 20 26 20H10C8 20 7 19 7 18Z', 'M7 18C5 12 11 9 14 11C17 5 26 7 26 13C31 13 31 20 26 20H10C8 20 7 19 7 18ZM11 24L9 28M17 24L15 28M23 24L21 28'],
+  ['Drawdown', C, o(16, 7, 3), o(16, 7, 3) + 'M16 10V28M6 19C6 25 10 28 16 28S26 25 26 19M11 15H21'],
+  ['Replay', M, o(16, 16, 3), o(16, 16, 11) + 'M5.5 13.5C12 11 20 11 26.5 13.5M16 19V27'],
+  ['Buy', A, o(13, 17, 3), 'M4 26L13 17L18 21L27 8M20 8H27V15'],
+  ['Sell', C, o(13, 15, 3), 'M4 6L13 15L18 11L27 24M20 24H27V17'],
+  ['Chart', A, 'M13 12H19V23H13Z', 'M8 6V10M8 19V25M16 8V12M16 23V27M24 4V8M24 17V22M5 10H11V19H5ZM13 12H19V23H13ZM21 8H27V17H21Z'],
+  ['Screenshot', A, o(16, 17.5, 4.5), 'M4 10H10L12.5 6H19.5L22 10H28V26H4Z' + o(16, 17.5, 4.5)],
+  ['Trade notes', M, 'M20 4V9H25Z', 'M7 4H20L25 9V28H7ZM20 4V9H25M11 14H21M11 19H21M11 24H16'],
+  ['Balance settings', A, 'M19 13H28V21H19Z', 'M4 9H25V26H4ZM4 9L20 4V9M19 13H28V21H19Z'],
+  ['Edit', M, 'M21 5L27 11L24 14L18 8Z', 'M5 27L7 20L21 5L27 11L12 25ZM18 8L24 14'],
+  ['Delete', C, 'M9 9H23L21.5 27H10.5Z', 'M6 9H26M12 9V5H20V9M9 9L10.5 27H21.5L23 9M14 14V22M18 14V22'],
+  ['All apps', C, 'M4 4H14V14H4Z', 'M4 4H14V14H4ZM18 4H28V14H18ZM4 18H14V28H4ZM18 18H28V28H18Z'],
+  ['Finance', M, 'M13 15H19V20H13Z', 'M5 14V27H27V14M5 14C5 8 9 5 16 5S27 8 27 14ZM5 14H13M19 14H27M13 13H19V20H13Z'],
+  ['Workout', A, 'M5 10H9V22H5ZM23 10H27V22H23Z', 'M5 10H9V22H5ZM23 10H27V22H23ZM9 16H23M2 13V19M30 13V19'],
+  ['Date range', C, 'M10 17H22V22H10Z', 'M5 8H27V27H5ZM11 4V10M21 4V10M5 13H27M10 17H22V22H10Z'],
+  ['Sound', A, 'M5 12V20H10L16 25V7L10 12Z', 'M5 12V20H10L16 25V7L10 12ZM20 12A6 6 0 0 1 20 20M24 8A11.500 11.500 0 0 1 24 24'],
+  ['Theme', M, o(20.5, 11, 2.4), 'M16 4A12 12 0 1 0 16 28C18.500 28 19 26 18 24.500C17 22.500 18 21 20 21H23A5 5 0 0 0 28 16C28 9 23 4 16 4ZM10.500 15H10.600M14 9.500H14.100' + o(20.5, 11, 2.4)],
+  ['Account', C, o(16, 11, 5), o(16, 11, 5) + 'M6 27C6 21 10 19 16 19S26 21 26 27'],
+  ['Undo', A, o(21, 18, 3), 'M11 6L5 12L11 18M5 12H19A7.500 7.500 0 0 1 19 27H11']
+];
+class Component extends DCLogic {
+  renderVals() { return { icons: SET.map(([n, c, f, l]) => ({ n, c, f, l, a: 'a-' + ({ Overview: 'puls', Journal: 'flip', Analytics: 'swing', Win: 'puls', Loss: 'drip', History: 'turn', Replay: 'puls', 'Monthly heatmap': 'blink', Drawdown: 'swing', 'Log trade': 'puls', Calendar: 'hop', Sound: 'puls', Theme: 'puls', Delete: 'swing', Screenshot: 'blink' }[n] || 'hop') })) }; }
+}
+</script>
+</body>
+</html>
