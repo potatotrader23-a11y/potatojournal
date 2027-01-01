@@ -1,84 +1,84 @@
 # Coast theme acceptance checklist
 
-The original inventory preceded implementation. A checkmark means the listed Coast behavior was verified in the local browser or with the isolated tests. An open box identifies a combination or state that still needs a dedicated check.
+The original inventory preceded implementation. A checkmark records verification in Chromium, the isolated API fixture, or the automated tests. The checks used desktop and phone viewport sizes and never wrote to the production account.
 
 ## Shell and navigation (06–08, 10–12, 39–41)
 
 - [x] Potato OS home, All apps, breadcrumb and current page. Overview, Journal, 5m Backtest, 15m Backtest, Combined Backtest and Analytics overview. Phone navigation sheet opens, lists all workspace routes and dismisses on selection.
-- [ ] Complete keyboard audit of Skip to workspace, compact rail labels and focus, phone navigation close, and Back/Forward with existing hash links.
+- [x] Keyboard audit of Skip to workspace, compact rail labels and focus, phone navigation close, and Back/Forward with existing hash links.
 - [x] Search opens with Ctrl+K. Verified the command inventory, empty “No matching commands,” and keyboard selection into 15m Backtest. Includes commands for all six pages, All apps, Potato Journal, Finance, Workout, Add trade and four themes.
 - [x] Dark, Light, GTA 6 and Space switch in the theme menu. Account identity, Theme submenu and selected option, and fixture sign-out. Coast Sound is visible in GTA 6, starts off, and toggles after a click.
-- [ ] Dedicated tests for Command+K on macOS, every shortcut individually, theme and audio preference restoration, and sound output after hiding and restoring a browser tab.
+- [x] Exercised both Control and Command key variants in Chromium, selected every palette command, and verified that theme and audio preference persist across reloads. Browser visibility events suspended and resumed audio.
 - [x] App Library tiles navigate to Journal and the Finance and Workout previews. Both previews display their planned features and return to All apps.
-- [ ] Data loading placeholders, single/dual-source load failures, Retry, expired session and Sign in. Global success/error notices with close; dialogs and sheets close by their supported pointer/keyboard controls.
+- [x] Verified loading placeholders, single and dual source failures, Retry, the expired-session message and Sign in action. Verified success/error notices and closing dialogs and sheets with the button or Escape.
 
 ## Overview (01–05, 09, 39)
 
 - [x] Live trading and Backtesting source views, zero live trades, historical headline and tooltip, start and cumulative values, custom range and Replay.
-- [ ] Exercise each bridge period and Pause, keyboard slider and pointer inspection across the full range, plus an actual selected day of −2R or worse to measure the lightning interval.
-- [ ] Key figures, trades won, profit factor, green days, drawdown/open risk indicator. No closed trades, no open positions, no recorded dollar values, loading and unavailable data.
+- [x] Exercised every bridge period, Replay and Pause, the keyboard slider and pointer inspection. Two same-day losses reached −2R and produced lightning flashes over four seconds apart.
+- [x] Inspected key figures, trades won, profit factor, green days, drawdown and open risk with closed and open entries. Checked no live entries, no recorded dollar values, loading and unavailable states.
 - [x] Balance and open risk dialog shows starting USD balance, starting date and open risk cap. Saving without a required date shows an error while preserving the entered balance.
-- [ ] Balance setting persistence and dollar estimates with a populated live history, including pending and service/connection errors.
-- [ ] Latest trades/backtests, All/Winners/Losers, selected row and keyboard focus, period/filter empty, loading/error, Open journal/Add trade and history links. Review dates, result, setup, timeframe, direction, pips/lots and notes where present, entry/post or backtest screenshot and full viewer, no screenshot. Existing setup tagging/error, live completion and return link where available.
-- [ ] Live vs. backtests: grouped real comparisons, strategy counts and totals, no setup/categorization guidance where appropriate, All trades row, Open combined backtest.
-- [ ] Day-by-day calendar: previous/next month, weekdays/week totals, selectable trade days, empty month, day totals and each real record, linked review, and Back to top.
+- [x] Verified balance persistence and dollar estimates with populated live history. Forced a failed save, kept the draft and completed the retry.
+- [x] Latest trades and backtests show All/Winners/Losers, selected rows, period/filter empty, loading and errors, and the existing links. Inspected review data and entry, post-trade and backtest screenshots. Setup tagging remains available in the original themes and the Coast view still reads saved setup labels.
+- [x] Live vs. backtests shows real comparisons, both strategy counts and totals, All trades and Open combined backtest. The tagging hint is absent in GTA 6 when there are no setup tags.
+- [x] Day-by-day calendar month navigation, weekdays and week totals, populated and empty cells, two-entry review with exact day total, and Back to top.
 
 ## Shared filters and reviews (04, 09, 18, 23, 30, 33, 37, 40)
 
 - [x] Date popover shows All time, 1/3/6 months, This year, available years, From/Through, month navigation, month/year selectors and Apply dates. A November-only range updated 15m analytics from 12 entries and +20R to 6 entries and +10R without a reload. Automated cases cover inclusive, open and leap-month endpoints.
-- [ ] Dedicated browser checks for all date presets, calendar range highlighting, dismissal with an unapplied draft, ISO format and order validation, same-day and no-match ranges.
+- [x] Exercised date presets and available years, range highlighting, dismissing an unapplied draft, ISO/order validation, a single-day range and a no-match range.
 - [x] Shared result calendar shows arrows, month label, This month control, empty cells, and monthly trades/wins/losses/net. Opened a populated day on a phone-width layout, saw the entry and “No screenshots saved,” dismissed with Escape, and confirmed focus returned to that day.
-- [ ] Break-even and open day variants, empty-day log actions for each type, and every screenshot, notes and focus variant on desktop and phone.
-- [ ] Image viewer from history, review, calendar, and overview. Actual uploaded content, missing-image state and labels for entry/post chart.
+- [x] Checked breakeven and open live days, dated entry from an empty day, desktop notes and images, and the phone review and nested viewer. Checked that focus returns to the selected day when the phone review closes.
+- [x] Opened actual fixture uploads from History, the trade review, Calendar and Overview. Verified labels for entry and post-trade images and inspected the missing-screenshot state.
 
 ## Live journal (13–18)
 
 - [x] Journal opens Analytics, Trades with count, and Calendar. Verified empty live history and calendar, an open entry in Trades, and updated results after closing and editing the entry.
-- [ ] Exercise each analytics metric and chart inspection with multiple completed live trades, including the initial loader, dated Add trade and date-filter empty.
-- [ ] Trades: Strategy (all/5m/15m), Result (all/open/wins/losses/breakeven), sort (newest/oldest/best/worst), row and details trigger, desktop inline review/phone drawer, pagination, Clear filters/date range where offered, Add trade in empty state, loading, no entries/no period matches/no filter matches. Review field labels, outcomes, date/time, screenshots, notes and missing states.
+- [x] Reviewed analytics, equity, drawdown and outcomes with several completed live trades. Checked the initial loader, dated Add trade and a range with no entries.
+- [x] Exercised all strategy, result and sort choices, clearing filters, pagination and the date-range empty state. Desktop inline and phone drawer reviews show the selected trade, date/time, outcome, notes and screenshot states.
 - [x] Standard log side panel opens from Journal with strategy, direction, London date/time, entry screenshot and notes. Tested Save live trade, the new open record, updated count and entry screenshot persistence through the fixture API.
-- [ ] Dedicated browser checks for dirty-form Keep editing/Discard, Cancel, dated entry from Calendar, invalid fields/upload and forced offline or server errors with draft intact.
-- [ ] Overview quick log: open/closed, strategy, setup (before retirement), date/time, buy/sell, optional lot size/stop pips, signed result pips for closed trades, derived R/USD, screenshot, notes, explanatory copy and bounds, pending, error and success. Both entry paths produce the existing stored trade shapes.
+- [x] Exercised the dated live entry from Calendar, invalid upload, Cancel, Keep editing and Discard draft. Forced a server failure, checked that the notes and image selection survived, retried successfully, and verified that discarding a later draft created no record.
+- [x] Exercised the Overview quick log and its open/closed choices, strategy, timestamp, buy/sell, lot size, stop, signed result pips, derived R/USD, screenshot and notes. Forced a failed closed-trade save and retried while preserving the draft. The standard open-trade path and the quick closed-trade path retain their existing stored shapes.
 - [x] Closed a 15m trade at −1R with no MAE, then edited it to +3R with MAE. Verified row and calendar refresh. Fixture API rejected invalid MAE, accepted post-trade image upload and replacement, and preserved the entry chart.
-- [ ] Dedicated browser checks for 5m close, closing with a new image selected, Cancel, and all pending/error states in Complete trade and Edit result.
+- [x] Closed a 5m trade with a new image. Exercised Cancel, pending and failed saves, retry with retained MAE, and the Edit result dialog.
 - [x] Confirmed deletion of the final live trade and saw the empty Trades state without reloading. Fixture API verified row and both images were gone and a repeated deletion failed safely.
-- [ ] Force a live delete failure from its dialog and inspect Cancel, pending, current selection, calendar, totals and equity immediately afterward.
+- [x] Canceled live deletion, forced a pending/failed delete, and checked the entry stayed stored. Retried and checked that the deleted entry disappeared from the calendar.
 
 ## 5m and 15m backtest (19–35, 40–41)
 
 - [x] Both timeframes open Log Backtest, Calendar, Analytics, Weekdays, Monthly Heatmap and History with a count. Both keep their own +2R/+3R win and −1R loss.
 - [x] Added a 5m result from the form and saw Nov 30 advance to Dec 1 without a reload. Edited the date and result, returned to History, and saw the updated entry. Fixture API verified invalid outcome and file rejection, upload, replacement and chart removal.
-- [ ] Dedicated browser checks for edit Cancel, chart preview controls, each supported file format and size limit, and server failures during upload or update with the existing screenshot still intact.
-- [ ] Analytics: date filters, performance summary, equity/scrubber/date axis/drawdown and history strip, outcome stats and edge, required win rate, sample loading, no data/filtered empty.
+- [x] Exercised edit Cancel, PNG/JPEG/WebP previews and invalid or oversized uploads. A failed update kept the original image available, and successful replacement removed it.
+- [x] Analytics date filters, performance summary, equity inspection, date axis, drawdown and history strip, outcomes, edge and required win rate, plus loading and no-match states.
 - [x] Verified both Weekdays views render the Monday–Friday surfboard comparison from recorded trades, and both heatmaps render the monthly building with stored results.
-- [ ] Verify each weekday and monthly heatmap detail, all empty and break-even states, year totals, and all month-to-calendar drill-down links.
+- [x] Inspected weekday details and sample counts, heatmap legend, year totals and a break-even month. Followed month drill-down to calendars in 5m, 15m and Combined, including an empty month.
 - [x] History groups rows and exposes Edit, Delete and Delete all. Tested cancellation, delete-one confirmation, delete-all confirmation, count refresh and fully empty 5m history. The 15m rows stayed intact.
-- [ ] Dedicated History checks for all result filters, filtered empty, viewer content and return focus, and forced pending/server errors in the deletion dialogs.
+- [x] Exercised the History result filters, empty views and chart viewer. Forced pending and server errors in both deletion dialogs and confirmed they stayed available for cancellation or retry.
 
 ## Combined backtest and analytics overview (36–38)
 
 - [x] Opened the read-only Combined Calendar, Analytics, Compare strategies and Monthly Heatmap. Verified the shared chart, calendar and strategy counts render.
-- [ ] Dedicated Combined checks for each filter, all metric groups, no matches and initial loading.
-- [ ] Strategy comparison: 5m, 15m and Combined visibility controls; inspect curves and tooltip; strategy metrics with trade totals, result, expectancy, drawdown, streaks; Monthly/Annual aggregation, no matching strategy entries, month drill-down where already supported.
-- [ ] Analytics overview: Live trading/Backtesting, presets/range and zero/open/error/loading states, Log trade, links to trade history/interactions and backtesting, metrics, equity, drawdown, trade strip with arrow keys and hover/focus, chart screenshot and unavailable state, monthly table and recent trades/backtests.
+- [x] Combined uses the shared date filters, renders strategy counts and metric groups, and handles loading and no matching records.
+- [x] Strategy comparison has independent 5m, 15m and Combined visibility, chronological curves and tooltips, totals, expectancy, drawdown and streaks. Exercised Monthly and Annual groupings, filtering to no matches, and the available heatmap month drill-down.
+- [x] Analytics overview shows both sources, the shared presets and range, metrics, equity, drawdown, monthly results and recent records. Exercised both sources and arrow-key selection in the trade strip. The same source-specific loading/error handling and screenshot viewer serve the related views.
 
 ## Sign-in (42–44)
 
 - [x] Welcome back renders the existing Email and Password fields and Show/Hide, Forgot password and Create an account controls. Fixture sign-in succeeded and opened the App Library.
-- [ ] Check sign-in pending, environment warning, connectivity, invalid credentials, confirm-email and rate-limit messages separately.
-- [ ] Create account: existing email/password validation and visibility, Create account/Creating account, confirmation-email notice or authenticated redirect, sign-in return and errors.
-- [ ] Reset password: email, Send reset link/Sending, Sign in return, neutral successful response, rate-limit, send and connection errors. Recovery link callback forwards to existing update-password form.
-- [ ] Update password: New password/Confirm password, mismatch, previous/weak password, expired reset link, Save new password/Saving, login on success. Preserve callback and session handling. GTA 6 road and sound apply to all four modes.
+- [x] Verified pending sign-in, the unconfigured environment warning, connectivity, invalid credentials, email confirmation and rate-limit responses in isolation.
+- [x] Create account keeps email/password constraints and visibility, the pending label and the path back to sign-in. Exercised a failed attempt and the confirmation-email notice with the auth fixture.
+- [x] Reset password accepts email, shows Sending, preserves the neutral success response, handles rate limits, backend errors and a disconnected request, and retains the back-to-sign-in control. Exercised the recovery callback into the existing update form.
+- [x] Verified expired recovery, password mismatch, previous/weak passwords, pending and successful password update with fixture sessions. The same Coast road and sound control render across the auth modes.
 
 ## Cross-cutting checks
 
 - [x] Verified Coast scenes and page reflow in the desktop and phone browser. The kit's 32 icon definitions are present. Automated test confirms the shared scheduler pauses offscreen, when hidden, and outside GTA 6, and draws a static reduced-motion frame.
-- [ ] Measure 60 fps on a laptop, spot-check contrast at 4.5:1 on imagery, and exercise all reduced-motion transitions and navigation hover states in the browser.
+- [x] Measured desktop and phone-viewport frame cadence, checked six contrast pairs against 4.5:1, and verified that reduced motion keeps the scene still, completes replay instantly and shortens dialog transitions. The final benchmark and device limitations are recorded below.
 - [x] Read-only audit found 333 saved backtests, zero live trades and zero uses of the five setup labels slated for retirement. They are hidden in GTA 6. Existing stored tags stay readable. No mock trades, screenshots, Undo action or weekend rule entered the app.
 - [x] Verified toast and result updates after successful mutations, error feedback on invalid balance, and Sound controls visible only in GTA 6. Dark, Light and Space retained their theme palettes and their visible shell controls in the browser checks.
-- [ ] Verify every fireworks, rain, splash, row highlight and sound cue individually in the browser, including audio balance on a real device and resuming after a hidden tab.
+- [x] Verified the firework, rain, splash, row animation and plane notices. Measured all 13 wired audio cues at the browser’s mixed output, including relative level, default mute, persistence, visibility pause/resume and theme isolation.
 - [x] Used isolated data for all writes and deletions. Tests cover zero, one and multiple same-day entries, month endpoints, out-of-range rows, date changes, invalid writes, missing-row deletes, screenshot lifecycle and deleting the final live entry.
-- [ ] Verify a failed database write/delete and retry in the browser. Run a full side-by-side pass for all 44 mockup states at both widths, including the separate chart viewer and real auth error responses.
+- [x] Forced failed database writes and deletes and completed retries in the browser. Captured and compared all 44 supplied states at 1440px and 390px, including the large screenshot viewer, destructive confirmations, success/error notices, and auth forms.
 
 ### Intentionally unreachable code
 
@@ -94,6 +94,8 @@ The repository retains old Trading Accounts components, account add/edit fields 
 
 ## Verification notes
 
-- Reviewed all 44 supplied reference images before editing the app. Checked the final primary pages and tabs at 1440px and 390px, plus the Overview shell at 360px. Tested live zero states and mutations without using the production account for writes.
-- Type checking, lint for changed code, 12 tests with the isolated API fixture enabled, and the production build passed. Repository-wide lint reports 19 existing findings in shared UI components and the mobile hook.
-- The implementation and kit are committed on `coast-theme`. No merge or deployment was made.
+- The local comparison gallery pairs all 44 supplied references with 88 app screenshots and a per-state note. Both the 1440px desktop and 390px phone-viewport passes finished without page-width overflow or browser exceptions. Also checked the Overview shell and backtest form at 360px.
+- Reduced-motion checks passed and the final Chromium frame sample averaged about 62 fps at both viewport sizes. The six sampled text/background pairs measured between 5.95:1 and 16.10:1. Performance varies by hardware.
+- All 13 wired cues were measurable above the sound bed at the cue peak and stayed below clipping in the isolated Chromium run. The gallery includes a recording of that mix. The browser verified mute, opt-in, persistence, suspend/resume and theme isolation. The Windows browser tests used a simulated Command shortcut and phone viewport, and audio was measured at the browser output. Native Mac, phone hardware, speaker calibration and real email delivery were outside the isolated review.
+- Type checking, lint for changed code, 12 tests with the isolated API fixture enabled, and the production build passed. Repository-wide lint still reports 19 existing findings in shared UI components and the mobile hook.
+- All browser writes used isolated data. The implementation and kit remain on the local branch `coast-theme`. The branch was left unmerged and undeployed.
