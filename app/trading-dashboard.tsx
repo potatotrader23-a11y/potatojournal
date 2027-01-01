@@ -15,6 +15,11 @@ import CausewayDashboard from './causeway-dashboard';
 import { CoastIcon, type CoastIconName } from './coast/icons';
 import { CoastScenery, type CoastSceneName } from './coast/art';
 import { CoastWeather } from './coast/weather';
+import {
+  CoastCrab,
+  CoastHeatmapStreet,
+  CoastSurfboard,
+} from './coast/research-art';
 import { useCoastWater } from './coast/water';
 import {
   AppLibrary,
@@ -2920,7 +2925,7 @@ function BacktestWeekdayAnalytics({
           </div>
           <Badge variant="outline">{backtests.length} dated entries</Badge>
         </div>
-        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div className="coast-weekday-grid mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           {weekdays.map((day) => {
             const positive = day.netR > 0;
             const negative = day.netR < 0;
@@ -2943,6 +2948,10 @@ function BacktestWeekdayAnalytics({
                     {day.netR.toFixed(1)}R
                   </span>
                 </div>
+                <CoastSurfboard
+                  rate={day.winRate}
+                  breakeven={requiredWinRate}
+                />
                 <div className="mt-4">
                   <div className="flex justify-between text-[10px] text-muted-foreground">
                     <span>Win rate</span>
@@ -2959,7 +2968,7 @@ function BacktestWeekdayAnalytics({
                     />
                   </div>
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-2">
+                <div className="coast-weekday-dunes mt-4 grid grid-cols-2 gap-2">
                   <TinyStat
                     label="Expectancy"
                     value={
@@ -2985,6 +2994,7 @@ function BacktestWeekdayAnalytics({
               </article>
             );
           })}
+          <CoastCrab />
         </div>
       </section>
 
@@ -3098,6 +3108,8 @@ function BacktestMonthlyHeatmap({
   backtests: SavedBacktest[];
   onMonthSelect: (month: string) => void;
 }) {
+  const street = useRef<HTMLDivElement>(null);
+  useCoastWater(street);
   const years = [
     ...new Set(backtests.map((item) => item.backtestDate.slice(0, 4))),
   ].sort((a, b) => b.localeCompare(a));
@@ -3196,8 +3208,8 @@ function BacktestMonthlyHeatmap({
           </div>
         </div>
         {activeMonths.length ? (
-          <div className="mt-5 overflow-x-auto pb-2">
-            <div className="min-w-[880px]">
+          <div className="coast-heat-scroll mt-5 overflow-x-auto pb-2">
+            <div className="coast-heat-building min-w-[880px]" ref={street}>
               <div className="grid grid-cols-[64px_repeat(12,minmax(58px,1fr))] gap-1.5">
                 <div />
                 {shortMonthNames.map((month) => (
@@ -3237,7 +3249,20 @@ function BacktestMonthlyHeatmap({
                                 : `${shortMonthNames[cell.month]} ${cell.year}: no backtests`
                             }
                             onClick={() => onMonthSelect(cell.key)}
-                            style={{ backgroundColor }}
+                            data-heat={
+                              cell.trades === 0
+                                ? 'empty'
+                                : cell.netR > 0
+                                  ? 'win'
+                                  : cell.netR < 0
+                                    ? 'loss'
+                                    : 'flat'
+                            }
+                            style={{
+                              backgroundColor,
+                              ['--coast-window-light' as string]:
+                                35 + intensity * 65 + '%',
+                            }}
                             className={`group min-h-16 rounded-lg border px-1.5 py-2 text-center transition duration-200 ${
                               cell.trades
                                 ? 'border-border/70 hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md'
@@ -3263,6 +3288,7 @@ function BacktestMonthlyHeatmap({
                   </Fragment>
                 ))}
               </div>
+              <CoastHeatmapStreet />
             </div>
           </div>
         ) : (

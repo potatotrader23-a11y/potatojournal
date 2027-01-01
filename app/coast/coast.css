@@ -559,3 +559,90 @@ html[data-theme='gta-6'] {
     object-fit: contain;
   }
 }
+html[data-theme='gta-6'] {
+  & .coast-weekday-grid {
+    position: relative;
+    padding: 12px 12px 26px;
+    background: linear-gradient(#38226a 0 62%, #ffd198 62%);
+    border-radius: 12px;
+  }
+
+  & .coast-weekday-grid > article {
+    background: var(--card);
+    border-color: var(--border);
+    padding: 12px;
+    border-radius: 9px;
+  }
+
+  & .coast-weekday-grid > article .coast-weekday-dunes {
+    gap: 4px 8px;
+  }
+
+  & .coast-surfboard {
+    display: block;
+    width: 83px;
+    max-width: 100%;
+    height: 115px;
+    margin: 10px auto 2px;
+  }
+
+  & .coast-crab {
+    display: block;
+    position: absolute;
+    bottom: 1px;
+    left: 14px;
+    height: 24px;
+    width: 41px;
+  }
+
+  & .coast-heat-scroll {
+    padding-top: 13px;
+  }
+
+  & .coast-heat-building {
+    position: relative;
+    overflow: hidden;
+    padding: 18px 12px 0;
+    border-top: 6px solid var(--primary);
+    border-radius: 11px 11px 4px 4px;
+    background: linear-gradient(#3d2478, #2e1a5a);
+  }
+
+  & .coast-heat-building button[data-heat='win'] {
+    background: color-mix(
+      in srgb,
+      #ffd973 var(--coast-window-light),
+      #946425
+    ) !important;
+    color: #211127;
+  }
+
+  & .coast-heat-building button[data-heat='loss'] {
+    background: color-mix(
+      in srgb,
+      #a24332 var(--coast-window-light),
+      #432151
+    ) !important;
+    color: #fff4ee;
+  }
+
+  & .coast-heat-building button[data-heat='flat'] {
+    background: #544480 !important;
+  }
+
+  & .coast-heat-building button[data-heat='empty'] {
+    background: #26184a !important;
+    color: var(--muted-foreground);
+  }
+
+  & .coast-heat-street {
+    display: block;
+    width: 100%;
+    height: 55px;
+    margin-top: 12px;
+  }
+
+  & .coast-street-cars {
+    translate: calc(var(--coast-swim, 0px) * 1.55) 0;
+  }
+}
