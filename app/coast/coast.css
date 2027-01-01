@@ -2252,3 +2252,21 @@ html[data-theme='gta-6'] {
     }
   }
 }
+
+/* Key figures keep inside their cards at every width. */
+html[data-theme='gta-6'] {
+  & .causeway-ticks,
+  & .causeway-days {
+    gap: clamp(1px, 0.2vw, 3px);
+  }
+
+  & :is(.causeway-ticks, .causeway-days) > i {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 1240px) {
+  html[data-theme='gta-6'] .causeway-band {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
