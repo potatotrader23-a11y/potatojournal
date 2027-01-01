@@ -8,6 +8,20 @@
 }
 
 html[data-theme='gta-6'] {
+  /* The classic sunset, until the London clock sets its own colours. */
+  --sky-0: #24105a;
+  --sky-1: #5a1f9e;
+  --sky-2: #b02a9c;
+  --sky-3: #ff5f6d;
+  --sky-4: #ffc24a;
+  --sea-0: #18b9bf;
+  --sea-1: #3a49a8;
+  --sun: #ffdf7d;
+  --sun-lift: 0;
+  --moon: 0;
+}
+
+html[data-theme='gta-6'] {
   & body,
   & .workspace-shell,
   & .journal-login {
@@ -261,13 +275,13 @@ html[data-theme='gta-6'] {
   & .causeway-hero {
     background: linear-gradient(
       to bottom,
-      #24105a 0%,
-      #5a1f9e 38%,
-      #b02a9c 62%,
-      #ff5f6d 79%,
-      #ffc24a 83%,
-      #18b9bf 83.2%,
-      #3a49a8 92%,
+      var(--sky-0) 0%,
+      var(--sky-1) 38%,
+      var(--sky-2) 62%,
+      var(--sky-3) 79%,
+      var(--sky-4) 83%,
+      var(--sea-0) 83.2%,
+      var(--sea-1) 92%,
       #1f1040
     );
   }
@@ -330,7 +344,13 @@ html[data-theme='gta-6'] {
   }
 
   & .coast-sunset-sun {
-    transform: translateY(calc(var(--coast-night, 0.25) * 34px - 17px));
+    fill: var(--sun);
+    transform: translateY(
+        calc(var(--coast-night, 0.25) * 34px - 17px + var(--sun-lift) * 236px)
+      )
+      scaleX(var(--coast-round, 1));
+    transform-box: fill-box;
+    transform-origin: center;
     opacity: calc(1 - var(--coast-wet, 0) * 0.62);
   }
 
@@ -2265,5 +2285,170 @@ html[data-theme='gta-6'] {
 
   & .causeway-calendar button[data-tone='positive'] :is(span, strong) {
     text-shadow: 0 1px 3px #0d2440cc;
+  }
+}
+
+/* Sun and moon follow the London clock. */
+html[data-theme='gta-6'] {
+  & .coast-sky-sun {
+    fill: var(--sun);
+    transform: translateY(calc(var(--sun-lift) * 150px))
+      scaleX(var(--coast-round, 1));
+  }
+
+  & .coast-harbor .coast-sky-sun {
+    transform: translateY(calc(var(--sun-lift) * 290px));
+  }
+
+  /* It sets at the end of the road and climbs to the right of the heading. */
+  & .coast-auth-art .coast-sky-sun {
+    transform: translate(
+        calc(var(--sun-lift) * -360px),
+        calc(var(--sun-lift) * 230px)
+      )
+      scaleX(var(--coast-round, 1));
+  }
+
+  & :is(.coast-sky-moon, .coast-plot-sun) {
+    transform: scaleX(var(--coast-round, 1));
+  }
+
+  & :is(.coast-sky-sun, .coast-sky-moon, .coast-plot-sun) {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  & .coast-sky-moon {
+    fill: #f3edff;
+    opacity: var(--moon);
+    filter: drop-shadow(0 0 14px #cfc3ffb3);
+  }
+
+  & .coast-harbor {
+    overflow: visible;
+  }
+
+  & .coast-effects-button {
+    min-width: 36px;
+    padding-inline: 9px;
+  }
+
+  & .coast-effects-button[aria-label$='calm'] {
+    color: var(--muted-foreground);
+  }
+
+  & [data-slot='toast-action'] {
+    min-height: 32px;
+    padding-inline: 14px;
+    color: #fff4ee;
+    font-weight: 680;
+    background: #170a31;
+    border-color: #170a31;
+  }
+
+  & [data-slot='toast-action']:is(:hover, :focus-visible) {
+    color: #fff4ee;
+    background: #3a1a66;
+  }
+
+  /* Flags where the total first passed each 50R. */
+  & .coast-milestone {
+    position: absolute;
+    z-index: 1;
+    width: 2px;
+    height: 34px;
+    background: #ffe9b0;
+    translate: -1px -100%;
+    pointer-events: none;
+  }
+
+  & .coast-milestone > b {
+    position: absolute;
+    top: 0;
+    left: 2px;
+    padding: 2px 8px 2px 6px;
+    color: #2a1038;
+    font-size: 11px;
+    font-weight: 760;
+    line-height: 1.25;
+    background: linear-gradient(100deg, #ffe27a, #ffb45e);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 50%, 100% 100%, 0 100%);
+    transform-origin: 0 50%;
+  }
+
+  & .coast-milestone[data-passed='false'] {
+    opacity: 0.5;
+  }
+
+  /* Calm: every scene is drawn once and nothing moves by itself. */
+  &[data-effects='calm']
+    :is(.workspace-shell, .journal-login)
+    *:not(.animate-spin),
+  &[data-effects='calm'] :is(.workspace-shell, .journal-login) *::before,
+  &[data-effects='calm'] :is(.workspace-shell, .journal-login) *::after {
+    animation: none !important;
+  }
+
+  &[data-effects='calm']
+    [data-coast-reveal]
+    :is(.coast-lane-vehicle, .causeway-bar-track i, tr, td) {
+    opacity: 1 !important;
+    translate: none !important;
+    scale: none !important;
+  }
+}
+
+@media (max-width: 600px) {
+  html[data-theme='gta-6'] {
+    & .coast-milestone {
+      height: 24px;
+    }
+
+    & .coast-milestone > b {
+      padding: 1px 6px 1px 4px;
+      font-size: 9px;
+    }
+
+    /* The heading fills the sky here, so the sun stays down by the road. */
+    & .coast-auth-art .coast-sky-sun {
+      transform: translateY(calc(max(0, var(--sun-lift)) * 230px))
+        scale(calc(var(--coast-round, 1) * 0.7), 0.7);
+    }
+
+    & .coast-scene-art .coast-sky-sun {
+      transform: translateY(calc(max(0, var(--sun-lift)) * 150px))
+        scale(calc(var(--coast-round, 1) * 0.8), 0.8);
+    }
+
+    & .coast-sky-shade {
+      transform: scaleX(2.4);
+    }
+
+    & .coast-scene-art .coast-sky-moon {
+      transform: translate(390px, -8px) scaleX(var(--coast-round, 1));
+    }
+
+    & .causeway-road-footer {
+      bottom: 8px;
+      left: calc(var(--causeway-gutter) - 8px);
+      padding: 5px 9px;
+      background: #170a31c7;
+      border-radius: 8px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme='gta-6'][data-effects='full'] .coast-milestone > b {
+    animation: coast-flag 2.3s ease-in-out infinite alternate;
+  }
+
+  @keyframes coast-flag {
+    from {
+      transform: skewY(-3deg);
+    }
+    to {
+      transform: skewY(4deg) scaleX(0.94);
+    }
   }
 }

@@ -15,6 +15,14 @@ export function coastSelected() {
   );
 }
 
+/** True when nothing should move: the device asks for it, or Calm is on. */
+export function coastStill() {
+  return (
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    document.documentElement.dataset.effects === 'calm'
+  );
+}
+
 function stop() {
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
@@ -40,7 +48,10 @@ export function wakeCoast() {
     stop();
     return;
   }
-  if (reducedMotion?.matches) {
+  if (
+    reducedMotion?.matches ||
+    document.documentElement.dataset.effects === 'calm'
+  ) {
     stop();
     for (const { draw: render, visible } of clients.values()) {
       if (visible) render(0, 0, true);
@@ -57,7 +68,7 @@ function observe() {
   themeObserver = new MutationObserver(wakeCoast);
   themeObserver.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-theme'],
+    attributeFilter: ['data-theme', 'data-effects'],
   });
   observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {

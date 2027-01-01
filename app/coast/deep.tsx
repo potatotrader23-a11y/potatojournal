@@ -468,7 +468,7 @@ export function CoastDeep() {
       }
 
       giantIn -= elapsed;
-      if (!giant && giantIn < 0) {
+      if (!still && !giant && giantIn < 0) {
         const dir = random() < 0.5 ? 1 : -1;
         giant = {
           kind: random() < 0.55 ? 0 : 1,
@@ -477,7 +477,7 @@ export function CoastDeep() {
           y: between(0.25, 0.75) * height,
         };
       }
-      if (giant) {
+      if (giant && !still) {
         giant.x += giant.dir * elapsed * (giant.kind ? 34 : 46);
         giant.y -= moved * 0.75;
         const lift = Math.sin(time * 0.5) * 14;
@@ -506,7 +506,7 @@ export function CoastDeep() {
         }
       }
 
-      for (const school of schools) {
+      for (const school of still ? [] : schools) {
         school.x += school.dir * school.speed * elapsed;
         school.y -= moved * school.depth;
         const tall = height + 240;
@@ -541,7 +541,7 @@ export function CoastDeep() {
         }
       }
 
-      for (const j of jellies) {
+      for (const j of still ? [] : jellies) {
         j.y -=
           moved * j.z +
           elapsed * (5 + Math.max(0, Math.sin(time * 1.9 + j.p)) * 13);
@@ -603,7 +603,7 @@ export function CoastDeep() {
         }
       }
 
-      for (const b of bubbles) {
+      for (const b of still ? [] : bubbles) {
         b.y -= b.v * elapsed + moved * 0.9;
         b.life -= elapsed;
         const x = b.x + Math.sin(time * 2 + b.phase) * 5;

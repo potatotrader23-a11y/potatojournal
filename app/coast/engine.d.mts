@@ -2,7 +2,7 @@ type Life = {
   ptr: { x: number; y: number } | null;
   road?: boolean;
   sign: string;
-  cheer(x: number, y: number, big: boolean): void;
+  cheer(x: number, y: number, size: 0 | 1 | 2): void;
   onGull: (() => void) | null;
   onSplash: (() => void) | null;
   size(width: number, height: number, sea: number, sunX: number): void;
@@ -13,6 +13,7 @@ type Life = {
     options: {
       night: number;
       wet: number;
+      cloud: string;
       dt: number;
       storm: boolean;
       onBolt: () => void;
@@ -28,6 +29,8 @@ export type CoastSoundCue =
   | 'loss'
   | 'splash'
   | 'error'
+  | 'undo'
+  | 'milestone'
   | 'save'
   | 'tick'
   | 'thunder'
@@ -37,7 +40,7 @@ export function makeLife(): Life;
 export function makeFx(): {
   busy(): number | boolean;
   play(
-    kind: 'win' | 'loss' | 'splash' | 'tap',
+    kind: 'win' | 'loss' | 'splash' | 'tap' | 'undo' | 'milestone',
     x: number,
     y: number,
     label: string,

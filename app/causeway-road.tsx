@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+
+import { milestonePoints } from '@/lib/milestones';
 
 import { CoastLife } from './coast/life';
 
-import { observeCoastFrames } from './coast/clock';
+import { coastStill, observeCoastFrames } from './coast/clock';
+import { keepRound } from './coast/sky';
 
 const width = 1440;
 
@@ -223,6 +226,7 @@ export default function CausewayRoad({
   onReplayEnd,
 
   coast = false,
+  inR = false,
 }: {
   days: RoadDay[];
 
@@ -236,6 +240,9 @@ export default function CausewayRoad({
   onReplayEnd: () => void;
 
   coast?: boolean;
+
+  /** The totals are in R, so 50R milestones make sense. */
+  inR?: boolean;
 }) {
   const reactId = useId();
 
@@ -248,6 +255,14 @@ export default function CausewayRoad({
   const replayStop = useRef<(() => void) | null>(null);
 
   const roadRef = useRef<HTMLElement>(null);
+  const sceneRef = useRef<SVGSVGElement>(null);
+  useEffect(
+    () =>
+      coast && sceneRef.current
+        ? keepRound(sceneRef.current, width, height)
+        : undefined,
+    [coast],
+  );
 
   const stop = days.length;
 
@@ -297,20 +312,19 @@ export default function CausewayRoad({
     );
   }, '');
 
+  const milestones = coast && inR ? milestonePoints(values) : [];
+  const passed = milestones.some(({ index }) => index === current);
   const peak =
     current > 0 &&
     values[current] === Math.max(...values.slice(0, current + 1)) &&
     values[current] > values[current - 1];
-  const spot = useMemo(
-    () => ({
-      id: current,
-      x: point.x / width,
-      y: point.y / height,
-      win: (day?.result ?? 0) > 0,
-      peak,
-    }),
-    [current, point.x, point.y, day?.result, peak],
-  );
+  const spot = {
+    id: current,
+    x: point.x / width,
+    y: point.y / height,
+    win: (day?.result ?? 0) > 0,
+    cheer: (passed ? 2 : peak ? 1 : 0) as 0 | 1 | 2,
+  };
 
   const spansYears =
     days[0]?.date.slice(0, 4) !== days.at(-1)?.date.slice(0, 4);
@@ -356,12 +370,7 @@ export default function CausewayRoad({
       return cancel;
     }
 
-    if (
-      !replay ||
-      !stop ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return;
+    if (!replay || !stop || coastStill()) return;
 
     let startTime = 0;
 
@@ -393,6 +402,7 @@ export default function CausewayRoad({
   return (
     <section ref={roadRef} className="causeway-road" aria-label="Equity bridge">
       <svg
+        ref={sceneRef}
         viewBox={'0 0 ' + width + ' ' + height}
 
         preserveAspectRatio="none"
@@ -412,7 +422,7 @@ export default function CausewayRoad({
           {coast && (
             <linearGradient id={reflectionId + '-dusk'} x2="0" y2="1">
               <stop stopColor="#170a31" stopOpacity="0" />
-              <stop offset=".22" stopColor="#170a31" stopOpacity=".88" />
+              <stop offset=".46" stopColor="#170a31" stopOpacity=".8" />
               <stop offset="1" stopColor="#170a31" stopOpacity="0" />
             </linearGradient>
           )}
@@ -439,6 +449,7 @@ export default function CausewayRoad({
                 r="89"
                 fill="#ffdd81"
               />
+              <circle className="coast-sky-moon" cx="1006" cy="92" r="31" />
             </svg>
             <g className="coast-city">
               <Skyline />
@@ -602,6 +613,20 @@ export default function CausewayRoad({
           spot={spot}
         />
       )}
+      {milestones.map(({ index, value }) => (
+        <span
+          key={value}
+          className="coast-milestone"
+          data-passed={index <= current}
+          aria-hidden="true"
+          style={{
+            left: (points[index].x / width) * 100 + '%',
+            top: (points[index].y / height) * 100 + '%',
+          }}
+        >
+          <b>{value}R</b>
+        </span>
+      ))}
       {coast && stop > 0 && (
         <input
           className="coast-bridge-range"

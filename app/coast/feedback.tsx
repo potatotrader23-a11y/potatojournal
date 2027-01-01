@@ -2,11 +2,20 @@
 
 import { useEffect, useRef } from 'react';
 import { toast } from '@/components/ui/toast';
-import { coastSelected, observeCoastFrames } from './clock';
+import { deferDelete, type DeferredDelete } from '@/lib/deferred-delete';
+import { coastSelected, coastStill, observeCoastFrames } from './clock';
 import { makeFx } from './engine.mjs';
 import { coastCue } from './life';
 
-type EffectKind = 'save' | 'win' | 'loss' | 'splash' | 'error' | 'tap';
+type EffectKind =
+  | 'save'
+  | 'win'
+  | 'loss'
+  | 'splash'
+  | 'error'
+  | 'tap'
+  | 'undo'
+  | 'milestone';
 type Origin = { x: number; y: number };
 type Effect = {
   kind: EffectKind;
@@ -39,7 +48,7 @@ export async function coastMutationId(response: Response) {
 }
 
 export function coastFeedback(
-  kind: Exclude<EffectKind, 'tap'>,
+  kind: Exclude<EffectKind, 'tap' | 'milestone'>,
   title: string,
   detail: Omit<Effect, 'kind'> = {},
 ) {
@@ -50,6 +59,60 @@ export function coastFeedback(
     new CustomEvent<Effect>('coast-effect', { detail: { kind, ...detail } }),
   );
   return true;
+}
+
+/** Hides entries, offers Undo for a few seconds, then deletes them for good. */
+export function coastDelete(
+  title: string,
+  restored: string,
+  request: Omit<DeferredDelete, 'closed' | 'failed'>,
+  origin?: Origin,
+  wait = 7000,
+) {
+  let notice = '';
+  const undo = deferDelete(
+    {
+      ...request,
+      closed: () => toast.close(notice),
+      failed: () =>
+        coastFeedback(
+          'error',
+          'Could not delete it, so it is back in your list. Check your connection and try again.',
+        ),
+    },
+    wait,
+  );
+  notice = toast.add({
+    title,
+    type: 'success',
+    timeout: wait + 500,
+    actionProps: {
+      children: 'Undo',
+      onClick: () => {
+        if (undo()) coastFeedback('undo', restored, { origin });
+      },
+    },
+  });
+  coastCue('splash');
+  document.dispatchEvent(
+    new CustomEvent<Effect>('coast-effect', {
+      detail: { kind: 'splash', origin },
+    }),
+  );
+}
+
+export function coastMilestone(value: number, name: string) {
+  toast.add({
+    title: value + 'R reached in ' + name,
+    type: 'success',
+    timeout: 8000,
+  });
+  coastCue('milestone');
+  document.dispatchEvent(
+    new CustomEvent<Effect>('coast-effect', {
+      detail: { kind: 'milestone', label: value + 'R' },
+    }),
+  );
 }
 
 function findRow(id: string) {
@@ -67,12 +130,7 @@ export function coastRowOrigin(id: string | undefined): Origin | undefined {
 }
 
 export async function coastRowExit(id: string) {
-  if (
-    !coastSelected() ||
-    document.hidden ||
-    matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-    return;
+  if (!coastSelected() || document.hidden || coastStill()) return;
   const row = findRow(id);
   if (!row) return;
   await row
@@ -106,18 +164,15 @@ export function CoastEffects() {
       target.height = 1;
     }
     function launch(event: Event) {
-      if (
-        !coastSelected() ||
-        document.hidden ||
-        matchMedia('(prefers-reduced-motion: reduce)').matches
-      )
-        return;
+      if (!coastSelected() || document.hidden || coastStill()) return;
       const { kind, origin, label, rowId } = (event as CustomEvent<Effect>)
         .detail;
       const bounds = target.getBoundingClientRect();
-      if (['win', 'loss', 'splash', 'tap'].includes(kind)) {
+      if (
+        ['win', 'loss', 'splash', 'tap', 'undo', 'milestone'].includes(kind)
+      ) {
         fx.play(
-          kind as 'win' | 'loss' | 'splash' | 'tap',
+          kind as Exclude<EffectKind, 'save' | 'error'>,
           origin?.x ?? bounds.width / 2,
           origin?.y ?? bounds.height / 2,
           label ?? '',

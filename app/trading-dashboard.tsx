@@ -21,12 +21,21 @@ import {
 import { CoastSunrise } from './coast/sunrise';
 import { CoastWeather } from './coast/weather';
 import { CoastUploadPreview } from './coast/upload';
-import { coastSelected } from './coast/clock';
+import { coastSelected, coastStill } from './coast/clock';
 import { coastCue } from './coast/life';
 import { CoastSound } from './coast/sound';
 import { CoastDeep } from './coast/deep';
+import { installApp, useInstallChoice } from './coast/install';
+import { CoastMilestones } from './coast/milestones';
+import {
+  CoastEffectsMenu,
+  saveCoastSetting,
+  useCoastSettings,
+} from './coast/settings';
+import { effectsPreference } from './coast/sky';
 import { CoastTide } from './coast/tide';
 import {
+  coastDelete,
   CoastEffects,
   coastFeedback,
   coastMutationId,
@@ -72,6 +81,9 @@ import {
 } from 'recharts';
 import {
   Activity,
+  Download,
+  Smartphone,
+  Waves,
   BarChart3,
   BookOpenCheck,
   CalendarDays,
@@ -98,6 +110,13 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { backupCsv } from '@/lib/backup';
+import {
+  hiddenEntries,
+  noHiddenEntries,
+  settleDeletes,
+  watchHiddenEntries,
+} from '@/lib/deferred-delete';
 import { backtestReward, type BacktestTimeframe } from '@/lib/backtests';
 import {
   allDates,
@@ -251,6 +270,12 @@ const londonTime = () =>
     minute: '2-digit',
     hourCycle: 'h23',
   }).format(new Date());
+/** The newest month with an entry, or this month when there are none. */
+const latestMonth = (dates: string[], today: string) =>
+  (dates.length
+    ? dates.reduce((latest, date) => (date > latest ? date : latest))
+    : today
+  ).slice(0, 7);
 const availableYears = (dates: string[]) =>
   [...new Set(dates.map((date) => date.slice(0, 4)))]
     .filter((year) => /^\d{4}$/.test(year))
@@ -353,13 +378,27 @@ export default function TradingDashboard({
   initialBalance: JournalBalance;
 }) {
   const [view, setView] = useState<View>('apps');
-  const [backtests, setBacktests] = useState<SavedBacktest[]>([]);
+  const [savedBacktests, setBacktests] = useState<SavedBacktest[]>([]);
+  // Entries inside their undo window leave every list, chart and total at once.
+  const deleting = useSyncExternalStore(
+    watchHiddenEntries,
+    hiddenEntries,
+    noHiddenEntries,
+  );
+  const backtests = useMemo(
+    () => savedBacktests.filter(({ id }) => !deleting.has(id)),
+    [deleting, savedBacktests],
+  );
   const forexBacktests = useMemo(
     () => backtests.filter((backtest) => backtest.instrument === 'GBPUSD'),
     [backtests],
   );
   const [backtestsLoading, setBacktestsLoading] = useState(true);
-  const [trades, setTrades] = useState<SavedTrade[]>([]);
+  const [savedTrades, setSavedTrades] = useState<SavedTrade[]>([]);
+  const trades = useMemo(
+    () => savedTrades.filter(({ id }) => !deleting.has(id)),
+    [deleting, savedTrades],
+  );
   const [tradesLoading, setTradesLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [railPreference, setRailPreference] =
@@ -374,12 +413,24 @@ export default function TradingDashboard({
   const [overviewSource, setOverviewSource] = useWorkspacePreference(
     'potato-overview-source',
   );
+  const [sourcePicked, setSourcePicked] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loadErrors, setLoadErrors] = useState<{
     trades?: boolean;
     backtests?: boolean;
   }>({});
+  const { effects } = useCoastSettings();
+  const installChoice = useInstallChoice();
+  const install = () => {
+    if (installChoice === 'prompt') void installApp();
+    else
+      toast.add({
+        title: 'Tap Share in Safari, then Add to Home Screen',
+        type: 'info',
+        timeout: 9000,
+      });
+  };
   const changeView = (next: View) => {
     setMenuOpen(false);
     if (next === view) return;
@@ -390,14 +441,52 @@ export default function TradingDashboard({
   };
   const openApp = (app: PotatoApp) =>
     changeView(app === 'journal' ? 'overview' : app);
+  useEffect(() => {
+    const leave = () => void settleDeletes(true);
+    window.addEventListener('pagehide', leave);
+    return () => window.removeEventListener('pagehide', leave);
+  }, []);
+  const downloadBackup = async () => {
+    if (backtestsLoading || tradesLoading) {
+      toast.add({
+        title: 'Your journal is still loading. Try again in a moment.',
+        type: 'error',
+      });
+      return;
+    }
+    if (loadErrors.backtests || loadErrors.trades) {
+      toast.add({
+        title: 'The backup needs your whole journal. Press Retry first.',
+        type: 'error',
+      });
+      return;
+    }
+    const url = URL.createObjectURL(
+      new Blob([backupCsv(backtests, trades)], {
+        type: 'text/csv;charset=utf-8',
+      }),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `potato-journal-${manilaToday()}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    const total = backtests.length + trades.length;
+    toast.add({
+      title: `Backup saved, ${total} ${total === 1 ? 'entry' : 'entries'}`,
+      description: 'Screenshots stay in your journal and are not in the file.',
+      type: 'success',
+    });
+  };
   const signOut = async () => {
+    await settleDeletes();
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.assign('/login');
   };
   const refreshLiveJournal = async () => {
     try {
-      setTrades(await fetchTrades());
+      setSavedTrades(await fetchTrades());
       setLoadErrors((current) => ({ ...current, trades: false }));
     } catch (error) {
       if (error instanceof JournalRequestError && error.status === 401)
@@ -442,7 +531,7 @@ export default function TradingDashboard({
       });
     void fetchTrades()
       .then((data) => {
-        if (!canceled) setTrades(data);
+        if (!canceled) setSavedTrades(data);
       })
       .catch((error: unknown) => handleError('trades', error))
       .finally(() => {
@@ -481,9 +570,15 @@ export default function TradingDashboard({
       ? potatoApps[preview].name
       : '';
   const causeway = view === 'overview';
+  // A remembered "Live trading" would open on an empty bridge until there is a
+  // live trade, so it only counts once there is one or it is picked this visit.
+  const remembered =
+    overviewSource === 'live' && !sourcePicked && !trades.length
+      ? null
+      : overviewSource;
   const source =
-    overviewSource === 'live' || overviewSource === 'backtests'
-      ? overviewSource
+    remembered === 'live' || remembered === 'backtests'
+      ? remembered
       : !tradesLoading &&
           !trades.some(({ outcome }) => outcome !== null) &&
           forexBacktests.length
@@ -594,6 +689,7 @@ export default function TradingDashboard({
             </kbd>
           </Button>
           <CoastSound />
+          <CoastEffectsMenu />
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -612,11 +708,19 @@ export default function TradingDashboard({
                 {userEmail}
               </span>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="max-w-52 truncate">
                   {userEmail}
                 </DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => void downloadBackup()}>
+                  <Download /> Download backup
+                </DropdownMenuItem>
+                {installChoice !== 'none' && (
+                  <DropdownMenuItem onClick={install}>
+                    <Smartphone /> Install app
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={signOut}>
                   <LogOut /> Sign out
                 </DropdownMenuItem>
@@ -704,7 +808,10 @@ export default function TradingDashboard({
                 trades={liveRecords}
                 backtests={backtestRecords}
                 source={source}
-                setSource={setOverviewSource}
+                setSource={(next) => {
+                  setSourcePicked(true);
+                  setOverviewSource(next);
+                }}
                 today={londonToday()}
                 loading={source === 'live' ? tradesLoading : backtestsLoading}
                 failed={Boolean(
@@ -768,6 +875,11 @@ export default function TradingDashboard({
                 trades={trades}
                 loading={tradesLoading}
                 onChanged={refreshLiveJournal}
+                onDeleted={(id) =>
+                  setSavedTrades((current) =>
+                    current.filter((trade) => trade.id !== id),
+                  )
+                }
               />
             )}
           </div>
@@ -829,6 +941,26 @@ export default function TradingDashboard({
                 >
                   <Plus /> Add trade
                 </CommandItem>
+                <CommandItem
+                  onSelect={() => {
+                    setCommandsOpen(false);
+                    void downloadBackup();
+                  }}
+                >
+                  <Download /> Download backup
+                </CommandItem>
+                <CommandItem
+                  onSelect={() => {
+                    setCommandsOpen(false);
+                    saveCoastSetting(
+                      effectsPreference,
+                      effects === 'calm' ? 'full' : 'calm',
+                    );
+                  }}
+                >
+                  <Waves />{' '}
+                  {effects === 'calm' ? 'Turn on full effects' : 'Calm effects'}
+                </CommandItem>
               </CommandGroup>
             </CommandList>
           </Command>
@@ -856,6 +988,19 @@ export default function TradingDashboard({
         unoptimized
       />
       <CoastEffects />
+      <CoastMilestones
+        name="backtesting"
+        total={backtestRecords.reduce((sum, { r }) => sum + r, 0)}
+        ready={!backtestsLoading && !loadErrors.backtests}
+      />
+      <CoastMilestones
+        name="live trading"
+        total={liveRecords.reduce(
+          (sum, { r, outcome }) => sum + (outcome === null ? 0 : r),
+          0,
+        )}
+        ready={!tradesLoading && !loadErrors.trades}
+      />
       <Toaster />
     </main>
   );
@@ -1585,21 +1730,22 @@ function Backtesting({
     reward === 2 ? '2' : '3',
   );
   const [backtestDate, setBacktestDate] = useState(manilaToday);
-  const [calendarMonth, setCalendarMonth] = useState(() =>
-    manilaToday().slice(0, 7),
-  );
+  const [pickedMonth, setCalendarMonth] = useState<string | null>(null);
+  const calendarMonth =
+    pickedMonth ??
+    latestMonth(
+      backtests.map((item) => item.backtestDate),
+      manilaToday(),
+    );
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [setup, setSetup] = useState('');
   const [removeExistingImage, setRemoveExistingImage] = useState(false);
-  const [deletingOne, setDeletingOne] = useState(false);
-  const [deleteOneError, setDeleteOneError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<SavedBacktest | null>(null);
   const [deleteAllOpen, setDeleteAllOpen] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
-  const [deleteAllError, setDeleteAllError] = useState('');
   const [historyImagePreview, setHistoryImagePreview] = useState<{
     url: string;
     label: string;
@@ -1622,6 +1768,7 @@ function Backtesting({
     setSaveError('');
     setSaveState('saving');
     try {
+      await settleDeletes();
       const formData = new FormData();
       formData.set(
         'variables',
@@ -1716,61 +1863,54 @@ function Backtesting({
     setBacktestTab('log');
     requestAnimationFrame(() => {
       document.getElementById('backtest-form')?.scrollIntoView({
-        behavior:
-          coastSelected() &&
-          matchMedia('(prefers-reduced-motion: reduce)').matches
-            ? 'instant'
-            : 'smooth',
+        behavior: coastStill() ? 'instant' : 'smooth',
         block: 'start',
       });
     });
   };
   const deleteBacktest = async (origin: ReturnType<typeof coastOrigin>) => {
-    if (!deleteTarget || deletingOne) return;
-    setDeletingOne(true);
-    setDeleteOneError('');
-    try {
-      const response = await fetch(`/api/backtests/${deleteTarget.id}`, {
-        method: 'DELETE',
-      });
-      if (!response.ok) throw new Error('Unable to delete backtest');
-      if (editingId === deleteTarget.id) resetEditor();
-      await coastRowExit(deleteTarget.id);
-      setBacktests((current) =>
-        current.filter((item) => item.id !== deleteTarget.id),
-      );
-      setDeleteTarget(null);
-      coastFeedback('splash', 'Backtest deleted', { origin });
-    } catch {
-      const message = 'Could not delete this backtest. Try again.';
-      setDeleteOneError(message);
-      coastFeedback('error', message);
-    } finally {
-      setDeletingOne(false);
-    }
+    const target = deleteTarget;
+    if (!target) return;
+    setDeleteTarget(null);
+    if (editingId === target.id) resetEditor();
+    await coastRowExit(target.id);
+    coastDelete(
+      'Backtest deleted',
+      'Backtest restored',
+      {
+        ids: [target.id],
+        url: `/api/backtests/${target.id}`,
+        done: () =>
+          setBacktests((current) =>
+            current.filter((item) => item.id !== target.id),
+          ),
+      },
+      origin,
+    );
   };
   const deleteAllBacktests = async (origin: ReturnType<typeof coastOrigin>) => {
     if (deletingAll) return;
     setDeletingAll(true);
-    setDeleteAllError('');
-    try {
-      const response = await fetch(`/api/backtests?timeframe=${timeframe}`, {
-        method: 'DELETE',
-      });
-      if (!response.ok) throw new Error('Unable to delete backtests');
-      resetEditor();
-      setBacktests((current) =>
-        current.filter((item) => item.timeframe !== timeframe),
-      );
-      setDeleteAllOpen(false);
-      coastFeedback('splash', `All ${timeframe} backtests deleted`, { origin });
-    } catch {
-      const message = 'Could not delete the backtest history. Try again.';
-      setDeleteAllError(message);
-      coastFeedback('error', message);
-    } finally {
-      setDeletingAll(false);
-    }
+    // Anything still waiting goes first, so nothing is deleted twice.
+    await settleDeletes();
+    const ids = backtests.map((item) => item.id);
+    setDeletingAll(false);
+    setDeleteAllOpen(false);
+    resetEditor();
+    coastDelete(
+      `All ${timeframe} backtests deleted`,
+      `${ids.length} backtests restored`,
+      {
+        ids,
+        url: `/api/backtests?timeframe=${timeframe}`,
+        done: () =>
+          setBacktests((current) =>
+            current.filter((item) => item.timeframe !== timeframe),
+          ),
+      },
+      origin,
+      15_000,
+    );
   };
 
   const analyticsYears = availableYears(
@@ -2139,7 +2279,6 @@ function Backtesting({
                   size="sm"
                   className="text-destructive"
                   onClick={() => {
-                    setDeleteAllError('');
                     setDeleteAllOpen(true);
                   }}
                 >
@@ -2249,7 +2388,6 @@ function Backtesting({
                                 className="text-destructive"
                                 aria-label={`Delete backtest from ${formatBacktestDate(item.backtestDate)}`}
                                 onClick={() => {
-                                  setDeleteOneError('');
                                   setDeleteTarget(item);
                                 }}
                               >
@@ -2274,27 +2412,21 @@ function Backtesting({
       <AlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
-          if (!open && !deletingOne) setDeleteTarget(null);
+          if (!open) setDeleteTarget(null);
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this backtest?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the {instrument} entry and its chart
-              image. This action cannot be undone.
+              This removes the {instrument} entry and its chart image. You can
+              undo it for a few seconds.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {deleteOneError && (
-            <p role="alert" className="text-sm text-destructive">
-              {deleteOneError}
-            </p>
-          )}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deletingOne}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              disabled={deletingOne}
               onClick={(event) => {
                 event.preventDefault();
                 void deleteBacktest(
@@ -2303,7 +2435,7 @@ function Backtesting({
                 );
               }}
             >
-              {deletingOne ? 'Deleting…' : 'Delete backtest'}
+              Delete backtest
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -2320,14 +2452,11 @@ function Backtesting({
               Delete all {timeframe} backtest history?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes all {backtests.length} saved backtests
-              and their chart screenshots, including entries outside the
-              selected year. This action cannot be undone.
+              This removes all {backtests.length} saved backtests and their
+              chart screenshots, including entries outside the selected year.
+              You can undo it for 15 seconds.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {deleteAllError ? (
-            <p className="text-sm text-destructive">{deleteAllError}</p>
-          ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deletingAll}>Cancel</AlertDialogCancel>
             <AlertDialogAction
@@ -2355,9 +2484,13 @@ function CombinedBacktesting({
 }) {
   const [tab, setTab] = useState<CombinedBacktestTab>('analytics');
   const [range, setRange] = useState<DateRange>(allDates);
-  const [calendarMonth, setCalendarMonth] = useState(() =>
-    manilaToday().slice(0, 7),
-  );
+  const [pickedMonth, setCalendarMonth] = useState<string | null>(null);
+  const calendarMonth =
+    pickedMonth ??
+    latestMonth(
+      backtests.map((item) => item.backtestDate),
+      manilaToday(),
+    );
   const years = availableYears(backtests.map((item) => item.backtestDate));
   const filteredBacktests = backtests.filter((item) =>
     inDateRange(item.backtestDate, range),
@@ -3955,22 +4088,26 @@ function Journal({
   trades,
   loading,
   onChanged,
+  onDeleted,
 }: {
   trades: SavedTrade[];
   loading: boolean;
   onChanged: () => Promise<void>;
+  onDeleted: (id: string) => void;
 }) {
   const [journalTab, setJournalTab] = useState<JournalTab>('analytics');
   const [journalRange, setJournalRange] = useState<DateRange>(allDates);
   const [journalDate, setJournalDate] = useState(londonToday);
-  const [calendarMonth, setCalendarMonth] = useState(() =>
-    londonToday().slice(0, 7),
-  );
+  const [pickedMonth, setCalendarMonth] = useState<string | null>(null);
+  const calendarMonth =
+    pickedMonth ??
+    latestMonth(
+      trades.map((item) => item.tradeDate),
+      londonToday(),
+    );
   const [dialogOpen, setDialogOpen] = useState(false);
   const [completeTarget, setCompleteTarget] = useState<SavedTrade | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedTrade | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
   const analyticsYears = availableYears(trades.map((item) => item.tradeDate));
   const filteredTrades = trades.filter((item) =>
     inDateRange(item.tradeDate, journalRange),
@@ -4030,25 +4167,20 @@ function Journal({
     setDialogOpen(true);
   };
   const deleteTrade = async (origin: ReturnType<typeof coastOrigin>) => {
-    if (!deleteTarget || deleting) return;
-    setDeleting(true);
-    setDeleteError('');
-    try {
-      const response = await fetch(`/api/trades/${deleteTarget.id}`, {
-        method: 'DELETE',
-      });
-      if (!response.ok) throw new Error('Unable to delete trade');
-      await coastRowExit(deleteTarget.id);
-      await onChanged();
-      setDeleteTarget(null);
-      coastFeedback('splash', 'Trade deleted', { origin });
-    } catch {
-      const message = 'Could not delete this trade. Try again.';
-      setDeleteError(message);
-      coastFeedback('error', message);
-    } finally {
-      setDeleting(false);
-    }
+    const target = deleteTarget;
+    if (!target) return;
+    setDeleteTarget(null);
+    await coastRowExit(target.id);
+    coastDelete(
+      'Trade deleted',
+      'Trade restored',
+      {
+        ids: [target.id],
+        url: `/api/trades/${target.id}`,
+        done: () => onDeleted(target.id),
+      },
+      origin,
+    );
   };
   return (
     <>
@@ -4178,7 +4310,6 @@ function Journal({
           onAdd={() => openTrade()}
           onComplete={setCompleteTarget}
           onDelete={(trade) => {
-            setDeleteError('');
             setDeleteTarget(trade);
           }}
         />
@@ -4204,18 +4335,13 @@ function Journal({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this live trade?</AlertDialogTitle>
             <AlertDialogDescription>
-              The trade, note, and chart images will be permanently removed.
+              This removes the trade, its notes and its chart images. You can
+              undo it for a few seconds.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {deleteError && (
-            <p role="alert" className="text-sm text-destructive">
-              {deleteError}
-            </p>
-          )}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              disabled={deleting}
               onClick={(event) => {
                 event.preventDefault();
                 void deleteTrade(
@@ -4224,7 +4350,7 @@ function Journal({
                 );
               }}
             >
-              {deleting ? 'Deleting…' : 'Delete trade'}
+              Delete trade
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -4879,6 +5005,7 @@ function CompleteTradeDialog({
     payload.set('notes', notes);
     if (postImage) payload.set('postImage', postImage);
     try {
+      await settleDeletes();
       const response = await fetch(`/api/trades/${trade.id}`, {
         method: 'PATCH',
         body: payload,
@@ -5092,6 +5219,7 @@ function TradeDialog({
     Object.entries(form).forEach(([key, value]) => payload.set(key, value));
     if (imageFile) payload.set('image', imageFile);
     try {
+      await settleDeletes();
       const response = await fetch('/api/trades', {
         method: 'POST',
         body: payload,

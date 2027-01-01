@@ -34,7 +34,25 @@ This section replaces anything below that disagrees with it.
 
 **Removed at the owner's request:** the wave that washed over the screen on page changes, and the flicker on the selected sidebar item. Do not add them back.
 
-**Open question:** Overview opens on Live trading for the current month. With no live trades, that is an empty bridge.
+## Second follow-up, 2 January 2027: seven additions
+
+On `coast-theme`. Not on `main` until the owner approves it.
+
+| Feature | How it works | Main files |
+| --- | --- | --- |
+| Opens on the latest results | Every calendar opens on the newest month with an entry. Overview ignores a remembered Live trading choice while there are no live trades and backtests exist, until it is picked again during that visit. | `app/trading-dashboard.tsx` (`latestMonth`, `remembered`) |
+| Undo | A delete hides the entry and waits 7 seconds (15 for Delete all) before the request is sent. Undo cancels it, so nothing has to be rebuilt. Saving, signing out and leaving the page send waiting deletes first. A refused delete puts the entry back. | `lib/deferred-delete.ts`, `coastDelete` in `app/coast/feedback.tsx` |
+| Backup | Account menu or search, Download backup. One CSV with every backtest and live trade. Screenshots are listed as Yes or No, not included. It refuses while the journal is loading or a source failed. | `lib/backup.ts` |
+| Install | Web manifest and icons. The account menu shows Install app when the browser offers it, and the Share steps on iPhone and iPad. There is no offline mode. | `app/manifest.ts`, `app/coast/install.ts`, `public/app-icon-*.png` |
+| London sky | Sky, sea, sun, moon, clouds and darkness follow the London clock. An inline script paints the first frame, so there is no flash. The menu also has Always sunset. | `lib/coast-sky.ts`, `app/coast/sky.ts` |
+| Full or Calm effects | Calm draws each scene once and nothing moves by itself. Saved per browser. | `app/coast/settings.tsx`, `coastStill` in `app/coast/clock.ts` |
+| Milestones | Fireworks and a notice the first time a total passes each 50R, for backtesting and live trading separately. Flags mark them on the bridge. Totals already reached before the first visit are not celebrated. | `lib/milestones.ts`, `app/coast/milestones.tsx` |
+
+`coastSkyAt` and `paintCoast` are turned into text for the inline script. Keep them free of imports and outside names.
+
+**Also fixed:** the sun and moon stay round in stretched scenes (`keepRound`), page headings and the sign-in heading have a shade behind the text, and the bridge label on phones has its own background.
+
+**Checked on sample data only:** types, lint, all 20 tests, a production build, undo for one, several, all and live entries, a refused delete, saving and leaving during the wait, the backup contents, install on desktop and the iPhone steps, milestones on save and in Replay, calm mode, reduced motion, eight widths from 360 to 1920, and text contrast at seven times of day on desktop and phone. About 52 to 61 frames per second in headless Chromium. Real phones and Safari are still untested.
 
 ---
 

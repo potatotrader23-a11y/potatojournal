@@ -1,8 +1,16 @@
 'use client';
 
-import { useId, useMemo, useState, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react';
 import { CoastVehicle } from './coast/art';
 import { CoastIcon } from './coast/icons';
+import { keepRound } from './coast/sky';
 import { CoastWaterArt } from './coast/water';
 
 const width = 1000;
@@ -80,6 +88,11 @@ export default function EquityCurve({
   showDrawdown?: boolean;
 }) {
   const waterFill = useId();
+  const plot = useRef<SVGSVGElement>(null);
+  useEffect(
+    () => (plot.current ? keepRound(plot.current, width, height) : undefined),
+    [],
+  );
   const chart = useMemo(() => chartPoints(entries), [entries]);
   const [cursor, setCursor] = useState<number | null>(null);
   const index = Math.min(cursor ?? entries.length, entries.length);
@@ -152,6 +165,7 @@ export default function EquityCurve({
             }}
           />
           <svg
+            ref={plot}
             viewBox={'0 0 ' + width + ' ' + height}
             preserveAspectRatio="none"
             aria-hidden="true"
@@ -164,7 +178,7 @@ export default function EquityCurve({
               </linearGradient>
             </defs>
             <circle
-              className="coast-water-art coast-only"
+              className="coast-water-art coast-plot-sun coast-only"
               cx="225"
               cy="42"
               r="17"

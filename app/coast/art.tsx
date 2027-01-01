@@ -1,6 +1,7 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { CoastLife } from './life';
 import { ships } from './ships';
+import { keepRound } from './sky';
 
 export type CoastVehicleName = keyof typeof ships;
 export type CoastSceneName =
@@ -134,6 +135,11 @@ export function CoastLighthouse() {
 export function CoastScenery({ scene }: { scene: CoastSceneName }) {
   const id = useId();
   const sea = 174;
+  const art = useRef<SVGSVGElement>(null);
+  useEffect(
+    () => (art.current ? keepRound(art.current, 1100, 230) : undefined),
+    [],
+  );
   return (
     <div
       className="coast-scene coast-only"
@@ -141,6 +147,7 @@ export function CoastScenery({ scene }: { scene: CoastSceneName }) {
       aria-hidden="true"
     >
       <svg
+        ref={art}
         className="coast-scene-art"
         viewBox="0 0 1100 230"
         preserveAspectRatio="none"
@@ -148,15 +155,20 @@ export function CoastScenery({ scene }: { scene: CoastSceneName }) {
       >
         <defs>
           <linearGradient id={id + '-sky'} x2="0" y2="1">
-            <stop stopColor="#24105a" />
-            <stop offset=".38" stopColor="#5a1f9e" />
-            <stop offset=".62" stopColor="#b02a9c" />
-            <stop offset=".83" stopColor="#ff5f6d" />
-            <stop offset="1" stopColor="#ffc24a" />
+            <stop style={{ stopColor: 'var(--sky-0)' }} />
+            <stop offset=".38" style={{ stopColor: 'var(--sky-1)' }} />
+            <stop offset=".62" style={{ stopColor: 'var(--sky-2)' }} />
+            <stop offset=".83" style={{ stopColor: 'var(--sky-3)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--sky-4)' }} />
+          </linearGradient>
+          <linearGradient id={id + '-shade'}>
+            <stop stopColor="#170a4a" stopOpacity=".74" />
+            <stop offset=".32" stopColor="#170a4a" stopOpacity=".6" />
+            <stop offset=".62" stopColor="#170a4a" stopOpacity="0" />
           </linearGradient>
           <linearGradient id={id + '-sea'} x2="0" y2="1">
-            <stop stopColor="#18b9bf" />
-            <stop offset=".45" stopColor="#3a49a8" />
+            <stop style={{ stopColor: 'var(--sea-0)' }} />
+            <stop offset=".45" style={{ stopColor: 'var(--sea-1)' }} />
             <stop offset="1" stopColor="#1f1040" />
           </linearGradient>
           <clipPath id={id + '-horizon'}>
@@ -164,10 +176,17 @@ export function CoastScenery({ scene }: { scene: CoastSceneName }) {
           </clipPath>
         </defs>
         <rect width="1100" height={sea} fill={'url(#' + id + '-sky)'} />
+        <rect
+          className="coast-sky-shade"
+          width="1100"
+          height={sea}
+          fill={'url(#' + id + '-shade)'}
+        />
         {scene !== 'library' && (
           <>
             <g clipPath={'url(#' + id + '-horizon)'}>
-              <circle cx="714" cy="178" r="59" fill="#ffe680" />
+              <circle className="coast-sky-sun" cx="714" cy="178" r="59" />
+              <circle className="coast-sky-moon" cx="592" cy="48" r="17" />
             </g>
             <path className="coast-far" d={backdrop.far} fill="#773878" />
             <g className="coast-city">
@@ -231,7 +250,13 @@ export function CoastScenery({ scene }: { scene: CoastSceneName }) {
       </svg>
       {scene === 'library' && (
         <svg className="coast-harbor" viewBox="0 0 1100 174" focusable="false">
-          <circle cx="792" cy="166" r="74" fill="#ffe680" />
+          <clipPath id={id + '-above'}>
+            <rect y="-700" width="1100" height="874" />
+          </clipPath>
+          <g clipPath={'url(#' + id + '-above)'}>
+            <circle className="coast-sky-sun" cx="792" cy="166" r="74" />
+          </g>
+          <circle className="coast-sky-moon" cx="792" cy="-190" r="34" />
           <path className="coast-far" d={harbor.far} fill="#a2387f" />
           <g className="coast-city">
             <path d={harbor.city} fill="#3d2478" />

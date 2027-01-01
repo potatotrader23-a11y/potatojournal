@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type SyntheticEvent } from 'react';
+import { settleDeletes } from '@/lib/deferred-delete';
 import { coastSelected } from './coast/clock';
 import {
   coastFeedback,
@@ -76,6 +77,7 @@ export function CausewayTradeForm({
       form.set('direction', direction);
       form.set('entryMode', closed ? 'closed' : 'open');
       if (coastSelected()) form.delete('setup');
+      await settleDeletes();
       const response = await fetch('/api/trades', {
         method: 'POST',
         body: form,

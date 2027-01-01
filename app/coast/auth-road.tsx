@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { observeCoastFrames } from './clock';
 import { CoastLife } from './life';
+import { keepRound } from './sky';
 
 function perspective(time: number) {
   const n = (v: number) => v.toFixed(1);
@@ -47,6 +48,9 @@ export function CoastAuthRoad({ progress }: { progress: number }) {
     speed.current = progress;
   }, [progress]);
   useEffect(() => {
+    return frame.current ? keepRound(frame.current, 1440, 660) : undefined;
+  }, []);
+  useEffect(() => {
     if (!frame.current) return;
     let travel = 0;
     return observeCoastFrames(frame.current, (_, elapsed, still) => {
@@ -63,15 +67,20 @@ export function CoastAuthRoad({ progress }: { progress: number }) {
       <svg viewBox="0 0 1440 660" preserveAspectRatio="none" focusable="false">
         <defs>
           <linearGradient id={id + '-sky'} x2="0" y2="1">
-            <stop stopColor="#24105a" />
-            <stop offset=".38" stopColor="#5a1f9e" />
-            <stop offset=".62" stopColor="#b02a9c" />
-            <stop offset=".83" stopColor="#ff5f6d" />
-            <stop offset="1" stopColor="#ffc24a" />
+            <stop style={{ stopColor: 'var(--sky-0)' }} />
+            <stop offset=".38" style={{ stopColor: 'var(--sky-1)' }} />
+            <stop offset=".62" style={{ stopColor: 'var(--sky-2)' }} />
+            <stop offset=".83" style={{ stopColor: 'var(--sky-3)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--sky-4)' }} />
+          </linearGradient>
+          <linearGradient id={id + '-shade'}>
+            <stop stopColor="#170a4a" stopOpacity=".72" />
+            <stop offset=".3" stopColor="#170a4a" stopOpacity=".58" />
+            <stop offset=".62" stopColor="#170a4a" stopOpacity="0" />
           </linearGradient>
           <linearGradient id={id + '-sea'} x2="0" y2="1">
-            <stop stopColor="#18b9bf" />
-            <stop offset=".45" stopColor="#3a49a8" />
+            <stop style={{ stopColor: 'var(--sea-0)' }} />
+            <stop offset=".45" style={{ stopColor: 'var(--sea-1)' }} />
             <stop offset="1" stopColor="#1f1040" />
           </linearGradient>
           <linearGradient id={id + '-road'} x2="0" y2="1">
@@ -81,7 +90,14 @@ export function CoastAuthRoad({ progress }: { progress: number }) {
           </linearGradient>
         </defs>
         <rect width="1440" height="380" fill={'url(#' + id + '-sky)'} />
-        <circle cx="720" cy="362" r="112" fill="#ffe27a" />
+        <rect
+          className="coast-sky-shade"
+          width="1440"
+          height="380"
+          fill={'url(#' + id + '-shade)'}
+        />
+        <circle className="coast-sky-sun" cx="720" cy="362" r="112" />
+        <circle className="coast-sky-moon" cx="1010" cy="96" r="38" />
         <path
           d="M0 380V352H60V340H104V356H168V330H206V350H282V322H318V346H380V334H430V356H520V348H560V362H610V380ZM1440 380V346H1392V326H1352V350H1290V312H1254V342H1196V330H1150V354H1070V340H1030V352H960V352H920V366H860V380Z"
           fill="#5a2490"

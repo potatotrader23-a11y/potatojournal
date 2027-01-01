@@ -1,10 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { coastStill } from './clock';
 
-const still = () =>
-  document.hidden ||
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const still = () => document.hidden || coastStill();
 
 /**
  * Counts the first number in a label up to its value. The finished label is

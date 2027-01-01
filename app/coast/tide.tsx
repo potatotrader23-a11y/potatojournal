@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { observeCoastFrames, wakeCoast } from './clock';
 import { drawFish, drawKelp } from './deep';
 import { ships } from './ships';
+import { coastSky } from './sky';
 
 // The sidebar is one tall slice of the coast. The open section's own vehicle waits on the water.
 
@@ -19,6 +20,21 @@ const berths: Record<string, Berth> = {
   'backtesting-combined': { ship: 'ferry', on: 'water' },
   'analytics-overview': { ship: 'lighthouse', on: 'water' },
 };
+
+/** Mixes two hex colours. `amount` is how much of the second one. */
+function blend(first: string, second: string, amount: number) {
+  const part = (color: string, at: number) =>
+    parseInt(color.slice(at, at + 2), 16);
+  return (
+    'rgb(' +
+    [1, 3, 5]
+      .map((at) =>
+        Math.round(part(first, at) * (1 - amount) + part(second, at) * amount),
+      )
+      .join(',') +
+    ')'
+  );
+}
 
 const noise = (seed: number) => {
   const value = Math.sin(seed * 127.1) * 43758.5453;
@@ -262,11 +278,13 @@ export function CoastTide({
         Math.min(height - 116, Math.max(navEnd + 92, height * 0.7)),
       );
       const sky = c.createLinearGradient(0, 0, 0, sea);
+      const now = coastSky();
+      // Kept dark behind the page names, full colour by the water.
       sky.addColorStop(0, '#170a31');
-      sky.addColorStop(0.42, '#251056');
-      sky.addColorStop(0.74, '#4c1c80');
-      sky.addColorStop(0.9, '#9b2d90');
-      sky.addColorStop(1, '#ff6a6d');
+      sky.addColorStop(0.42, blend(now.sky[0], '#170a31', 0.45));
+      sky.addColorStop(0.74, blend(now.sky[1], '#170a31', 0.34));
+      sky.addColorStop(0.9, blend(now.sky[2], '#170a31', 0.12));
+      sky.addColorStop(1, now.sky[3]);
       c.globalAlpha = 1;
       c.fillStyle = sky;
       c.fillRect(0, 0, width, sea);
@@ -275,7 +293,8 @@ export function CoastTide({
         c.globalAlpha =
           (0.25 +
             0.6 * (0.5 + 0.5 * Math.sin(t * (0.8 + noise(i) * 1.5) + i))) *
-          (1 - noise(i + 7) * 0.5);
+          (1 - noise(i + 7) * 0.5) *
+          (0.3 + 0.7 * now.dark);
         c.fillStyle = '#fff6d8';
         c.beginPath();
         c.arc(
@@ -317,15 +336,29 @@ export function CoastTide({
       }
 
       c.globalAlpha = 1;
-      c.fillStyle = '#ffdf83';
+      const disc = small ? 15 : 30;
+      const sunY = sea + 2 + now.lift * (small ? 62 : 104);
+      c.save();
       c.beginPath();
-      c.arc(width * 0.68, sea + 4, small ? 17 : 34, Math.PI, 0);
+      c.rect(0, 0, width, sea);
+      c.clip();
+      c.fillStyle = now.sun;
+      c.beginPath();
+      c.arc(width * 0.68, sunY, disc, 0, TAU);
       c.fill();
+      if (now.moon > 0.02) {
+        c.globalAlpha = now.moon;
+        c.fillStyle = '#f3edff';
+        c.beginPath();
+        c.arc(width * 0.76, sea - (small ? 52 : 92), disc * 0.42, 0, TAU);
+        c.fill();
+      }
+      c.restore();
       drawCity(c, width, sea, small, t);
 
       const water = c.createLinearGradient(0, sea, 0, height);
-      water.addColorStop(0, '#1cb4bb');
-      water.addColorStop(0.2, '#2c62a6');
+      water.addColorStop(0, now.sea[0]);
+      water.addColorStop(0.2, now.sea[1]);
       water.addColorStop(0.55, '#2c2277');
       water.addColorStop(1, '#170a31');
       c.fillStyle = water;
@@ -393,7 +426,7 @@ export function CoastTide({
           i * 2.1,
           i % 2 ? '#1f6b78' : '#2a8a86',
         );
-      for (const f of fish.slice(0, small ? 2 : 4)) {
+      for (const f of still ? [] : fish.slice(0, small ? 2 : 4)) {
         f.x += f.v * elapsed;
         const x = (((f.x % (width + 40)) + width + 40) % (width + 40)) - 20;
         c.globalAlpha = 0.9;
@@ -410,7 +443,7 @@ export function CoastTide({
       }
       c.strokeStyle = '#c8f2fa';
       c.lineWidth = 1;
-      for (const b of bubbles) {
+      for (const b of still ? [] : bubbles) {
         b.y -= (b.v * elapsed) / Math.max(1, deep);
         if (b.y < 0.06) {
           b.y = 1;

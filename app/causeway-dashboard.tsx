@@ -871,6 +871,7 @@ export default function CausewayDashboard({
           replay={replay}
           onReplayEnd={pauseReplay}
           coast={coast}
+          inR={!canUseUsd}
         />
         <div className="causeway-road-footer">
           <span>{fmt(starting)} at the start</span>

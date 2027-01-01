@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { makeLife, type CoastSoundCue } from './engine.mjs';
 import { observeCoastFrames, wakeCoast } from './clock';
+import { coastSky } from './sky';
 
 export function coastCue(cue: CoastSoundCue) {
   if (
@@ -41,7 +42,7 @@ export function CoastLife({
   /** Text on the airship's display. */
   sign?: string;
   /** The day the car is parked on, as fractions of the scene. */
-  spot?: { id: number; x: number; y: number; win: boolean; peak: boolean };
+  spot?: { id: number; x: number; y: number; win: boolean; cheer: 0 | 1 | 2 };
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef({ progress, loss, sign, spot });
@@ -107,9 +108,11 @@ export function CoastLife({
       wet = still
         ? desiredWet
         : wet + (desiredWet - wet) * Math.min(1, elapsed * 3);
+      const sky = coastSky();
+      const desiredNight = Math.min(1, sky.dark + next.progress * sky.drive);
       night = still
-        ? next.progress
-        : night + (next.progress - night) * Math.min(1, elapsed * 4);
+        ? desiredNight
+        : night + (desiredNight - night) * Math.min(1, elapsed * 4);
       depth = still
         ? 0
         : depth + (targetDepth - depth) * Math.min(1, elapsed * 6);
@@ -136,18 +139,22 @@ export function CoastLife({
       life.sign = next.sign;
       if (next.spot && next.spot.id !== parked) {
         parked = next.spot.id;
-        if (!still && next.spot.win && seconds - cheered > 0.34) {
+        if (
+          !still &&
+          (next.spot.cheer === 2 || (next.spot.win && seconds - cheered > 0.34))
+        ) {
           cheered = seconds;
           life.cheer(
             next.spot.x * width,
             above + next.spot.y * (height - above),
-            next.spot.peak,
+            next.spot.cheer,
           );
         }
       }
       if (!still) life.step(elapsed);
       life.draw(context, still ? 2 : seconds, {
         night: night * 0.86,
+        cloud: sky.cloud,
         wet,
         dt: still ? 0 : elapsed,
         storm: !still && next.loss <= -2,

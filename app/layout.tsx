@@ -1,5 +1,7 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Archivo, Geist, Geist_Mono } from 'next/font/google';
+import { coastSkyAt, paintCoast } from '@/lib/coast-sky';
+import { CoastClock } from './coast/settings';
 import './workspace.css';
 import './workspace-themes.css';
 import './workspace-design.css';
@@ -30,9 +32,22 @@ export const metadata: Metadata = {
     'An advanced trading journal for deliberate, data-driven performance.',
   icons: {
     icon: '/potatojournal-logo.png',
-    apple: '/potatojournal-logo.png',
+    apple: '/apple-touch-icon.png',
+  },
+  appleWebApp: {
+    capable: true,
+    title: 'Potato Journal',
+    statusBarStyle: 'black',
   },
 };
+
+export const viewport: Viewport = { themeColor: '#170a31' };
+
+// Runs while the page is still loading, so the first thing drawn is already the
+// right sky. It also keeps the browser's install offer until someone asks for it.
+const beforePaint =
+  `(${paintCoast.toString()})(${coastSkyAt.toString()});` +
+  `addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.coastInstall=e;dispatchEvent(new Event('coast-install'))});`;
 
 export default function RootLayout({
   children,
@@ -40,10 +55,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" data-theme="gta-6">
+    <html
+      lang="en"
+      className="dark"
+      data-theme="gta-6"
+      data-effects="full"
+      suppressHydrationWarning
+    >
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${archivo.variable} antialiased`}
       >
+        <script dangerouslySetInnerHTML={{ __html: beforePaint }} />
+        <CoastClock />
         {children}
       </body>
     </html>

@@ -273,10 +273,10 @@ export function makeLife() {
         c: r() < 0.6 ? '#ffe27a' : '#2ee6c5',
       });
     }
-    if (!big || L.shells.length > 2) return;
-    for (let i = 0; i < 3; i++)
+    if (!big || (big < 2 && L.shells.length > 2)) return;
+    for (let i = 0; i < (big > 1 ? 8 : 3); i++)
       L.shells.push({
-        in: i * 0.32,
+        in: i * (big > 1 ? 0.2 : 0.32),
         x: L.w * (0.34 + r() * 0.5),
         y: L.sea,
         to: L.sea * (0.2 + r() * 0.26),
@@ -446,7 +446,7 @@ export function makeLife() {
       }
     for (const k of L.clouds) {
       c.globalAlpha = k.a * (1 - wet * 0.85);
-      c.fillStyle = '#ffc4e0';
+      c.fillStyle = o.cloud || '#ffc4e0';
       c.beginPath();
       for (const e of k.e) {
         c.moveTo(k.x + (e[0] + e[2]) * k.s, k.y + e[1]);
@@ -939,6 +939,36 @@ export function makeFx() {
         });
       }
     }
+    if (kind === 'milestone') {
+      const s = Math.min(1, w / 900);
+      for (let i = 0; i < 13; i++)
+        F.q.push({
+          d: i * 0.19,
+          f: () => boom(w * (0.1 + r() * 0.8), h * (0.12 + r() * 0.42)),
+        });
+      for (let i = 0; i < 90 * s + 30; i++)
+        F.p.push({
+          x: r() * w,
+          y: -20 - r() * h * 0.5,
+          vx: r() * 60 - 30,
+          vy: 90 + r() * 120,
+          l: 3.6 + r(),
+          m: 4,
+          c: COL[i % 5],
+          g: 26,
+          s: 2.2 + r() * 2.4,
+        });
+      F.text.push({
+        x: w / 2,
+        y: h * 0.42,
+        t: label,
+        l: 3.2,
+        up: true,
+        c: '#ffe27a',
+        size: Math.min(150, w * 0.2),
+      });
+      return;
+    }
     if (kind === 'undo')
       for (let i = 0; i < 34; i++) {
         const a = r() * TAU,
@@ -1006,11 +1036,12 @@ export function makeFx() {
     F.text = F.text.filter((t) => {
       t.l -= dt;
       if (t.l <= 0) return false;
-      t.y += (t.up ? -46 : 30) * dt;
+      t.y += (t.size ? -7 : t.up ? -46 : 30) * dt;
       c.globalAlpha = Math.min(1, t.l * 1.5);
-      c.font = "800 44px Archivo, 'Helvetica Neue', Arial, sans-serif";
+      const grow = t.size ? Math.min(1, (3.2 - t.l) / 0.3) : 1;
+      c.font = `800 ${Math.round((t.size || 44) * (0.6 + 0.4 * grow))}px Archivo, 'Helvetica Neue', Arial, sans-serif`;
       c.textAlign = 'center';
-      c.lineWidth = 8;
+      c.lineWidth = t.size ? 18 : 8;
       c.strokeStyle = '#1b0a38';
       c.lineJoin = 'round';
       c.strokeText(t.t, t.x, t.y);
@@ -1246,6 +1277,14 @@ export function makeSound() {
       [0.16, 0.24, 0.34].forEach((d, i) =>
         tone(700 + i * 190, 1100 + i * 220, d, 0.07, 0.06),
       );
+    },
+    milestone: () => {
+      [392, 523, 659, 784, 1047, 1319, 1568].forEach((f, i) =>
+        tone(f, f, i * 0.11, 0.9, 0.13, 'triangle'),
+      );
+      [1047, 1319, 1568].forEach((f) => tone(f, f, 0.9, 1.5, 0.08, 'triangle'));
+      for (let i = 0; i < 9; i++)
+        hiss('bandpass', 1900, 280, 0.2 + i * 0.22, 0.55, 0.2);
     },
     undo: () => {
       tone(262, 784, 0, 0.26, 0.11, 'triangle');
