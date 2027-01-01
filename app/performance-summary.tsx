@@ -1,4 +1,5 @@
 import type { performanceStats } from '@/lib/journal-analytics';
+import { CoastCount } from './coast/motion';
 
 export default function PerformanceSummary({
   stats,
@@ -30,13 +31,15 @@ export default function PerformanceSummary({
     <div>
       <p className="overview-net-label">Net R</p>
       <p className="overview-net">
-        {stats === null ? '—' : formatR(stats.net)}
+        <CoastCount>{stats === null ? '—' : formatR(stats.net)}</CoastCount>
       </p>
       <dl className="overview-metrics" data-count={metrics.length}>
         {metrics.map(({ label, value }) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{value}</dd>
+            <dd>
+              <CoastCount>{value}</CoastCount>
+            </dd>
           </div>
         ))}
       </dl>

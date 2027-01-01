@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { CoastLife } from './coast/life';
 
@@ -297,6 +297,21 @@ export default function CausewayRoad({
     );
   }, '');
 
+  const peak =
+    current > 0 &&
+    values[current] === Math.max(...values.slice(0, current + 1)) &&
+    values[current] > values[current - 1];
+  const spot = useMemo(
+    () => ({
+      id: current,
+      x: point.x / width,
+      y: point.y / height,
+      win: (day?.result ?? 0) > 0,
+      peak,
+    }),
+    [current, point.x, point.y, day?.result, peak],
+  );
+
   const spansYears =
     days[0]?.date.slice(0, 4) !== days.at(-1)?.date.slice(0, 4);
 
@@ -323,7 +338,10 @@ export default function CausewayRoad({
       const cancel = observeCoastFrames(roadRef.current, (_, dt, still) => {
         elapsed += dt;
 
-        const progress = still ? 1 : Math.min(1, elapsed / 1.25);
+        // Long enough to watch the drive, capped so All time stays brisk.
+        const progress = still
+          ? 1
+          : Math.min(1, elapsed / Math.min(6, 2.2 + stop * 0.07));
 
         setCursor(Math.round(progress * stop));
 
@@ -372,14 +390,6 @@ export default function CausewayRoad({
     if (coast && replay) onReplayEnd();
   }
 
-  const rain = Array.from({ length: 192 }, (_, i) => {
-    const x = (i * 181) % 1480;
-
-    const y = (i * 233) % 540;
-
-    return 'M' + x + ' ' + (y - 80) + 'l-6 16';
-  }).join('');
-
   return (
     <section ref={roadRef} className="causeway-road" aria-label="Equity bridge">
       <svg
@@ -394,6 +404,11 @@ export default function CausewayRoad({
             <stop stopColor="#3acac5" stopOpacity=".89" />
             <stop offset="1" stopColor="#20113b" stopOpacity="0" />
           </linearGradient>
+          {coast && (
+            <clipPath id={reflectionId + '-driven'}>
+              <rect x="0" y="-200" width={point.x} height={height + 200} />
+            </clipPath>
+          )}
           {coast && (
             <linearGradient id={reflectionId + '-dusk'} x2="0" y2="1">
               <stop stopColor="#170a31" stopOpacity="0" />
@@ -520,6 +535,19 @@ export default function CausewayRoad({
 
           strokeLinecap="round"
         />
+        {coast && stop > 0 && (
+          <g
+            className="coast-trail"
+            data-tone={point.y <= points[0].y ? 'up' : 'down'}
+            clipPath={'url(#' + reflectionId + '-driven)'}
+            fill="none"
+            strokeLinecap="round"
+          >
+            <path d={road} strokeWidth={stop > 80 ? 11 : 16} opacity=".16" />
+            <path d={road} strokeWidth={stop > 80 ? 5 : 8} opacity=".34" />
+            <path d={road} strokeWidth={stop > 80 ? 2.2 : 3} />
+          </g>
+        )}
         {stop > 0 &&
           points
 
@@ -546,24 +574,32 @@ export default function CausewayRoad({
                 ),
             )}
         <g className={coast ? 'coast-front' : undefined}>
-          <Palm x={1374} y={286} scale={1.15} />
-          <Palm x={44} y={355} scale={0.55} />
+          {!coast && (
+            <>
+              <Palm x={1374} y={286} scale={1.15} />
+              <Palm x={44} y={355} scale={0.55} />
+            </>
+          )}
         </g>
         {stop > 0 && <Car x={point.x} y={point.y} />}
-        {coast && (
-          <path
-            className="coast-rain"
-            d={rain}
-            stroke="#d9ecff"
-            strokeWidth="1.5"
-          />
-        )}
       </svg>
+      {coast && (
+        <div className="coast-palms" aria-hidden="true">
+          {[1, 2].map((id) => (
+            <svg key={id} viewBox="-62 -62 144 192" data-palm={id}>
+              <Palm x={0} y={0} scale={1} />
+            </svg>
+          ))}
+        </div>
+      )}
       {coast && (
         <CoastLife
           horizon={horizon / height}
           progress={stop ? current / stop : 0.25}
           loss={day?.weatherR ?? 0}
+          bleed
+          sign={stop ? format(day?.total ?? starting) : ''}
+          spot={spot}
         />
       )}
       {coast && stop > 0 && (
@@ -635,6 +671,8 @@ export default function CausewayRoad({
           />
           <div
             className="causeway-road-tooltip"
+
+            data-near-top={point.y / height < 0.27}
 
             style={{
               left:

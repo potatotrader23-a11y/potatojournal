@@ -1,6 +1,6 @@
 'use client';
 
-import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
+import { type SyntheticEvent, useRef, useState } from 'react';
 import Image from 'next/image';
 import { PotatoBrand } from '../app-library';
 import { CoastAuthRoad } from '../coast/auth-road';
@@ -9,11 +9,6 @@ import { coastCue } from '../coast/life';
 import { SignInRoad } from '../causeway-road';
 import { ArrowRight, Check, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import {
-  applyWorkspaceTheme,
-  resolveWorkspaceTheme,
-  workspaceThemeKey,
-} from '@/lib/workspace-theme';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,13 +66,6 @@ export function LoginForm({
   const copy = formCopy[mode];
   const isResetRequest = mode === 'reset-password';
   const isPasswordUpdate = mode === 'update-password';
-  useEffect(() => {
-    try {
-      applyWorkspaceTheme(
-        resolveWorkspaceTheme(localStorage.getItem(workspaceThemeKey)),
-      );
-    } catch {}
-  }, []);
 
   const changeMode = (next: Mode) => {
     setMode(next);

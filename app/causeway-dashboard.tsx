@@ -24,10 +24,10 @@ import {
   type DateRange,
 } from '@/lib/journal-analytics';
 import CausewayRoad from './causeway-road';
+import { CoastCount, useCoastReveal } from './coast/motion';
 import { CoastIcon } from './coast/icons';
 import { CoastVehicle } from './coast/art';
 import { CoastWeather } from './coast/weather';
-import { useCoastWater } from './coast/water';
 import {
   Dialog,
   DialogContent,
@@ -132,13 +132,18 @@ function PerformanceBand({
       <div className="causeway-stat">
         <header>
           <span>Trades won</span>
-          <strong>{closed.length ? Math.round(ratio * 100) + '%' : '—'}</strong>
+          <strong>
+            <CoastCount>
+              {closed.length ? Math.round(ratio * 100) + '%' : '—'}
+            </CoastCount>
+          </strong>
         </header>
         <div className="causeway-ticks" aria-hidden="true">
           {Array.from({ length: 32 }, (_, i) => (
             <i
               key={i}
               data-tone={i < Math.round(32 * ratio) ? 'positive' : 'neutral'}
+              style={{ ['--i' as string]: i }}
             />
           ))}
         </div>
@@ -152,11 +157,13 @@ function PerformanceBand({
         <header>
           <span>Profit factor</span>
           <strong>
-            {factor.profitFactor === null
-              ? '—'
-              : Number.isFinite(factor.profitFactor)
-                ? factor.profitFactor.toFixed(2)
-                : '∞'}
+            <CoastCount>
+              {factor.profitFactor === null
+                ? '—'
+                : Number.isFinite(factor.profitFactor)
+                  ? factor.profitFactor.toFixed(2)
+                  : '∞'}
+            </CoastCount>
           </strong>
         </header>
         <div className="causeway-factor" aria-hidden="true">
@@ -180,12 +187,18 @@ function PerformanceBand({
         <header>
           <span>Green days</span>
           <strong>
-            {breakdown.length ? wonDays + ' of ' + breakdown.length : '—'}
+            <CoastCount>
+              {breakdown.length ? wonDays + ' of ' + breakdown.length : '—'}
+            </CoastCount>
           </strong>
         </header>
         <div className="causeway-days" aria-hidden="true">
-          {signs.map(({ date, result }) => (
-            <i key={date} data-tone={tone(result)} />
+          {signs.map(({ date, result }, i) => (
+            <i
+              key={date}
+              data-tone={tone(result)}
+              style={{ ['--i' as string]: i }}
+            />
           ))}
         </div>
         <small>
@@ -210,6 +223,16 @@ function PerformanceBand({
               fill="none"
               strokeWidth="8"
               strokeDasharray={Math.min(100, riskFraction * 100) + ' 100'}
+              className="coast-gauge-fill"
+            />
+            <path
+              className="coast-needle coast-only"
+              d="M47.500 53L50 17L52.500 53Z"
+              fill="#fff4ee"
+              style={{
+                ['--turn' as string]:
+                  Math.min(1, Math.max(0, riskFraction)) * 180 - 90 + 'deg',
+              }}
             />
             <circle cx="50" cy="53" r="3.5" fill="#fff1d9" />
           </svg>
@@ -288,7 +311,11 @@ function Comparison({
     ),
   );
   return (
-    <section className="causeway-section" id="causeway-backtests">
+    <section
+      className="causeway-section"
+      id="causeway-backtests"
+      data-coast-reveal=""
+    >
       <div className="causeway-heading">
         <div>
           <h2>Live vs. backtests</h2>
@@ -374,8 +401,6 @@ function CausewayCalendar({
   unit: 'r' | 'usd';
   onPick: (record: CausewayRecord) => void;
 }) {
-  const weather = useRef<HTMLElement>(null);
-  useCoastWater(weather);
   const [month, setMonth] = useState(anchor.slice(0, 7));
   const [selected, setSelected] = useState<string | null>(null);
   const date = dayDate(month + '-01');
@@ -415,7 +440,11 @@ function CausewayCalendar({
     setSelected(null);
   }
   return (
-    <section ref={weather} className="causeway-section" id="causeway-calendar">
+    <section
+      className="causeway-section"
+      id="causeway-calendar"
+      data-coast-reveal=""
+    >
       <div className="causeway-heading">
         <div>
           <h2>{monthName.format(date)}, day by day</h2>
@@ -612,6 +641,8 @@ export default function CausewayDashboard({
   const [filter, setFilter] = useState<TradeFilter>('All');
   const [selected, setSelected] = useState<string | null>(null);
   const [replay, setReplay] = useState(0);
+  const page = useRef<HTMLDivElement>(null);
+  useCoastReveal(page);
   const pauseReplay = useCallback(() => setReplay(0), []);
   const [balance, setBalance] = useState(initialBalance);
   const [editingBalance, setEditingBalance] = useState(false);
@@ -770,10 +801,10 @@ export default function CausewayDashboard({
   }
 
   return (
-    <div className="causeway-dashboard">
+    <div className="causeway-dashboard" ref={page}>
       <section className="causeway-hero">
         <div className="causeway-hero-copy">
-          <h1>{title}</h1>
+          <h1>{coast ? <CoastCount>{title}</CoastCount> : title}</h1>
           <p>
             {loading || failed
               ? 'GBPUSD · London session'
@@ -896,6 +927,7 @@ export default function CausewayDashboard({
           </div>
         </div>
         <PerformanceBand
+          key={sourceKey + period + range.from + range.to}
           records={chartRecords}
           breakdown={breakdown}
           live={live}
@@ -906,7 +938,11 @@ export default function CausewayDashboard({
         />
       </div>
       <div className="causeway-content">
-        <section id="causeway-trades" className="causeway-section">
+        <section
+          id="causeway-trades"
+          className="causeway-section"
+          data-coast-reveal=""
+        >
           <div className="causeway-heading">
             <div>
               <h2>{live ? 'Latest trades' : 'Latest backtests'}</h2>
@@ -964,10 +1000,25 @@ export default function CausewayDashboard({
                               setSetupError('');
                             }}
                           >
+                            <span
+                              className="coast-row-ship coast-only"
+                              data-timeframe={trade.timeframe}
+                              aria-hidden="true"
+                            >
+                              <CoastIcon
+                                name={
+                                  trade.timeframe === '5m'
+                                    ? '5m backtest'
+                                    : '15m backtest'
+                                }
+                              />
+                            </span>
                             <strong>
                               {trade.setup ??
                                 (live
-                                  ? 'Untagged trade'
+                                  ? coast
+                                    ? trade.timeframe + ' live trade'
+                                    : 'Untagged trade'
                                   : trade.timeframe + ' backtest')}
                             </strong>
                             <small>

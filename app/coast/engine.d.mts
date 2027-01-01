@@ -1,6 +1,8 @@
 type Life = {
   ptr: { x: number; y: number } | null;
   road?: boolean;
+  sign: string;
+  cheer(x: number, y: number, big: boolean): void;
   onGull: (() => void) | null;
   onSplash: (() => void) | null;
   size(width: number, height: number, sea: number, sunX: number): void;
@@ -35,7 +37,7 @@ export function makeLife(): Life;
 export function makeFx(): {
   busy(): number | boolean;
   play(
-    kind: 'win' | 'loss' | 'splash',
+    kind: 'win' | 'loss' | 'splash' | 'tap',
     x: number,
     y: number,
     label: string,

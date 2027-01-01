@@ -13,18 +13,25 @@ import {
 import Image from 'next/image';
 import CausewayDashboard from './causeway-dashboard';
 import { CoastIcon, type CoastIconName } from './coast/icons';
-import { CoastScenery, type CoastSceneName } from './coast/art';
+import {
+  CoastLineVehicle,
+  CoastScenery,
+  type CoastSceneName,
+} from './coast/art';
 import { CoastWeather } from './coast/weather';
 import { CoastUploadPreview } from './coast/upload';
 import { coastSelected } from './coast/clock';
 import { coastCue } from './coast/life';
 import { CoastSound } from './coast/sound';
+import { CoastDeep } from './coast/deep';
+import { CoastTide } from './coast/tide';
 import {
   CoastEffects,
   coastFeedback,
   coastMutationId,
   coastOrigin,
   coastRowExit,
+  coastRowOrigin,
   coastSubmitOrigin,
 } from './coast/feedback';
 import {
@@ -32,7 +39,6 @@ import {
   CoastHeatmapStreet,
   CoastSurfboard,
 } from './coast/research-art';
-import { useCoastWater } from './coast/water';
 import {
   AppLibrary,
   AppPreview,
@@ -60,6 +66,7 @@ import {
   Tooltip as ChartTooltip,
   XAxis,
   YAxis,
+  ReferenceDot,
   ReferenceLine,
 } from 'recharts';
 import {
@@ -81,7 +88,6 @@ import {
   PanelLeftOpen,
   Search,
   MoreHorizontal,
-  Palette,
   Pencil,
   Plus,
   ShieldCheck,
@@ -91,13 +97,6 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import {
-  applyWorkspaceTheme,
-  resolveWorkspaceTheme,
-  workspaceThemeKey,
-  workspaceThemes,
-  type WorkspaceTheme,
-} from '@/lib/workspace-theme';
 import { backtestReward, type BacktestTimeframe } from '@/lib/backtests';
 import {
   allDates,
@@ -133,11 +132,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -366,8 +360,6 @@ export default function TradingDashboard({
   const [backtestsLoading, setBacktestsLoading] = useState(true);
   const [trades, setTrades] = useState<SavedTrade[]>([]);
   const [tradesLoading, setTradesLoading] = useState(true);
-  const [themePreference, setTheme] = useWorkspacePreference(workspaceThemeKey);
-  const theme = resolveWorkspaceTheme(themePreference);
   const [menuOpen, setMenuOpen] = useState(false);
   const [railPreference, setRailPreference] =
     useWorkspacePreference('potato-sidebar');
@@ -431,9 +423,6 @@ export default function TradingDashboard({
       window.removeEventListener('hashchange', syncView);
     };
   }, []);
-  useEffect(() => {
-    applyWorkspaceTheme(theme);
-  }, [theme]);
   useEffect(() => {
     let canceled = false;
     const handleError = (key: 'backtests' | 'trades', error: unknown) => {
@@ -608,26 +597,6 @@ export default function TradingDashboard({
             <DropdownMenuTrigger
               render={
                 <Button
-                  variant="ghost"
-                  size="icon-lg"
-                  aria-label="Theme"
-                  title="Theme"
-                />
-              }
-            >
-              <CoastIcon
-                name="Theme"
-                fallback={<Palette aria-hidden="true" />}
-              />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <ThemeOptions theme={theme} onValueChange={setTheme} />
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
                   variant="outline"
                   size="sm"
                   aria-label="Account menu"
@@ -647,14 +616,6 @@ export default function TradingDashboard({
                 <DropdownMenuLabel className="max-w-52 truncate">
                   {userEmail}
                 </DropdownMenuLabel>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    <Palette className="size-4" aria-hidden="true" /> Theme
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <ThemeOptions theme={theme} onValueChange={setTheme} />
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
                 <DropdownMenuItem onClick={signOut}>
                   <LogOut /> Sign out
                 </DropdownMenuItem>
@@ -729,6 +690,7 @@ export default function TradingDashboard({
               </Button>
             </div>
           )}
+          {activeSection && <CoastDeep />}
           <div key={view} className="potato-page min-w-0">
             <div className="coast-page-wave coast-only" aria-hidden="true" />
             {view === 'apps' && <AppLibrary onOpen={openApp} />}
@@ -738,7 +700,7 @@ export default function TradingDashboard({
             {causeway && (
               <CausewayDashboard
                 userEmail={userEmail}
-                coast={theme === 'gta-6'}
+                coast
                 trades={liveRecords}
                 backtests={backtestRecords}
                 source={source}
@@ -868,20 +830,6 @@ export default function TradingDashboard({
                   <Plus /> Add trade
                 </CommandItem>
               </CommandGroup>
-              <CommandGroup heading="Themes">
-                {workspaceThemes.map(({ id, label }) => (
-                  <CommandItem
-                    key={id}
-                    value={label + ' theme'}
-                    onSelect={() => {
-                      setTheme(id);
-                      setCommandsOpen(false);
-                    }}
-                  >
-                    <Palette aria-hidden="true" /> {label} theme
-                  </CommandItem>
-                ))}
-              </CommandGroup>
             </CommandList>
           </Command>
         </DialogContent>
@@ -910,37 +858,6 @@ export default function TradingDashboard({
       <CoastEffects />
       <Toaster />
     </main>
-  );
-}
-
-function ThemeOptions({
-  theme,
-  onValueChange,
-}: {
-  theme: WorkspaceTheme;
-  onValueChange: (value: string) => void;
-}) {
-  return (
-    <DropdownMenuRadioGroup
-      value={theme}
-      onValueChange={onValueChange}
-      aria-label="Themes"
-    >
-      {workspaceThemes.map(({ id, label }) => (
-        <DropdownMenuRadioItem
-          key={id}
-          value={id}
-          className="min-h-9 gap-2 px-2.5"
-        >
-          <span
-            aria-hidden="true"
-            className="theme-swatch"
-            data-theme-preview={id}
-          />
-          {label}
-        </DropdownMenuRadioItem>
-      ))}
-    </DropdownMenuRadioGroup>
   );
 }
 
@@ -1027,6 +944,7 @@ function DesktopSidebar({
       className="potato-rail hidden shrink-0 flex-col border-r border-border bg-sidebar p-3 transition-[width] duration-150 lg:flex motion-reduce:transition-none"
       style={{ width: collapsed ? 72 : 224 }}
     >
+      <CoastTide view={view} compact={collapsed} />
       <div className="flex h-12 items-center gap-2.5 px-1">
         <Logo />
         {!collapsed && (
@@ -2379,7 +2297,10 @@ function Backtesting({
               disabled={deletingOne}
               onClick={(event) => {
                 event.preventDefault();
-                void deleteBacktest(coastOrigin(event.currentTarget));
+                void deleteBacktest(
+                  coastRowOrigin(deleteTarget?.id) ??
+                    coastOrigin(event.currentTarget),
+                );
               }}
             >
               {deletingOne ? 'Deleting…' : 'Delete backtest'}
@@ -2740,6 +2661,21 @@ function StrategyComparison({ entries }: { entries: SavedBacktest[] }) {
                       />
                     ),
                 )}
+                {comparisonLines.map(
+                  ({ key }) =>
+                    visible[key] &&
+                    points.length > 1 && (
+                      <ReferenceDot
+                        key={key + '-vehicle'}
+                        x={points[points.length - 1].entry}
+                        y={points[points.length - 1][key]}
+                        ifOverflow="visible"
+                        shape={({ cx, cy }: { cx?: number; cy?: number }) => (
+                          <CoastLineVehicle series={key} x={cx} y={cy} />
+                        )}
+                      />
+                    ),
+                )}
               </ResearchLineChart>
             </ResponsiveContainer>
           </div>
@@ -3049,7 +2985,7 @@ function BacktestWeekdayAnalytics({
                   rate={day.winRate}
                   breakeven={requiredWinRate}
                 />
-                <div className="mt-4">
+                <div className="coast-weekday-rate mt-4">
                   <div className="flex justify-between text-[10px] text-muted-foreground">
                     <span>Win rate</span>
                     <span>
@@ -3205,8 +3141,6 @@ function BacktestMonthlyHeatmap({
   backtests: SavedBacktest[];
   onMonthSelect: (month: string) => void;
 }) {
-  const street = useRef<HTMLDivElement>(null);
-  useCoastWater(street);
   const years = [
     ...new Set(backtests.map((item) => item.backtestDate.slice(0, 4))),
   ].sort((a, b) => b.localeCompare(a));
@@ -3294,19 +3228,31 @@ function BacktestMonthlyHeatmap({
           </div>
           <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm bg-rose-500/60" /> Loss
+              <span
+                className="size-2.5 rounded-sm bg-rose-500/60"
+                data-heat-key="loss"
+              />{' '}
+              Loss
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm bg-muted" /> No trades
+              <span
+                className="size-2.5 rounded-sm bg-muted"
+                data-heat-key="empty"
+              />{' '}
+              No trades
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm bg-profit/60" /> Profit
+              <span
+                className="size-2.5 rounded-sm bg-profit/60"
+                data-heat-key="win"
+              />{' '}
+              Profit
             </span>
           </div>
         </div>
         {activeMonths.length ? (
           <div className="coast-heat-scroll mt-5 overflow-x-auto pb-2">
-            <div className="coast-heat-building min-w-[880px]" ref={street}>
+            <div className="coast-heat-building min-w-[880px]">
               <div className="grid grid-cols-[64px_repeat(12,minmax(58px,1fr))] gap-1.5">
                 <div />
                 {shortMonthNames.map((month) => (
@@ -3614,8 +3560,6 @@ function BacktestCalendar({
   mode?: 'backtest' | 'live' | 'combined';
   instrument?: SavedBacktest['instrument'];
 }) {
-  const weather = useRef<HTMLElement>(null);
-  useCoastWater(weather);
   const currentMonth = (mode === 'live' ? londonToday() : manilaToday()).slice(
     0,
     7,
@@ -3681,10 +3625,7 @@ function BacktestCalendar({
   );
 
   return (
-    <section
-      ref={weather}
-      className="surface coast-calendar mb-5 overflow-hidden p-4 sm:p-6"
-    >
+    <section className="surface coast-calendar mb-5 overflow-hidden p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -4275,7 +4216,10 @@ function Journal({
               disabled={deleting}
               onClick={(event) => {
                 event.preventDefault();
-                void deleteTrade(coastOrigin(event.currentTarget));
+                void deleteTrade(
+                  coastRowOrigin(deleteTarget?.id) ??
+                    coastOrigin(event.currentTarget),
+                );
               }}
             >
               {deleting ? 'Deleting…' : 'Delete trade'}

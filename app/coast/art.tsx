@@ -88,8 +88,35 @@ function skyline(width: number, sea: number, from: number) {
 }
 
 const backdrop = skyline(1100, 174, 0.33);
-const harbor = skyline(1100, 174, 0.12);
+const harbor = skyline(1100, 174, 0);
 const foam = 'M-60 191' + 'q12 -7 24 0t24 0'.repeat(26);
+
+const lineVehicles = {
+  five: 'boat',
+  fifteen: 'sail',
+  combined: 'ferry',
+} as const;
+
+export function CoastLineVehicle({
+  series,
+  x,
+  y,
+}: {
+  series: keyof typeof lineVehicles;
+  x?: number;
+  y?: number;
+}) {
+  if (x === undefined || y === undefined) return null;
+  return (
+    <g
+      className="coast-line-vehicle coast-only"
+      transform={`translate(${x - 9} ${y - 5}) scale(.36)`}
+      aria-hidden="true"
+    >
+      <CoastVehicle name={lineVehicles[series]} />
+    </g>
+  );
+}
 
 export function CoastLighthouse() {
   return (
@@ -107,7 +134,6 @@ export function CoastLighthouse() {
 export function CoastScenery({ scene }: { scene: CoastSceneName }) {
   const id = useId();
   const sea = 174;
-  const city = scene === 'library' ? harbor : backdrop;
   return (
     <div
       className="coast-scene coast-only"
@@ -138,19 +164,18 @@ export function CoastScenery({ scene }: { scene: CoastSceneName }) {
           </clipPath>
         </defs>
         <rect width="1100" height={sea} fill={'url(#' + id + '-sky)'} />
-        <g clipPath={'url(#' + id + '-horizon)'}>
-          <circle
-            cx={scene === 'library' ? 792 : 714}
-            cy="178"
-            r="59"
-            fill="#ffe680"
-          />
-        </g>
-        <path className="coast-far" d={city.far} fill="#773878" />
-        <g className="coast-city">
-          <path d={city.city} fill="#3d2478" />
-          <path d={city.windows} fill="#f3b98e" opacity=".6" />
-        </g>
+        {scene !== 'library' && (
+          <>
+            <g clipPath={'url(#' + id + '-horizon)'}>
+              <circle cx="714" cy="178" r="59" fill="#ffe680" />
+            </g>
+            <path className="coast-far" d={backdrop.far} fill="#773878" />
+            <g className="coast-city">
+              <path d={backdrop.city} fill="#3d2478" />
+              <path d={backdrop.windows} fill="#f3b98e" opacity=".6" />
+            </g>
+          </>
+        )}
         <rect y={sea} width="1100" height="56" fill={'url(#' + id + '-sea)'} />
         {scene !== 'library' && (
           <>
@@ -204,6 +229,16 @@ export function CoastScenery({ scene }: { scene: CoastSceneName }) {
           </>
         )}
       </svg>
+      {scene === 'library' && (
+        <svg className="coast-harbor" viewBox="0 0 1100 174" focusable="false">
+          <circle cx="792" cy="166" r="74" fill="#ffe680" />
+          <path className="coast-far" d={harbor.far} fill="#a2387f" />
+          <g className="coast-city">
+            <path d={harbor.city} fill="#3d2478" />
+            <path d={harbor.windows} fill="#f3b98e" opacity=".6" />
+          </g>
+        </svg>
+      )}
       <CoastLife horizon={174 / 230} sun={scene === 'library' ? 0.72 : 0.65} />
     </div>
   );

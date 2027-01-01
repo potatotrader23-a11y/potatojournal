@@ -1,39 +1,3 @@
-'use client';
-
-import { useEffect, type RefObject } from 'react';
-import { observeCoastFrames } from './clock';
-
-export function useCoastWater(ref: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    let travel = 0;
-    const stop = observeCoastFrames(element, (_time, elapsed, still) => {
-      travel = (travel + elapsed * 22) % 480;
-      element.style.setProperty(
-        '--coast-orbit',
-        (still ? 0 : (travel * 360) / 192) + 'deg',
-      );
-      element.style.setProperty(
-        '--coast-drop',
-        (still ? 0 : travel % 14) + 'px',
-      );
-      element.style.setProperty('--coast-swim', (still ? 0 : travel) + 'px');
-      element.style.setProperty(
-        '--coast-wave',
-        (still ? 0 : travel % 48) + 'px',
-      );
-    });
-    return () => {
-      stop();
-      element.style.removeProperty('--coast-swim');
-      element.style.removeProperty('--coast-orbit');
-      element.style.removeProperty('--coast-drop');
-      element.style.removeProperty('--coast-wave');
-    };
-  }, [ref]);
-}
-
 const waves = 'M-48 0' + 'q12 -5 24 0t24 0'.repeat(24);
 const fish = 'M0 0c6 -7 16 -7 22 0c-6 7 -16 7 -22 0l-8 -5v10Z';
 

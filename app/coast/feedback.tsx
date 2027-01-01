@@ -6,7 +6,7 @@ import { coastSelected, observeCoastFrames } from './clock';
 import { makeFx } from './engine.mjs';
 import { coastCue } from './life';
 
-type EffectKind = 'save' | 'win' | 'loss' | 'splash' | 'error';
+type EffectKind = 'save' | 'win' | 'loss' | 'splash' | 'error' | 'tap';
 type Origin = { x: number; y: number };
 type Effect = {
   kind: EffectKind;
@@ -39,7 +39,7 @@ export async function coastMutationId(response: Response) {
 }
 
 export function coastFeedback(
-  kind: EffectKind,
+  kind: Exclude<EffectKind, 'tap'>,
   title: string,
   detail: Omit<Effect, 'kind'> = {},
 ) {
@@ -56,6 +56,14 @@ function findRow(id: string) {
   return document.querySelector<HTMLElement>(
     '[data-coast-row="' + CSS.escape(id) + '"]',
   );
+}
+
+/** Centre of an entry's row when it is on screen, so effects land on it. */
+export function coastRowOrigin(id: string | undefined): Origin | undefined {
+  const origin = id ? coastOrigin(findRow(id)) : undefined;
+  return origin && origin.y > 70 && origin.y < window.innerHeight
+    ? origin
+    : undefined;
 }
 
 export async function coastRowExit(id: string) {
@@ -107,9 +115,9 @@ export function CoastEffects() {
       const { kind, origin, label, rowId } = (event as CustomEvent<Effect>)
         .detail;
       const bounds = target.getBoundingClientRect();
-      if (['win', 'loss', 'splash'].includes(kind)) {
+      if (['win', 'loss', 'splash', 'tap'].includes(kind)) {
         fx.play(
-          kind as 'win' | 'loss' | 'splash',
+          kind as 'win' | 'loss' | 'splash' | 'tap',
           origin?.x ?? bounds.width / 2,
           origin?.y ?? bounds.height / 2,
           label ?? '',
@@ -158,9 +166,30 @@ export function CoastEffects() {
     observer.observe(document.documentElement, {
       attributeFilter: ['data-theme'],
     });
+    // A drop of water wherever a control is pressed.
+    function ripple(event: PointerEvent) {
+      if (
+        event.button ||
+        !(event.target instanceof Element) ||
+        !event.target.closest(
+          'button:not(:disabled), a[href], label:has(input[type="radio"]), [role="menuitem"]',
+        )
+      )
+        return;
+      document.dispatchEvent(
+        new CustomEvent<Effect>('coast-effect', {
+          detail: {
+            kind: 'tap',
+            origin: { x: event.clientX, y: event.clientY },
+          },
+        }),
+      );
+    }
     document.addEventListener('coast-effect', launch);
     document.addEventListener('visibilitychange', suspend);
+    document.addEventListener('pointerdown', ripple, { passive: true });
     return () => {
+      document.removeEventListener('pointerdown', ripple);
       stop();
       observer.disconnect();
       document.removeEventListener('coast-effect', launch);

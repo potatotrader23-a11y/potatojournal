@@ -1,5 +1,7 @@
 # Coast theme acceptance checklist
 
+> Updated 1 January 2027: Coast is the only theme, so items about Dark, Light and Space no longer apply. See the follow-up section in [HANDOFF.md](HANDOFF.md).
+
 The original inventory preceded implementation. A checkmark records verification in Chromium, the isolated API fixture, or the automated tests. The checks used desktop and phone viewport sizes and never wrote to the production account.
 
 ## Shell and navigation (06–08, 10–12, 39–41)

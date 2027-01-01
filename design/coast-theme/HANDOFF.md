@@ -1,5 +1,40 @@
 # Coast theme developer handoff
 
+## Follow-up pass, 1 January 2027
+
+This section replaces anything below that disagrees with it.
+
+**Coast is now the only theme.** The Theme menu, the account submenu, the search commands, the Space palette and `lib/workspace-theme.ts` are gone. `app/layout.tsx` sets `data-theme="gta-6"` on the server, so there is no flash of another palette, and an old saved choice is ignored. The `data-theme` selectors stay, so a second theme could be added later. The five Setup names no longer appear on any screen. Their definitions in `lib/causeway.ts` and the database check are untouched.
+
+**New files**
+
+| File | What it does |
+| --- | --- |
+| `app/coast/deep.tsx` | The sea below the shoreline, drawn behind every journal page: light rays, fish that avoid the pointer, a manta ray or turtle, jellyfish further down, and a reef at the end of the page. |
+| `app/coast/tide.tsx` | The sidebar scene. `berths` maps each page to the vehicle that waits on the water. |
+| `app/coast/motion.tsx` | `CoastCount` counts a number up to its value. `useCoastReveal` marks sections as they scroll into view. |
+
+**Changed**
+
+- Rain is drawn in `engine.mjs` in three depths with wind, ripples, curtains, mist and storm cloud. A −1R day is rain. From −2R it is a storm with forked lightning at least 4.8 seconds apart. Saving a loss plays a full-page version.
+- The bridge has an airship showing the running total, waterfront traffic, a lit trail behind the car, sparks on winning days and fireworks at new equity highs. Replay runs for 2 to 6 seconds depending on the number of days.
+- Each icon has its own movement on hover, on focus and while its page is open. See the end of `coast.css`.
+- The weekday chart, app skyline, key figures, latest entries and comparison chart are closer to the mockup.
+
+**Fixed**
+
+- Winning bars in Trade history were lavender because the style looked for `win` and the component emits `profit`.
+- The heatmap legend did not match the colours of the months.
+- The selected source on Analytics overview was clipped.
+- On phones, the bridge label was cut off and Delete was off screen in History.
+- `useCoastWater` was removed. Its loops are CSS animations now, which costs less and no longer jumps.
+
+**Checked on sample data only:** types, lint for `app`, `lib` and `tests`, all 12 tests, a production build, add, close, edit and delete in the browser, 390px without sideways scroll, and no movement with reduced motion. About 60 frames per second in headless Chromium. Real phones and Safari are still untested.
+
+**Open question:** Overview opens on Live trading for the current month. With no live trades, that is an empty bridge.
+
+---
+
 Reviewed branch `coast-theme` at `b31b864` before this handoff. The feature branch starts from `bb7d5cc`, the existing Potato OS journal. The Coast experience is selected through **GTA 6** in the current theme menu. The branch is for review and remains unmerged. Only this branch is excluded from automatic Git deployments in [vercel.json][vercel], and Vercel production tracks `main`.
 
 The source of acceptance is [CHECKLIST.md](CHECKLIST.md). The supplied brief is [PROMPT.md](PROMPT.md), with 44 files in [screenshots](screenshots/) and the original prototype and sound/animation code in [source](source/).

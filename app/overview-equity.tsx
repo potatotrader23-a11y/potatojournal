@@ -1,9 +1,9 @@
 'use client';
 
-import { useId, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useId, useMemo, useState, type PointerEvent } from 'react';
 import { CoastVehicle } from './coast/art';
 import { CoastIcon } from './coast/icons';
-import { CoastWaterArt, useCoastWater } from './coast/water';
+import { CoastWaterArt } from './coast/water';
 
 const width = 1000;
 const height = 300;
@@ -79,8 +79,6 @@ export default function EquityCurve({
   title?: string;
   showDrawdown?: boolean;
 }) {
-  const water = useRef<HTMLDivElement>(null);
-  useCoastWater(water);
   const waterFill = useId();
   const chart = useMemo(() => chartPoints(entries), [entries]);
   const [cursor, setCursor] = useState<number | null>(null);
@@ -124,7 +122,6 @@ export default function EquityCurve({
         </div>
         <div
           className="overview-plot-interaction"
-          ref={water}
           style={{
             ['--coast-water-fill' as string]: 'url(#' + waterFill + ')',
           }}
@@ -172,6 +169,13 @@ export default function EquityCurve({
               cy="42"
               r="17"
               fill="#ffe480"
+            />
+            <rect
+              className="coast-water-art coast-only"
+              y={chart.y(0)}
+              width={width}
+              height={Math.max(0, height - chart.y(0))}
+              fill="#22397f"
             />
             {chart.ticks.map((tick) => (
               <line
@@ -299,8 +303,6 @@ function DrawdownPlot({
 }: {
   points: { x: number; drawdown: number }[];
 }) {
-  const water = useRef<HTMLElement>(null);
-  useCoastWater(water);
   const deepest = points.reduce((max, point) =>
     point.drawdown > max.drawdown ? point : max,
   );
@@ -320,7 +322,6 @@ function DrawdownPlot({
   return (
     <figure
       className="coast-depth-chart"
-      ref={water}
       aria-label="Distance below the previous equity peak over time"
     >
       <svg

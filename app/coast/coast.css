@@ -90,6 +90,48 @@ html[data-theme='gta-6'] {
     border-color: var(--foreground);
   }
 
+  & .overview-sources {
+    gap: 6px;
+  }
+
+  & .overview-sources button {
+    min-height: 39px;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-size: 13px;
+    color: var(--foreground);
+  }
+
+  & .overview-sources button[aria-pressed='true']::after {
+    display: none;
+  }
+
+  & .causeway-switches button[aria-pressed='true'] {
+    background: var(--foreground);
+    border-color: var(--foreground);
+    color: var(--coast-deep);
+  }
+
+  & .workspace-drawdown .coast-icon {
+    display: inline-block;
+    width: 1.25em;
+    height: 1.25em;
+    margin: 0 4px 0 2px;
+  }
+
+  & .coast-line-vehicle {
+    display: inline;
+  }
+
+  & [data-slot='command-input']:focus-visible {
+    outline: none;
+  }
+
+  & [data-slot='command-input-wrapper'] > div:focus-within {
+    border-color: var(--coast-highlight);
+  }
+
   & .workspace-tab[aria-pressed='true'] .workspace-tab-count {
     color: inherit;
   }
@@ -204,6 +246,16 @@ html[data-theme='gta-6'] {
   & .coast-city {
     transform: translateX(calc(var(--coast-depth, 0px) * 0.75));
   }
+
+  & .coast-harbor {
+    position: absolute;
+    bottom: calc(100% * 56 / 230);
+    left: 50%;
+    width: max(100%, 620px);
+    height: auto;
+    translate: -50% 0;
+    overflow: hidden;
+  }
 }
 html[data-theme='gta-6'] {
   & .causeway-hero {
@@ -234,8 +286,34 @@ html[data-theme='gta-6'] {
     overflow: visible;
   }
 
+  & .causeway-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      #0c0423,
+      #1a0a3ff2 28%,
+      #34165ecc 52%,
+      #6b2a7a80 70%,
+      #2a1b5c99 84%,
+      #120930
+    );
+    opacity: calc(var(--coast-wet, 0) * 0.92);
+    pointer-events: none;
+  }
+
+  & .causeway-road {
+    overflow: visible;
+  }
+
   & .causeway-road .coast-life {
     z-index: 1;
+  }
+
+  & .causeway-road .coast-life[data-bleed] {
+    top: auto;
+    bottom: 0;
+    height: calc(100% + clamp(75px, 8vw, 133px));
   }
 
   & .causeway-road-input {
@@ -253,15 +331,11 @@ html[data-theme='gta-6'] {
 
   & .coast-sunset-sun {
     transform: translateY(calc(var(--coast-night, 0.25) * 34px - 17px));
+    opacity: calc(1 - var(--coast-wet, 0) * 0.62);
   }
 
   & .coast-front {
     transform: translateX(var(--coast-depth, 0px));
-  }
-
-  & .coast-rain {
-    opacity: calc(var(--coast-wet, 0) * 0.58);
-    transform: translateY(var(--coast-rain, 0px));
   }
 
   & .coast-bridge-range {
@@ -278,8 +352,7 @@ html[data-theme='gta-6'] {
   }
 
   & .causeway-band-wrap {
-    background: var(--coast-deep);
-    border-bottom: 1px solid var(--coast-line);
+    background: none;
   }
 
   & .causeway-inspector,
@@ -323,6 +396,55 @@ html[data-theme='gta-6'] {
   html[data-theme='gta-6'] .causeway-hero-copy h1 {
     max-width: 14ch;
     font-size: clamp(32px, 8vw, 45px);
+  }
+
+  html[data-theme='gta-6'] .causeway-road .coast-life[data-bleed] {
+    height: calc(100% + 192px);
+  }
+
+  html[data-theme='gta-6'] .causeway-road-tooltip[data-near-top='true'] {
+    transform: translate(-50%, 24px);
+  }
+
+  html[data-theme='gta-6'] .history-table {
+    --history-date-width: 6.5rem;
+    min-width: 0;
+  }
+
+  html[data-theme='gta-6'] .history-table :is(th, td) {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+
+  html[data-theme='gta-6'] .history-table .history-result {
+    width: 3.75rem;
+  }
+
+  html[data-theme='gta-6'] .history-table thead th:last-child {
+    width: 5.5rem;
+  }
+
+  /* Icons only, so Delete stays on screen. The label is still read aloud. */
+  html[data-theme='gta-6'] .history-table td:last-child [data-slot='button'] {
+    min-width: 34px;
+    padding-inline: 6px;
+    font-size: 0;
+  }
+
+  html[data-theme='gta-6'] .result-choice {
+    justify-items: start;
+    align-items: start;
+    padding-inline-start: 14px;
+    text-align: start;
+  }
+
+  html[data-theme='gta-6'] .result-choice-win,
+  html[data-theme='gta-6'] .result-choice-win:hover,
+  html[data-theme='gta-6'] .result-choice-win.is-active {
+    background:
+      linear-gradient(transparent 0 68%, #18b9bf 68%),
+      radial-gradient(circle at 76% 67%, #ffe27a 0 27px, transparent 28px),
+      linear-gradient(#ff8360, #ffa45e 68%);
   }
 }
 html[data-theme='gta-6'] {
@@ -413,14 +535,6 @@ html[data-theme='gta-6'] {
     display: block;
   }
 
-  & .coast-water-wave {
-    translate: calc(-1 * var(--coast-wave, 0px)) 0;
-  }
-
-  & .coast-swimmer {
-    translate: var(--coast-swim, 0px) 0;
-  }
-
   & .coast-depth-chart {
     position: relative;
     background: #211652;
@@ -449,7 +563,7 @@ html[data-theme='gta-6'] {
     background: linear-gradient(var(--card) 50%, #183674 50%);
   }
 
-  & .overview-strip-bar[data-result='win'] span {
+  & .overview-strip-bar[data-result='profit'] span {
     background:
       radial-gradient(circle at 2px 2px, #176c7d 1px, transparent 1.2px) 0 0 /
         5px 5px,
@@ -500,13 +614,8 @@ html[data-theme='gta-6'] {
     height: 100%;
   }
 
-  & [data-weather='sun'] .coast-icon {
-    rotate: var(--coast-orbit, 0deg);
-  }
-
   & [data-weather='rain'] {
     color: #e6d9fd;
-    translate: 0 calc(var(--coast-drop, 0px) / 7);
   }
 
   & .coast-calendar .calendar-day,
@@ -563,35 +672,118 @@ html[data-theme='gta-6'] {
 html[data-theme='gta-6'] {
   & .coast-weekday-grid {
     position: relative;
-    padding: 12px 12px 26px;
-    background: linear-gradient(#38226a 0 62%, #ffd198 62%);
-    border-radius: 12px;
+    gap: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    background: #ffc98a;
+    container-type: inline-size;
   }
 
   & .coast-weekday-grid > article {
-    background: var(--card);
-    border-color: var(--border);
-    padding: 12px;
-    border-radius: 9px;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 0 0;
+    border: 0;
+    border-radius: 0;
+    background: linear-gradient(#2a1266, #3b1a80 62%);
   }
 
-  & .coast-weekday-grid > article .coast-weekday-dunes {
-    gap: 4px 8px;
+  & .coast-weekday-grid > article > div:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 2px;
+    padding-inline: 10px;
+    text-align: center;
+  }
+
+  & .coast-weekday-grid > article > div:first-child > div {
+    display: contents;
+  }
+
+  & .coast-weekday-grid > article h3 {
+    font-size: 16px;
+  }
+
+  & .coast-weekday-grid > article > div:first-child > span {
+    grid-row: 2;
+    font-size: 21px;
+    font-weight: 720;
+  }
+
+  & .coast-weekday-grid > article > div:first-child p {
+    font-size: 12px;
   }
 
   & .coast-surfboard {
     display: block;
-    width: 83px;
-    max-width: 100%;
-    height: 115px;
-    margin: 10px auto 2px;
+    width: 122px;
+    max-width: 82%;
+    height: 190px;
+    margin: auto auto -7px;
+    padding-top: 8px;
+    transform-origin: 50% 96%;
+  }
+
+  & :is(.coast-weekday-rate, .coast-weekday-dunes) {
+    position: relative;
+    margin: 0;
+    padding-inline: 16px;
+    background: #ffc98a;
+    color: #2a1038;
+  }
+
+  & .coast-weekday-rate {
+    padding-top: 13px;
+  }
+
+  & .coast-weekday-rate::before {
+    content: '';
+    position: absolute;
+    inset: -11px 0 auto;
+    height: 12px;
+    background: #ffc98a;
+    clip-path: polygon(0 100%, 50% 0, 100% 100%);
+  }
+
+  & .coast-weekday-rate > div:last-child {
+    display: none;
+  }
+
+  & .coast-weekday-rate > div:first-child,
+  & .coast-weekday-dunes > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    padding: 4px 0;
+    border-radius: 0;
+    background: none;
+    color: #2a1038;
+    font-size: 13px;
+  }
+
+  & .coast-weekday-rate span:last-child,
+  & .coast-weekday-dunes p + p {
+    font-weight: 680;
+  }
+
+  & .coast-weekday-dunes {
+    display: block;
+    padding-bottom: 38px;
+  }
+
+  & .coast-weekday-dunes p {
+    margin: 0;
+    color: inherit;
+    font-size: 13px;
   }
 
   & .coast-crab {
     display: block;
     position: absolute;
-    bottom: 1px;
-    left: 14px;
+    bottom: 5px;
+    left: 12px;
     height: 24px;
     width: 41px;
   }
@@ -638,13 +830,26 @@ html[data-theme='gta-6'] {
 
   & .coast-heat-street {
     display: block;
-    width: 100%;
+    width: calc(100% + 24px);
     height: 55px;
-    margin-top: 12px;
+    margin: 14px -12px 0;
   }
 
-  & .coast-street-cars {
-    translate: calc(var(--coast-swim, 0px) * 1.55) 0;
+  & [data-heat-key='win'] {
+    background: linear-gradient(90deg, #ae8131, #ffd973);
+  }
+
+  & [data-heat-key='loss'] {
+    background: linear-gradient(90deg, #64303f, #a24332);
+  }
+
+  & [data-heat-key='empty'] {
+    background: #26184a;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  & .coast-heat-building button {
+    border-bottom: 3px solid #7a5bc4;
   }
 }
 .coast-legacy-setup {
@@ -707,7 +912,10 @@ html[data-theme='gta-6'] {
   & .result-choice-win:hover,
   & .result-choice-win.is-active {
     color: #24103f;
-    background: linear-gradient(#ff9065 0 71%, #18b9bf 71%);
+    background:
+      linear-gradient(transparent 0 68%, #18b9bf 68%),
+      radial-gradient(circle at 80% 66%, #ffe27a 0 39px, transparent 40px),
+      linear-gradient(#ff8360, #ffa45e 68%);
   }
 
   & .result-choice-loss,
@@ -739,7 +947,25 @@ html[data-theme='gta-6'] {
   }
 
   & .result-choice-win .coast-result-art {
-    color: #ffe79a;
+    inset: auto 0 9px auto;
+    width: 40%;
+    height: 22px;
+    background:
+      linear-gradient(#ffe79a, #ffe79a) 50% 0 / 62px 2px,
+      linear-gradient(#ffe79a, #ffe79a) 54% 9px / 42px 2px,
+      linear-gradient(#ffe79a, #ffe79a) 47% 18px / 26px 2px;
+    background-repeat: no-repeat;
+  }
+
+  & .result-choice-win .coast-result-art .coast-icon {
+    display: none;
+  }
+
+  & .result-choice-loss .coast-result-art {
+    inset: 50% 20% auto auto;
+    width: clamp(46px, 22%, 84px);
+    height: auto;
+    translate: 50% -50%;
   }
 
   & .result-choice-loss .coast-result-art .coast-icon-fill {
@@ -1058,5 +1284,971 @@ html[data-theme='gta-6']
     ) {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme='gta-6'] .coast-surfboard {
+    animation: coast-sway 5s ease-in-out infinite alternate;
+  }
+
+  html[data-theme='gta-6'] article:nth-child(even) > .coast-surfboard {
+    animation-delay: -2.6s;
+    animation-duration: 6.2s;
+  }
+
+  html[data-theme='gta-6'] .coast-crab {
+    animation: coast-crab-walk 46s linear infinite alternate;
+  }
+
+  @keyframes coast-sway {
+    from {
+      rotate: -1.6deg;
+    }
+    to {
+      rotate: 1.6deg;
+    }
+  }
+
+  @keyframes coast-crab-walk {
+    to {
+      translate: calc(100cqw - 66px) 0;
+    }
+  }
+}
+
+html[data-theme='gta-6'] {
+  & .coast-calendar .calendar-day[data-coast-result='loss'],
+  & .causeway-calendar button[data-tone='negative'],
+  & .result-choice-loss {
+    isolation: isolate;
+    overflow: clip;
+  }
+
+  & .coast-calendar .calendar-day[data-coast-result='loss']::before,
+  & .causeway-calendar button[data-tone='negative']::before,
+  & .result-choice-loss::before {
+    content: '';
+    display: block;
+    position: absolute;
+    z-index: -1;
+    inset: -180px -44px 0 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='60' fill='none' stroke='%23dce9ff' stroke-linecap='round'%3E%3Cpath d='M9 4l-3 12M31 20l-3.500 14M20 38l-2.500 10' stroke-width='1.300' opacity='.62'/%3E%3Cpath d='M40 2l-2 7M15 21l-2 7M37 45l-2 7M4 42l-2 8M25 4l-2 6' opacity='.36'/%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+
+  & .coast-calendar .calendar-day[data-coast-result='loss'],
+  & .causeway-calendar button[data-tone='negative'] {
+    background:
+      linear-gradient(#170a31b8, transparent 58%),
+      color-mix(in srgb, #ff7a45 43%, var(--coast-deep)) !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme='gta-6'] {
+    & .coast-calendar .calendar-day[data-coast-result='loss']::before,
+    & .causeway-calendar button[data-tone='negative']::before,
+    & .result-choice-loss::before {
+      animation: coast-cell-rain 2.7s linear infinite;
+      will-change: translate;
+    }
+  }
+
+  @keyframes coast-cell-rain {
+    to {
+      translate: -44px 180px;
+    }
+  }
+}
+
+/* The dive: a canvas behind everything under the shoreline. */
+.coast-deep,
+.coast-tide {
+  display: none;
+}
+
+html[data-theme='gta-6'] {
+  & #workspace-content:has(> .coast-deep) {
+    position: relative;
+    isolation: isolate;
+    padding-bottom: 0;
+    background: linear-gradient(#1f1040, #1b0d3a 60%, #130829);
+  }
+
+  & #workspace-content > .coast-deep {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  & .coast-deep > canvas {
+    display: block;
+    position: sticky;
+    top: var(--potato-bar-height);
+    width: 100%;
+    height: calc(100dvh - var(--potato-bar-height));
+  }
+
+  & #workspace-content:has(> .coast-deep) > .potato-page {
+    padding-bottom: 150px;
+  }
+
+  /* Sections are separated by a moving waterline. */
+  & .causeway-section {
+    position: relative;
+    border-bottom: 0;
+  }
+
+  & .causeway-section + .causeway-section {
+    overflow-x: clip;
+  }
+
+  & .causeway-section + .causeway-section::before {
+    content: '';
+    position: absolute;
+    inset: 0 -48px auto 0;
+    height: 9px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='9' fill='none' stroke='%2318b9bf' stroke-width='1.600'%3E%3Cpath d='M-12 4.500q6 -4.500 12 0t12 0t12 0t12 0t12 0t12 0'/%3E%3C/svg%3E")
+      repeat-x;
+    opacity: 0.55;
+  }
+}
+
+/* Plain text panels get water dark enough to read over passing fish. */
+html[data-theme='gta-6'] {
+  & .workspace-shell .surface {
+    border-radius: 14px;
+    background-color: #1a0c38e0;
+  }
+
+  & .workspace-shell .history-table {
+    background: #1d0e40;
+  }
+}
+
+/* Sidebar */
+html[data-theme='gta-6'] {
+  & .potato-rail {
+    isolation: isolate;
+    overflow-x: clip;
+    border-color: #4a2b86;
+  }
+
+  & .coast-tide {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  & .potato-rail [data-workspace-nav] .potato-nav-group {
+    color: #e6d6ff;
+  }
+
+  & [data-workspace-nav] button {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    color: #f4e9ff;
+    transition:
+      color 160ms,
+      padding 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  & [data-workspace-nav] button:hover {
+    background: none;
+    color: #fff;
+  }
+
+  & [data-workspace-nav='expanded'] button:hover {
+    padding-inline-start: 17px;
+  }
+
+  /* Headlights sweep across on hover. */
+  & [data-workspace-nav] button::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      100deg,
+      #ff4f9800,
+      #ff4f9866 38%,
+      #ffd98a70 58%,
+      #ffd98a00 74%
+    );
+    translate: -105% 0;
+    transition: translate 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  & [data-workspace-nav] button:hover::before,
+  & [data-workspace-nav] button:focus-visible::before {
+    translate: 0 0;
+  }
+
+  /* The open page is a lit neon sign. */
+  & [data-workspace-nav] button[aria-current='page'] {
+    overflow: visible;
+    background: linear-gradient(100deg, #ff4f98, #ff7f7a 62%, #ffb45e);
+    color: #1b0a38;
+    box-shadow:
+      0 0 0 1px #ffc3de,
+      0 0 16px #ff4f98a8,
+      0 7px 34px #ff4f9870,
+      inset 0 1px 0 #ffffff80;
+  }
+
+  & [data-workspace-nav] button[aria-current='page']::before {
+    translate: 0 0;
+    background: linear-gradient(
+        105deg,
+        transparent 38%,
+        #ffffff85 50%,
+        transparent 62%
+      )
+      no-repeat 180% 0 / 55% 100%;
+  }
+
+  & [data-workspace-nav] .coast-icon {
+    width: 25px;
+    height: 25px;
+    filter: drop-shadow(0 0 5px #ff9bd06b);
+  }
+
+  & [data-workspace-nav] button[aria-current='page'] .coast-icon {
+    filter: none;
+  }
+
+  & .potato-rail > :last-child [data-slot='button'] {
+    color: #fff4ee;
+    background: #170a3199;
+  }
+
+  & .potato-rail > :last-child [data-slot='button']:hover {
+    background: #3d2478d9;
+  }
+
+  & .potato-rail .workspace-brand-mark {
+    filter: drop-shadow(0 0 9px #6fa8ff8c);
+  }
+}
+
+/* Bridge */
+html[data-theme='gta-6'] {
+  & .coast-trail {
+    stroke: #2ee6c5;
+  }
+
+  & .coast-trail[data-tone='down'] {
+    stroke: #ff8a5c;
+  }
+
+  & .coast-palms > svg {
+    position: absolute;
+    display: block;
+    height: auto;
+    overflow: visible;
+    transform-origin: 46% 96%;
+    pointer-events: none;
+  }
+
+  & .coast-palms > [data-palm='1'] {
+    width: clamp(92px, 12.4%, 178px);
+    right: -2.2%;
+    bottom: 9%;
+  }
+
+  & .coast-palms > [data-palm='2'] {
+    width: clamp(46px, 5.6%, 84px);
+    left: 0.4%;
+    bottom: 8%;
+  }
+}
+
+/* Key figures and panels */
+html[data-theme='gta-6'] {
+  & .causeway-stat,
+  & .causeway-gauge-stat {
+    position: relative;
+    padding: 15px 16px;
+    border: 1px solid #5a3a93;
+    border-radius: 14px;
+    background: #24124ce0;
+  }
+
+  & :is(.causeway-inspector, .causeway-compare, .causeway-calendar-wrap) {
+    position: relative;
+    border: 1px solid #5a3a93;
+  }
+
+  &
+    :is(
+      .causeway-stat,
+      .causeway-gauge-stat,
+      .causeway-inspector,
+      .causeway-compare,
+      .causeway-calendar-wrap
+    )::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: radial-gradient(
+      230px circle at var(--glow-x, 50%) var(--glow-y, 50%),
+      #ff6bab38,
+      #7f5bff1f 45%,
+      transparent 72%
+    );
+    opacity: 0;
+    transition: opacity 260ms;
+    pointer-events: none;
+  }
+
+  &
+    :is(
+      .causeway-stat,
+      .causeway-gauge-stat,
+      .causeway-inspector,
+      .causeway-compare,
+      .causeway-calendar-wrap
+    ):hover::after {
+    opacity: 1;
+  }
+
+  & .causeway-stat strong span {
+    color: inherit;
+    font-size: inherit;
+  }
+
+  & .causeway-ticks > i[data-tone='positive'] {
+    background: linear-gradient(#a5fff0, #2ee6c5 45%, #15a79f);
+    border-radius: 2px;
+    box-shadow: 0 0 7px #2ee6c566;
+  }
+
+  & .causeway-ticks > i[data-tone='neutral'] {
+    background: #5b3f93;
+    border-radius: 2px;
+  }
+
+  & .causeway-factor i {
+    position: relative;
+    overflow: hidden;
+  }
+
+  & .causeway-gauge-stat svg {
+    overflow: visible;
+  }
+
+  & .coast-needle {
+    display: inline;
+    transform-origin: 50px 53px;
+    rotate: var(--turn);
+  }
+
+  & .coast-row-ship {
+    display: grid;
+    place-items: center;
+    float: inline-start;
+    width: 36px;
+    height: 36px;
+    margin-inline-end: 11px;
+    border-radius: 50%;
+    background: #43256f;
+    box-shadow: inset 0 0 0 1px #8a5cc8;
+    transition: background-color 180ms;
+  }
+
+  & .coast-row-ship[data-timeframe='15m'] {
+    background: #4b2c5e;
+    box-shadow: inset 0 0 0 1px #b98a4d;
+  }
+
+  & .coast-row-ship .coast-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  & .causeway-trade-table tbody tr {
+    background-color: #24124cc9;
+    transition: background-color 160ms;
+  }
+
+  & .causeway-trade-table tbody tr:hover {
+    background-color: #3d2478;
+    background-image: radial-gradient(
+      300px circle at var(--glow-x, 20%) 50%,
+      #ff6bab30,
+      transparent
+    );
+  }
+
+  & .causeway-trade-table tbody tr:hover .coast-row-ship {
+    background: #ff4f98;
+  }
+
+  & .causeway-trade-table tbody tr:hover .coast-icon-fill {
+    fill: #fff4ee;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme='gta-6'] {
+    & .causeway-section + .causeway-section::before {
+      animation: coast-waterline 3.4s linear infinite;
+    }
+
+    & [data-workspace-nav] button[aria-current='page'] {
+      animation: coast-neon 620ms steps(1) both;
+    }
+
+    & [data-workspace-nav] button[aria-current='page']::before {
+      animation: coast-shine 5.5s ease-in-out 0.7s infinite;
+    }
+
+    & .coast-palms > svg {
+      animation: coast-palm 5.6s ease-in-out infinite alternate;
+    }
+
+    & .coast-palms > [data-palm='2'] {
+      animation-duration: 4.3s;
+      animation-delay: -2s;
+    }
+
+    & .coast-city g:nth-child(9n + 3) rect:nth-child(3n) {
+      animation: coast-window 9s steps(1) infinite;
+    }
+
+    & .coast-city g:nth-child(11n + 5) rect:nth-child(2n) {
+      animation: coast-window 13s steps(1) -5s infinite;
+    }
+
+    & .coast-water-wave {
+      animation: coast-wave 2.4s linear infinite;
+    }
+
+    & .coast-swimmer {
+      animation: coast-swim 52s linear -18s infinite;
+    }
+
+    & .coast-street-cars {
+      animation: coast-street 15s linear infinite;
+    }
+
+    & [data-weather='sun'] .coast-icon {
+      animation: coast-orbit 18s linear infinite;
+    }
+
+    & [data-weather='rain'] {
+      animation: coast-drip 1.1s ease-in-out infinite alternate;
+    }
+
+    & .causeway-ticks > i[data-tone='positive'] {
+      animation: coast-light 340ms ease-out calc(var(--i) * 26ms) both;
+    }
+
+    & .causeway-days > i {
+      animation: coast-drop-in 420ms cubic-bezier(0.3, 1.5, 0.5, 1)
+        calc(var(--i) * 28ms) both;
+    }
+
+    & .causeway-factor i {
+      transform-origin: 0 50%;
+      animation: coast-fill 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    & .causeway-factor i::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        100deg,
+        transparent 30%,
+        #ffffffa6 50%,
+        transparent 70%
+      );
+      translate: -110% 0;
+      animation: coast-glint 4.6s ease-in-out 1.1s infinite;
+    }
+
+    & .coast-gauge-fill {
+      animation: coast-gauge 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    & .coast-needle {
+      animation: coast-needle 1.25s cubic-bezier(0.3, 1.5, 0.45, 1) both;
+    }
+
+    /* Artwork arrives when its section does. */
+    & [data-coast-reveal='wait'] .coast-lane-vehicle {
+      translate: -340px 0;
+      opacity: 0;
+    }
+
+    & [data-coast-reveal='wait'] .causeway-bar-track i {
+      scale: 0 1;
+    }
+
+    & .causeway-bar-track i {
+      transform-origin: 0 50%;
+      transition: scale 1.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    & .coast-lane-vehicle {
+      transition:
+        translate 1.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 300ms;
+      animation: coast-bob 2.6s ease-in-out infinite alternate;
+    }
+
+    & .causeway-bar-row[data-series='1'] .coast-lane-vehicle {
+      transition-delay: 130ms;
+      animation-delay: -0.9s;
+    }
+
+    & .causeway-bar-row[data-series='2'] .coast-lane-vehicle {
+      transition-delay: 260ms;
+      animation-delay: -1.7s;
+    }
+
+    &
+      [data-coast-reveal='wait']
+      :is(.causeway-trade-table tbody tr, .causeway-calendar td) {
+      opacity: 0;
+    }
+
+    & [data-coast-reveal='in'] .causeway-trade-table tbody tr {
+      animation: coast-rise 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    & [data-coast-reveal='in'] .causeway-calendar td {
+      animation: coast-rise 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    & :is(tbody tr, .causeway-calendar td):nth-child(2) {
+      animation-delay: 55ms;
+    }
+    & :is(tbody tr, .causeway-calendar td):nth-child(3) {
+      animation-delay: 110ms;
+    }
+    & :is(tbody tr, .causeway-calendar td):nth-child(4) {
+      animation-delay: 165ms;
+    }
+    & :is(tbody tr, .causeway-calendar td):nth-child(5) {
+      animation-delay: 220ms;
+    }
+    & :is(tbody tr, .causeway-calendar td):nth-child(n + 6) {
+      animation-delay: 275ms;
+    }
+
+    & .coast-island {
+      transition: scale 480ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    & .potato-app-tile:is(:hover, :focus-visible) .coast-island {
+      scale: 1.07;
+    }
+
+    & .potato-app-tile {
+      transition:
+        translate 260ms,
+        box-shadow 260ms,
+        border-color 260ms;
+    }
+
+    & .potato-app-tile:is(:hover, :focus-visible) {
+      translate: 0 -7px;
+      border-color: #ff8cc0;
+      box-shadow: 0 18px 54px #ff4f9866;
+    }
+  }
+
+  @keyframes coast-wave {
+    to {
+      translate: -48px 0;
+    }
+  }
+
+  @keyframes coast-swim {
+    from {
+      translate: -560px 0;
+    }
+    to {
+      translate: 1010px 0;
+    }
+  }
+
+  @keyframes coast-street {
+    from {
+      translate: -270px 0;
+    }
+    to {
+      translate: 900px 0;
+    }
+  }
+
+  @keyframes coast-orbit {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  @keyframes coast-drip {
+    to {
+      translate: 0 3px;
+    }
+  }
+
+  @keyframes coast-waterline {
+    to {
+      translate: -48px 0;
+    }
+  }
+
+  /* One flicker, like a tube warming up. */
+  @keyframes coast-neon {
+    0% {
+      opacity: 0.55;
+    }
+    22% {
+      opacity: 1;
+    }
+    44% {
+      opacity: 0.7;
+    }
+    60% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes coast-shine {
+    0%,
+    62% {
+      background-position: 190% 0;
+    }
+    100% {
+      background-position: -90% 0;
+    }
+  }
+
+  @keyframes coast-palm {
+    from {
+      rotate: -1.3deg;
+    }
+    to {
+      rotate: 1.7deg;
+    }
+  }
+
+  @keyframes coast-window {
+    0%,
+    100% {
+      opacity: 0.9;
+    }
+    40% {
+      opacity: 0.16;
+    }
+    72% {
+      opacity: 0.9;
+    }
+  }
+
+  @keyframes coast-light {
+    from {
+      scale: 1 0.2;
+      opacity: 0.1;
+    }
+  }
+
+  @keyframes coast-drop-in {
+    from {
+      translate: 0 -16px;
+      opacity: 0;
+    }
+  }
+
+  @keyframes coast-fill {
+    from {
+      scale: 0 1;
+    }
+  }
+
+  @keyframes coast-glint {
+    0%,
+    58% {
+      translate: -110% 0;
+    }
+    100% {
+      translate: 110% 0;
+    }
+  }
+
+  @keyframes coast-gauge {
+    from {
+      stroke-dasharray: 0 100;
+    }
+  }
+
+  @keyframes coast-needle {
+    from {
+      rotate: -90deg;
+    }
+  }
+
+  @keyframes coast-bob {
+    from {
+      rotate: -2deg;
+    }
+    to {
+      rotate: 2.5deg;
+    }
+  }
+
+  @keyframes coast-rise {
+    from {
+      translate: 0 16px;
+      opacity: 0;
+    }
+  }
+}
+
+/* Every icon has its own move: on hover, on focus, and while its page is open. */
+html[data-theme='gta-6'] {
+  & .coast-icon {
+    overflow: visible;
+    transform-box: fill-box;
+  }
+
+  & .coast-icon > path {
+    transform-box: view-box;
+    transform-origin: 16px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme='gta-6'] {
+    &
+      :is(button, a, label, summary, [role='option'], [role='menuitem'], tr):is(
+        :hover,
+        :focus-visible,
+        [aria-current='page']
+      ) {
+      & [data-coast-icon='Overview'] .coast-icon-fill {
+        animation: icon-sunrise 1.5s ease-in-out infinite alternate;
+      }
+
+      & [data-coast-icon='Journal'] .coast-icon-fill {
+        transform-origin: 16px 16px;
+        animation: icon-page 1.35s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+      }
+
+      & [data-coast-icon='5m backtest'],
+      & [data-coast-icon='Compare'] {
+        animation: icon-skip 0.72s ease-in-out infinite alternate;
+      }
+
+      & [data-coast-icon='15m backtest'] {
+        transform-origin: 50% 90%;
+        animation: icon-sway 1.3s ease-in-out infinite alternate;
+      }
+
+      & [data-coast-icon='Combined backtest'] {
+        animation: icon-float 1.1s ease-in-out infinite alternate;
+      }
+
+      & [data-coast-icon='Analytics'] .coast-icon-fill {
+        transform-origin: 12px 9px;
+        animation: icon-beam 1.5s ease-in-out infinite alternate;
+      }
+
+      & [data-coast-icon='Log trade'],
+      & [data-coast-icon='Workout'] {
+        transform-origin: center;
+        animation: icon-spin 720ms cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+
+      & [data-coast-icon='Calendar'] .coast-icon-fill,
+      & [data-coast-icon='Date range'] .coast-icon-fill,
+      & [data-coast-icon='Win'] .coast-icon-fill {
+        animation: icon-sunrise 1.1s ease-in-out infinite alternate;
+      }
+
+      & [data-coast-icon='Weekdays'] .coast-icon-fill {
+        transform-origin: 16px 29px;
+        animation: icon-fill 1.2s ease-in-out infinite alternate;
+      }
+
+      & [data-coast-icon='Monthly heatmap'] .coast-icon-fill {
+        animation: icon-blink 1.3s steps(1) infinite;
+      }
+
+      & [data-coast-icon='History'],
+      & [data-coast-icon='Replay'],
+      & [data-coast-icon='Undo'] {
+        transform-origin: center;
+        animation: icon-rewind 900ms cubic-bezier(0.5, 0, 0.2, 1);
+      }
+
+      & [data-coast-icon='Drawdown'] {
+        animation: icon-dive 1s ease-in-out infinite alternate;
+      }
+
+      & [data-coast-icon='Edit'],
+      & [data-coast-icon='Trade notes'] {
+        transform-origin: 20% 80%;
+        animation: icon-write 620ms ease-in-out infinite alternate;
+      }
+
+      & [data-coast-icon='Delete'] {
+        transform-origin: 50% 100%;
+        animation: icon-shake 420ms ease-in-out 2;
+      }
+
+      & [data-coast-icon='Sound'],
+      & [data-coast-icon='Balance settings'],
+      & [data-coast-icon='Finance'],
+      & [data-coast-icon='Screenshot'],
+      & [data-coast-icon='All apps'] {
+        transform-origin: center;
+        animation: icon-pop 680ms ease-in-out infinite alternate;
+      }
+    }
+  }
+
+  @keyframes icon-sunrise {
+    from {
+      transform: translateY(2.5px);
+    }
+    to {
+      transform: translateY(-3px);
+    }
+  }
+  @keyframes icon-page {
+    0%,
+    12% {
+      transform: scaleX(1);
+    }
+    56% {
+      transform: scaleX(-1);
+    }
+    92%,
+    100% {
+      transform: scaleX(1);
+    }
+  }
+  @keyframes icon-skip {
+    from {
+      transform: translate(-1.5px, 1px) rotate(3deg);
+    }
+    to {
+      transform: translate(1.5px, -2px) rotate(-8deg);
+    }
+  }
+  @keyframes icon-sway {
+    from {
+      transform: rotate(-9deg);
+    }
+    to {
+      transform: rotate(9deg);
+    }
+  }
+  @keyframes icon-float {
+    from {
+      transform: translateY(1.5px) rotate(-2deg);
+    }
+    to {
+      transform: translateY(-1.5px) rotate(2deg);
+    }
+  }
+  @keyframes icon-beam {
+    from {
+      transform: rotate(-26deg) scaleX(1.15);
+    }
+    to {
+      transform: rotate(26deg) scaleX(0.82);
+    }
+  }
+  @keyframes icon-spin {
+    from {
+      transform: rotate(-90deg) scale(0.8);
+    }
+  }
+  @keyframes icon-fill {
+    from {
+      transform: scaleY(0.45);
+    }
+    to {
+      transform: scaleY(1.25);
+    }
+  }
+  @keyframes icon-blink {
+    0% {
+      opacity: 1;
+    }
+    34% {
+      opacity: 0.25;
+    }
+    58% {
+      opacity: 1;
+    }
+    80% {
+      opacity: 0.55;
+    }
+  }
+  @keyframes icon-rewind {
+    from {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes icon-dive {
+    from {
+      transform: translateY(-2px);
+    }
+    to {
+      transform: translateY(2.5px);
+    }
+  }
+  @keyframes icon-write {
+    from {
+      transform: rotate(-9deg);
+    }
+    to {
+      transform: rotate(7deg) translateX(1px);
+    }
+  }
+  @keyframes icon-shake {
+    25% {
+      transform: rotate(-11deg);
+    }
+    75% {
+      transform: rotate(11deg);
+    }
+  }
+  @keyframes icon-pop {
+    to {
+      transform: scale(1.2);
+    }
+  }
+}
+
+@media (max-width: 600px) {
+  html[data-theme='gta-6'] {
+    & .causeway-stat,
+    & .causeway-gauge-stat {
+      padding: 11px;
+    }
+
+    & .coast-row-ship {
+      width: 28px;
+      height: 28px;
+      margin-inline-end: 8px;
+    }
   }
 }

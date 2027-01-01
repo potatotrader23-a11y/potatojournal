@@ -27,19 +27,28 @@ export function CoastLife({
   progress = 0.25,
   loss = 0,
   road = false,
+  bleed = false,
+  sign = '',
+  spot,
 }: {
   horizon?: number;
   sun?: number;
   progress?: number;
   loss?: number;
   road?: boolean;
+  /** Extend the sky above the scene to the top of its container. */
+  bleed?: boolean;
+  /** Text on the airship's display. */
+  sign?: string;
+  /** The day the car is parked on, as fractions of the scene. */
+  spot?: { id: number; x: number; y: number; win: boolean; peak: boolean };
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const state = useRef({ progress, loss });
+  const state = useRef({ progress, loss, sign, spot });
   useEffect(() => {
-    state.current = { progress, loss };
+    state.current = { progress, loss, sign, spot };
     wakeCoast();
-  }, [progress, loss]);
+  }, [progress, loss, sign, spot]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -60,7 +69,10 @@ export function CoastLife({
     let depth = 0;
     let lastMood = -1;
     let pathOffset = 0;
-    const style = parent.style;
+    let parked = state.current.spot?.id;
+    let cheered = 0;
+    const stage = (bleed && parent.parentElement) || parent;
+    const style = stage.style;
     const sceneStyles = new Map<string, string>();
     function setSceneStyle(property: string, value: string) {
       if (sceneStyles.get(property) === value) return;
@@ -87,8 +99,11 @@ export function CoastLife({
       }
       context.setTransform(pixel, 0, 0, pixel, 0, 0);
       const next = state.current;
+      // Steady rain on a −1R day, a full storm from −2R.
       const desiredWet =
-        next.loss < 0 ? Math.min(1, 0.55 - next.loss * 0.14) : 0;
+        next.loss < 0
+          ? Math.min(1, 0.58 + Math.max(0, -next.loss - 1) * 0.4)
+          : 0;
       wet = still
         ? desiredWet
         : wet + (desiredWet - wet) * Math.min(1, elapsed * 3);
@@ -116,11 +131,20 @@ export function CoastLife({
         setSceneStyle('--coast-road-offset', pathOffset.toFixed(2));
       }
       seconds += elapsed;
-      setSceneStyle(
-        '--coast-rain',
-        still || wet < 0.001 ? '0px' : ((seconds * 620) % 90).toFixed(1) + 'px',
-      );
-      life.size(width, height, height * horizon, width * sun);
+      const above = bleed ? parent.offsetTop : 0;
+      life.size(width, height, above + (height - above) * horizon, width * sun);
+      life.sign = next.sign;
+      if (next.spot && next.spot.id !== parked) {
+        parked = next.spot.id;
+        if (!still && next.spot.win && seconds - cheered > 0.34) {
+          cheered = seconds;
+          life.cheer(
+            next.spot.x * width,
+            above + next.spot.y * (height - above),
+            next.spot.peak,
+          );
+        }
+      }
       if (!still) life.step(elapsed);
       life.draw(context, still ? 2 : seconds, {
         night: night * 0.86,
@@ -157,14 +181,20 @@ export function CoastLife({
       parent.removeEventListener('pointerleave', leave);
       resize.disconnect();
       frame();
-      parent.style.removeProperty('--coast-wet');
-      parent.style.removeProperty('--coast-rain');
-      parent.style.removeProperty('--coast-depth');
-      parent.style.removeProperty('--coast-night');
-      parent.style.removeProperty('--coast-road-offset');
+      style.removeProperty('--coast-wet');
+      style.removeProperty('--coast-depth');
+      style.removeProperty('--coast-night');
+      style.removeProperty('--coast-road-offset');
       if (road || horizon > 0.73) coastMood(0, 0);
     };
-  }, [horizon, sun, road]);
+  }, [horizon, sun, road, bleed]);
 
-  return <canvas ref={canvas} className="coast-life" aria-hidden="true" />;
+  return (
+    <canvas
+      ref={canvas}
+      className="coast-life"
+      data-bleed={bleed || undefined}
+      aria-hidden="true"
+    />
+  );
 }
