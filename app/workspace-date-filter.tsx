@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
+import { CoastIcon } from './coast/icons';
 import {
   Popover,
   PopoverContent,
@@ -99,6 +100,7 @@ export default function WorkspaceDateFilter({
         className="overview-date-trigger"
         aria-label={'Date range, ' + label}
       >
+        <CoastIcon name="Date range" />
         <span>{label}</span>
         <ChevronDown size={14} aria-hidden="true" />
       </PopoverTrigger>

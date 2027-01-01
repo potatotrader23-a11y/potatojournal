@@ -10,6 +10,14 @@ export function useCoastWater(ref: RefObject<HTMLElement | null>) {
     let travel = 0;
     const stop = observeCoastFrames(element, (_time, elapsed, still) => {
       travel = (travel + elapsed * 22) % 480;
+      element.style.setProperty(
+        '--coast-orbit',
+        (still ? 0 : (travel * 360) / 192) + 'deg',
+      );
+      element.style.setProperty(
+        '--coast-drop',
+        (still ? 0 : travel % 14) + 'px',
+      );
       element.style.setProperty('--coast-swim', (still ? 0 : travel) + 'px');
       element.style.setProperty(
         '--coast-wave',
@@ -19,6 +27,8 @@ export function useCoastWater(ref: RefObject<HTMLElement | null>) {
     return () => {
       stop();
       element.style.removeProperty('--coast-swim');
+      element.style.removeProperty('--coast-orbit');
+      element.style.removeProperty('--coast-drop');
       element.style.removeProperty('--coast-wave');
     };
   }, [ref]);

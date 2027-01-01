@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUpRight,
@@ -25,6 +25,15 @@ import {
 import CausewayRoad from './causeway-road';
 import { CoastIcon } from './coast/icons';
 import { CoastVehicle } from './coast/art';
+import { CoastWeather } from './coast/weather';
+import { useCoastWater } from './coast/water';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { CausewayBalanceForm } from './causeway-forms';
 import WorkspaceDateFilter from './workspace-date-filter';
 
@@ -354,12 +363,18 @@ function CausewayCalendar({
   anchor,
   unit,
   onPick,
+  showScreenshot,
+  coast,
 }: {
+  coast: boolean;
+  showScreenshot: (image: { url: string; label: string }) => void;
   records: CausewayRecord[];
   anchor: string;
   unit: 'r' | 'usd';
   onPick: (record: CausewayRecord) => void;
 }) {
+  const weather = useRef<HTMLElement>(null);
+  useCoastWater(weather);
   const [month, setMonth] = useState(anchor.slice(0, 7));
   const [selected, setSelected] = useState<string | null>(null);
   const date = dayDate(month + '-01');
@@ -399,7 +414,7 @@ function CausewayCalendar({
     setSelected(null);
   }
   return (
-    <section className="causeway-section" id="causeway-calendar">
+    <section ref={weather} className="causeway-section" id="causeway-calendar">
       <div className="causeway-heading">
         <div>
           <h2>{monthName.format(date)}, day by day</h2>
@@ -466,6 +481,7 @@ function CausewayCalendar({
                             data-tone={tone(result.result)}
                           >
                             <span>{Number(day.slice(-2))}</span>
+                            <CoastWeather value={result.result} />
                             <strong>{fmt(result.result)}</strong>
                           </button>
                         ) : (
@@ -483,7 +499,7 @@ function CausewayCalendar({
           </tbody>
         </table>
       </div>
-      {picked && (
+      {picked && !coast && (
         <div className="causeway-day-review">
           <h3>{fmtDate(picked.date)}</h3>
           {picked.entries.map((entry) => (
@@ -498,6 +514,58 @@ function CausewayCalendar({
             </button>
           ))}
         </div>
+      )}
+      {coast && picked && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setSelected(null);
+          }}
+        >
+          <DialogContent className="coast-day-review max-h-[88dvh] overflow-y-auto sm:max-w-xl">
+            <DialogHeader>
+              <DialogTitle>{fmtDate(picked.date)}</DialogTitle>
+              <DialogDescription>
+                {picked.entries.length}{' '}
+                {picked.entries.length === 1 ? 'entry' : 'entries'} ·{' '}
+                {fmt(picked.result)} total
+              </DialogDescription>
+            </DialogHeader>
+            {picked.entries.map((entry) => (
+              <article key={entry.id}>
+                <button
+                  type="button"
+                  className="causeway-text-button"
+                  onClick={() => {
+                    setSelected(null);
+                    onPick(entry);
+                  }}
+                >
+                  {entry.setup ?? entry.timeframe + ' trade'} ·{' '}
+                  {signedR(entry.r)}
+                </button>
+                {entry.images?.map((image) => (
+                  <button
+                    type="button"
+                    className="coast-day-image"
+                    key={image.label}
+                    aria-label={'Open ' + image.label}
+                    onClick={() => showScreenshot(image)}
+                  >
+                    <Image
+                      src={image.url}
+                      alt={image.label}
+                      width={768}
+                      height={432}
+                      unoptimized
+                    />
+                  </button>
+                ))}
+                {!entry.images?.length && <p>No screenshot saved</p>}
+              </article>
+            ))}
+          </DialogContent>
+        </Dialog>
       )}
     </section>
   );
@@ -1035,6 +1103,8 @@ export default function CausewayDashboard({
           anchor={range.to && range.to < anchor ? range.to : anchor}
           unit={unit}
           onPick={review}
+          coast={coast}
+          showScreenshot={showScreenshot}
         />
         <footer>
           <span>

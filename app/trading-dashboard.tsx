@@ -14,6 +14,8 @@ import Image from 'next/image';
 import CausewayDashboard from './causeway-dashboard';
 import { CoastIcon, type CoastIconName } from './coast/icons';
 import { CoastScenery, type CoastSceneName } from './coast/art';
+import { CoastWeather } from './coast/weather';
+import { useCoastWater } from './coast/water';
 import {
   AppLibrary,
   AppPreview,
@@ -3489,6 +3491,8 @@ function BacktestCalendar({
   mode?: 'backtest' | 'live' | 'combined';
   instrument?: SavedBacktest['instrument'];
 }) {
+  const weather = useRef<HTMLElement>(null);
+  useCoastWater(weather);
   const currentMonth = (mode === 'live' ? londonToday() : manilaToday()).slice(
     0,
     7,
@@ -3554,7 +3558,10 @@ function BacktestCalendar({
   );
 
   return (
-    <section className="surface mb-5 overflow-hidden p-4 sm:p-6">
+    <section
+      ref={weather}
+      className="surface coast-calendar mb-5 overflow-hidden p-4 sm:p-6"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -3665,11 +3672,21 @@ function BacktestCalendar({
                   : onDateSelect?.(date)
               }
               style={{ backgroundColor: tint }}
+              data-coast-result={
+                result && !onlyOpen
+                  ? net > 0
+                    ? 'win'
+                    : net < 0
+                      ? 'loss'
+                      : 'flat'
+                  : undefined
+              }
               className={`calendar-day flex min-h-17 min-w-0 flex-col items-start border-b border-r border-border p-1 text-left normal-case sm:min-h-22 sm:p-2 ${result && net === 0 ? 'bg-muted/45' : ''} ${mode === 'combined' && !result ? 'cursor-default' : ''} ${selectedDate === date ? 'relative z-10 ring-2 ring-inset ring-primary' : ''}`}
             >
               <span className="text-[10px] font-semibold text-muted-foreground sm:text-xs">
                 {day}
               </span>
+              {result && !onlyOpen && <CoastWeather value={net} />}
               {result && (
                 <span className="mt-1 flex min-w-0 flex-col gap-0.5">
                   <span
