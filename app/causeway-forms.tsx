@@ -1,6 +1,15 @@
 'use client';
 
-import { useState, type SyntheticEvent } from 'react';
+import { useRef, useState, type SyntheticEvent } from 'react';
+import { coastSelected } from './coast/clock';
+import {
+  coastFeedback,
+  coastMutationId,
+  coastSubmitOrigin,
+} from './coast/feedback';
+import { CoastIcon } from './coast/icons';
+import { coastCue } from './coast/life';
+import { CoastUploadPreview } from './coast/upload';
 import {
   Dialog,
   DialogContent,
@@ -33,6 +42,8 @@ export function CausewayTradeForm({
   const [pips, setPips] = useState('');
   const [stop, setStop] = useState('');
   const [lots, setLots] = useState('');
+  const [image, setImage] = useState<File | null>(null);
+  const submitLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const today = new Date();
@@ -55,29 +66,48 @@ export function CausewayTradeForm({
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (submitLock.current) return;
+    submitLock.current = true;
+    const origin = coastSubmitOrigin(event.nativeEvent);
     setBusy(true);
     setError('');
     try {
       const form = new FormData(event.currentTarget);
       form.set('direction', direction);
       form.set('entryMode', closed ? 'closed' : 'open');
+      if (coastSelected()) form.delete('setup');
       const response = await fetch('/api/trades', {
         method: 'POST',
         body: form,
       });
       if (!response.ok) {
         const value = await response.json().catch(() => ({}));
-        setError(value.error ?? 'The trade could not be saved. Try again.');
+        const message =
+          value.error ?? 'The trade could not be saved. Try again.';
+        setError(message);
+        coastFeedback('error', message);
         return;
       }
+      const id = await coastMutationId(response);
       await saved();
       close();
-    } catch {
-      setError(
-        'Could not reach the journal. Check your connection and try again.',
+      const result = riskMultiple ?? 0;
+      const label =
+        (result > 0 ? '+' : '') +
+        result.toFixed(Number.isInteger(result) ? 0 : 2) +
+        'R';
+      coastFeedback(
+        closed && result !== 0 ? (result > 0 ? 'win' : 'loss') : 'save',
+        closed ? 'Trade logged · ' + label : 'Trade logged',
+        { origin, label: closed ? label : undefined, rowId: id },
       );
+    } catch {
+      const message =
+        'Could not reach the journal. Check your connection and try again.';
+      setError(message);
+      coastFeedback('error', message);
     } finally {
+      submitLock.current = false;
       setBusy(false);
     }
   }
@@ -89,7 +119,7 @@ export function CausewayTradeForm({
         if (!open && !busy) close();
       }}
     >
-      <DialogContent className="causeway-dialog">
+      <DialogContent className="causeway-dialog coast-live-panel">
         <DialogHeader>
           <DialogTitle>Log a GBPUSD trade</DialogTitle>
           <DialogDescription>5m or 15m · London time</DialogDescription>
@@ -112,7 +142,7 @@ export function CausewayTradeForm({
             </button>
           </div>
           <div className="causeway-fields">
-            <label>
+            <label className="coast-hide-setup">
               Setup
               <select name="setup">
                 <option value="">Untagged</option>
@@ -219,14 +249,22 @@ export function CausewayTradeForm({
             What did you see?
             <textarea name="notes" maxLength={5000} rows={3} />
           </label>
-          <label>
-            Chart screenshot
+          <label className="coast-quick-upload">
+            <span>
+              <CoastIcon name="Screenshot" /> Chart screenshot
+            </span>
             <input
               name="image"
               type="file"
               accept="image/png,image/jpeg,image/webp"
+              onChange={(event) => {
+                const next = event.target.files?.[0] ?? null;
+                setImage(next);
+                if (next) coastCue('tap');
+              }}
             />
           </label>
+          <CoastUploadPreview file={image} label="Entry screenshot preview" />
           {error && (
             <p role="alert" className="causeway-negative">
               {error}
@@ -263,6 +301,10 @@ export function CausewayBalanceForm({
     });
     if (balance.startingBalance !== null && !balance.startDate) {
       setError('Choose the date your starting balance applies to.');
+      coastFeedback(
+        'error',
+        'Choose the date your starting balance applies to.',
+      );
       return;
     }
     setBusy(true);
@@ -273,12 +315,18 @@ export function CausewayBalanceForm({
       });
       if (saveError) {
         setError('Could not save your balance settings. Try again.');
+        coastFeedback(
+          'error',
+          'Could not save your balance settings. Try again.',
+        );
         return;
       }
       update(balance);
       close();
+      coastFeedback('save', 'Balance settings saved');
     } catch {
       setError('Could not connect. Try again.');
+      coastFeedback('error', 'Could not connect. Try again.');
     } finally {
       setBusy(false);
     }

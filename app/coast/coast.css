@@ -646,3 +646,168 @@ html[data-theme='gta-6'] {
     translate: calc(var(--coast-swim, 0px) * 1.55) 0;
   }
 }
+.coast-legacy-setup {
+  display: contents;
+}
+
+html[data-theme='gta-6'] {
+  & :is(.coast-legacy-setup, .coast-hide-setup) {
+    display: none;
+  }
+
+  & .coast-effects {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  & [data-slot='dialog-content'].coast-live-panel {
+    inset: 0 0 0 auto;
+    translate: none;
+    width: min(100%, 510px);
+    max-width: min(100%, 510px);
+    max-height: 100dvh;
+    padding: 24px;
+    align-content: start;
+    border-radius: 13px 0 0 13px;
+  }
+
+  & .coast-quick-upload {
+    padding: 9px;
+    border: 1px dashed var(--input);
+    border-radius: 8px;
+  }
+
+  & .coast-quick-upload .coast-icon {
+    margin-inline-end: 5px;
+  }
+
+  & .coast-upload-preview {
+    display: block;
+    width: 100%;
+    max-height: 190px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    object-fit: contain;
+    background: var(--coast-deep);
+  }
+
+  & .result-choice {
+    position: relative;
+    min-height: 110px;
+    overflow: hidden;
+  }
+
+  & .result-choice-win,
+  & .result-choice-win:hover,
+  & .result-choice-win.is-active {
+    color: #24103f;
+    background: linear-gradient(#ff9065 0 71%, #18b9bf 71%);
+  }
+
+  & .result-choice-loss,
+  & .result-choice-loss:hover,
+  & .result-choice-loss.is-active {
+    color: #fff4ee;
+    background: linear-gradient(#38397b 0 80%, #223a76 80%);
+  }
+
+  & .result-choice.is-active {
+    outline: 2px solid #fff4ee;
+    outline-offset: -2px;
+  }
+
+  & .coast-result-art {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset: auto 12px 3px auto;
+    width: clamp(34px, 18%, 74px);
+    height: 68px;
+    color: #eeddfd;
+    pointer-events: none;
+  }
+
+  & .coast-result-art .coast-icon {
+    height: 100%;
+    width: 100%;
+  }
+
+  & .result-choice-win .coast-result-art {
+    color: #ffe79a;
+  }
+
+  & .result-choice-loss .coast-result-art .coast-icon-fill {
+    fill: #ac9fd4;
+  }
+
+  & [data-slot='toast-viewport'] {
+    top: 75px;
+    bottom: auto;
+    right: max(16px, calc((100vw - 330px) / 2));
+    z-index: 80;
+  }
+
+  & [data-slot='toast'] {
+    overflow: visible;
+    bottom: auto;
+    border-color: #efaed9;
+  }
+
+  & [data-slot='toast'][data-coast-notice='success'] {
+    background: var(--profit);
+    color: var(--coast-deep);
+    border-color: var(--profit);
+  }
+
+  & [data-slot='toast'][data-coast-notice='error'] {
+    background: var(--popover);
+    border-color: var(--destructive);
+  }
+
+  &
+    [data-slot='toast'][data-coast-notice='success']
+    :is([data-slot='toast-description'], [data-slot='toast-close']) {
+    color: var(--coast-deep);
+  }
+
+  & .coast-toast-plane {
+    display: block;
+    position: absolute;
+    top: 7px;
+    left: calc(100% - 1px);
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme='gta-6'] [data-slot='toast'][data-starting-style] {
+    translate: min(28vw, 200px) 0;
+    opacity: 0;
+  }
+
+  html[data-theme='gta-6'] [data-slot='toast'] {
+    transition:
+      translate 340ms ease,
+      opacity 280ms ease,
+      transform 230ms ease;
+  }
+}
+
+@media (max-width: 500px) {
+  html[data-theme='gta-6'] [data-slot='toast-viewport'] {
+    inset-inline: 14px;
+    top: 65px;
+  }
+
+  html[data-theme='gta-6'] .coast-toast-plane {
+    left: auto;
+    right: 6px;
+    top: -21px;
+    width: 44px;
+  }
+}

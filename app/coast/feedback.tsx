@@ -1,0 +1,177 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import { toast } from '@/components/ui/toast';
+import { coastSelected, observeCoastFrames } from './clock';
+import { makeFx } from './engine.mjs';
+import { coastCue } from './life';
+
+type EffectKind = 'save' | 'win' | 'loss' | 'splash' | 'error';
+type Origin = { x: number; y: number };
+type Effect = {
+  kind: EffectKind;
+  origin?: Origin;
+  label?: string;
+  rowId?: string;
+};
+
+export function coastOrigin(
+  target: EventTarget | null | undefined,
+): Origin | undefined {
+  if (!(target instanceof HTMLElement)) return;
+  const { x, y, width, height } = target.getBoundingClientRect();
+  return { x: x + width / 2, y: y + height / 2 };
+}
+
+export function coastSubmitOrigin(event: Event) {
+  return coastOrigin(event instanceof SubmitEvent ? event.submitter : null);
+}
+
+export async function coastMutationId(response: Response) {
+  if (!coastSelected()) return undefined;
+  const record: unknown = await response.json().catch(() => null);
+  return record &&
+    typeof record === 'object' &&
+    'id' in record &&
+    typeof record.id === 'string'
+    ? record.id
+    : undefined;
+}
+
+export function coastFeedback(
+  kind: EffectKind,
+  title: string,
+  detail: Omit<Effect, 'kind'> = {},
+) {
+  if (!coastSelected()) return false;
+  toast.add({ title, type: kind === 'error' ? 'error' : 'success' });
+  coastCue(kind);
+  document.dispatchEvent(
+    new CustomEvent<Effect>('coast-effect', { detail: { kind, ...detail } }),
+  );
+  return true;
+}
+
+function findRow(id: string) {
+  return document.querySelector<HTMLElement>(
+    '[data-coast-row="' + CSS.escape(id) + '"]',
+  );
+}
+
+export async function coastRowExit(id: string) {
+  if (
+    !coastSelected() ||
+    document.hidden ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+    return;
+  const row = findRow(id);
+  if (!row) return;
+  await row
+    .animate(
+      [
+        { opacity: 1, translate: '0 0' },
+        { opacity: 0.35, translate: '0 9px' },
+      ],
+      { duration: 165, easing: 'ease-in', fill: 'forwards' },
+    )
+    .finished.catch(() => {});
+}
+
+export function CoastEffects() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const element = canvas.current;
+    const context = element?.getContext('2d');
+    if (!element || !context) return;
+    const target = element;
+    const drawing = context;
+    let fx = makeFx();
+    let unsubscribe: (() => void) | undefined;
+    let highlight: { id: string; seconds: number } | undefined;
+    function stop() {
+      unsubscribe?.();
+      unsubscribe = undefined;
+      highlight = undefined;
+      fx = makeFx();
+      target.width = 1;
+      target.height = 1;
+    }
+    function launch(event: Event) {
+      if (
+        !coastSelected() ||
+        document.hidden ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
+        return;
+      const { kind, origin, label, rowId } = (event as CustomEvent<Effect>)
+        .detail;
+      const bounds = target.getBoundingClientRect();
+      if (['win', 'loss', 'splash'].includes(kind)) {
+        fx.play(
+          kind as 'win' | 'loss' | 'splash',
+          origin?.x ?? bounds.width / 2,
+          origin?.y ?? bounds.height / 2,
+          label ?? '',
+          bounds.width,
+          bounds.height,
+        );
+      }
+      if (rowId) highlight = { id: rowId, seconds: 0.65 };
+      if (unsubscribe || (!highlight && !fx.busy())) return;
+      unsubscribe = observeCoastFrames(target, (_, delta, still) => {
+        if (still) {
+          stop();
+          return;
+        }
+        if (highlight) {
+          const row = findRow(highlight.id);
+          highlight.seconds -= delta;
+          if (row) {
+            row.animate(
+              [
+                { backgroundColor: '#684185', translate: '0 5px' },
+                { backgroundColor: 'transparent', translate: '0 0' },
+              ],
+              { duration: 380, easing: 'ease-out' },
+            );
+          }
+          if (row || highlight.seconds <= 0) highlight = undefined;
+        }
+        const { width, height } = target.getBoundingClientRect();
+        const ratio = Math.min(1.5, devicePixelRatio || 1);
+        const w = Math.round(width * ratio);
+        const h = Math.round(height * ratio);
+        if (target.width !== w || target.height !== h) {
+          target.width = w;
+          target.height = h;
+        }
+        drawing.setTransform(ratio, 0, 0, ratio, 0, 0);
+        fx.step(drawing, delta, width, height);
+        if (!highlight && !fx.busy()) stop();
+      });
+    }
+    function suspend() {
+      if (document.hidden || !coastSelected()) stop();
+    }
+    const observer = new MutationObserver(suspend);
+    observer.observe(document.documentElement, {
+      attributeFilter: ['data-theme'],
+    });
+    document.addEventListener('coast-effect', launch);
+    document.addEventListener('visibilitychange', suspend);
+    return () => {
+      stop();
+      observer.disconnect();
+      document.removeEventListener('coast-effect', launch);
+      document.removeEventListener('visibilitychange', suspend);
+    };
+  }, []);
+  return (
+    <canvas
+      className="coast-effects coast-only"
+      aria-hidden="true"
+      ref={canvas}
+    />
+  );
+}

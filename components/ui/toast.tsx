@@ -178,7 +178,36 @@ function ToastList() {
   const { toasts } = ToastPrimitive.useToastManager();
 
   return toasts.map((toastItem) => (
-    <Toast key={toastItem.id} toast={toastItem}>
+    <Toast
+      key={toastItem.id}
+      toast={toastItem}
+      data-coast-notice={toastItem.type}
+    >
+      <svg
+        className="coast-toast-plane coast-only"
+        width="64"
+        height="29"
+        viewBox="0 0 74 34"
+        aria-hidden="true"
+      >
+        <path
+          d="M0 17H24"
+          stroke="#fff4ee"
+          strokeWidth="2"
+          strokeDasharray="3 3"
+        />
+        <path
+          d="M26 15L22 6H28L34 13H54C62 13 68 16 68 19S62 24 54 24H38C32 24 28 20 26 15Z"
+          fill="#ff4f98"
+        />
+        <path d="M42 18L34 30H41L54 19Z" fill="#b02a72" />
+        <path
+          d="M70 10V28"
+          stroke="#fff4ee"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      </svg>
       <ToastContent>
         <ToastIcon type={toastItem.type} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">

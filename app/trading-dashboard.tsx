@@ -15,6 +15,17 @@ import CausewayDashboard from './causeway-dashboard';
 import { CoastIcon, type CoastIconName } from './coast/icons';
 import { CoastScenery, type CoastSceneName } from './coast/art';
 import { CoastWeather } from './coast/weather';
+import { CoastUploadPreview } from './coast/upload';
+import { coastSelected } from './coast/clock';
+import { coastCue } from './coast/life';
+import {
+  CoastEffects,
+  coastFeedback,
+  coastMutationId,
+  coastOrigin,
+  coastRowExit,
+  coastSubmitOrigin,
+} from './coast/feedback';
 import {
   CoastCrab,
   CoastHeatmapStreet,
@@ -892,6 +903,7 @@ export default function TradingDashboard({
         onClose={() => setCausewayScreenshot(null)}
         unoptimized
       />
+      <CoastEffects />
       <Toaster />
     </main>
   );
@@ -1659,6 +1671,9 @@ function Backtesting({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [setup, setSetup] = useState('');
   const [removeExistingImage, setRemoveExistingImage] = useState(false);
+  const [deletingOne, setDeletingOne] = useState(false);
+  const [deleteOneError, setDeleteOneError] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<SavedBacktest | null>(null);
   const [deleteAllOpen, setDeleteAllOpen] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
@@ -1681,12 +1696,14 @@ function Backtesting({
   const save = async (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (saveState === 'saving') return;
+    const origin = coastSubmitOrigin(e.nativeEvent);
+    setSaveError('');
     setSaveState('saving');
     try {
       const formData = new FormData();
       formData.set(
         'variables',
-        JSON.stringify({ journalSetup: setup || null }),
+        JSON.stringify(coastSelected() ? {} : { journalSetup: setup || null }),
       );
       formData.set('timeframe', timeframe);
       formData.set('resultR', resultRInput);
@@ -1700,7 +1717,16 @@ function Backtesting({
           body: formData,
         },
       );
-      if (!response.ok) throw new Error('Unable to save backtest');
+      if (!response.ok) {
+        const body: { error?: string } =
+          response.status === 400
+            ? await response.json().catch(() => ({}))
+            : {};
+        throw new Error(
+          body.error ?? 'Could not save this backtest. Please try again.',
+        );
+      }
+      const id = await coastMutationId(response);
       const nextDate = editingId
         ? manilaToday()
         : nextCalendarDate(backtestDate);
@@ -1710,14 +1736,40 @@ function Backtesting({
         toast.add({
           title: 'Backtest saved',
           description:
-            'History could not refresh. Reload to see the saved entry.',
+            'The journal could not refresh the history. Try again to see the saved entry.',
+          actionProps: {
+            children: 'Retry',
+            onClick: () => {
+              void fetchBacktests()
+                .then(setBacktests)
+                .catch(() => {
+                  coastFeedback(
+                    'error',
+                    'Could not refresh the backtest history. Try again.',
+                  );
+                });
+            },
+          },
         });
       }
       setCalendarMonth(nextDate.slice(0, 7));
       resetEditor(nextDate);
       setSaveState('saved');
-    } catch {
+      if (editingId && coastSelected()) setBacktestTab('history');
+      const label = signedResult(Number(resultRInput), 0);
+      coastFeedback(
+        editingId ? 'save' : resultRInput === '-1' ? 'loss' : 'win',
+        editingId ? 'Backtest updated' : 'Backtest saved · ' + label,
+        { origin, label: editingId ? undefined : label, rowId: id },
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error && error.name !== 'TypeError'
+          ? error.message
+          : 'Could not reach the journal. Check the connection and try again.';
+      setSaveError(message);
       setSaveState('error');
+      coastFeedback('error', message);
     }
   };
 
@@ -1741,28 +1793,42 @@ function Backtesting({
     setSaveState('idle');
     setBacktestTab('log');
     requestAnimationFrame(() => {
-      document
-        .getElementById('backtest-form')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('backtest-form')?.scrollIntoView({
+        behavior:
+          coastSelected() &&
+          matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'instant'
+            : 'smooth',
+        block: 'start',
+      });
     });
   };
-  const deleteBacktest = async () => {
-    if (!deleteTarget) return;
+  const deleteBacktest = async (origin: ReturnType<typeof coastOrigin>) => {
+    if (!deleteTarget || deletingOne) return;
+    setDeletingOne(true);
+    setDeleteOneError('');
     try {
       const response = await fetch(`/api/backtests/${deleteTarget.id}`, {
         method: 'DELETE',
       });
       if (!response.ok) throw new Error('Unable to delete backtest');
       if (editingId === deleteTarget.id) resetEditor();
+      await coastRowExit(deleteTarget.id);
       setBacktests((current) =>
         current.filter((item) => item.id !== deleteTarget.id),
       );
       setDeleteTarget(null);
+      coastFeedback('splash', 'Backtest deleted', { origin });
     } catch {
-      setSaveState('error');
+      const message = 'Could not delete this backtest. Try again.';
+      setDeleteOneError(message);
+      coastFeedback('error', message);
+    } finally {
+      setDeletingOne(false);
     }
   };
-  const deleteAllBacktests = async () => {
+  const deleteAllBacktests = async (origin: ReturnType<typeof coastOrigin>) => {
+    if (deletingAll) return;
     setDeletingAll(true);
     setDeleteAllError('');
     try {
@@ -1775,8 +1841,11 @@ function Backtesting({
         current.filter((item) => item.timeframe !== timeframe),
       );
       setDeleteAllOpen(false);
+      coastFeedback('splash', `All ${timeframe} backtests deleted`, { origin });
     } catch {
-      setDeleteAllError('Could not delete the backtest history. Try again.');
+      const message = 'Could not delete the backtest history. Try again.';
+      setDeleteAllError(message);
+      coastFeedback('error', message);
     } finally {
       setDeletingAll(false);
     }
@@ -1986,18 +2055,20 @@ function Backtesting({
               </div>
             </div>
             <div className="border-t border-border pt-5">
-              <Field label="Setup (optional)">
-                <select
-                  className="workspace-select"
-                  value={setup}
-                  onChange={(event) => setSetup(event.target.value)}
-                >
-                  <option value="">Untagged</option>
-                  {journalSetups.map((label) => (
-                    <option key={label}>{label}</option>
-                  ))}
-                </select>
-              </Field>
+              <div className="coast-legacy-setup">
+                <Field label="Setup (optional)">
+                  <select
+                    className="workspace-select"
+                    value={setup}
+                    onChange={(event) => setSetup(event.target.value)}
+                  >
+                    <option value="">Untagged</option>
+                    {journalSetups.map((label) => (
+                      <option key={label}>{label}</option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
               <Field label="Backtest date">
                 <Input
                   type="date"
@@ -2059,6 +2130,7 @@ function Backtesting({
                 onChange={(event) => {
                   const file = event.target.files?.[0] ?? null;
                   setImageFile(file);
+                  if (file) coastCue('tap');
                   setPreviewUrl(file ? URL.createObjectURL(file) : null);
                   setRemoveExistingImage(false);
                   setSaveState('idle');
@@ -2074,6 +2146,7 @@ function Backtesting({
                     setImageFile(null);
                     setPreviewUrl(null);
                     setRemoveExistingImage(true);
+                    coastCue('tap');
                   }}
                 >
                   <Trash2 /> Remove chart
@@ -2118,7 +2191,7 @@ function Backtesting({
             )}
             {saveState === 'error' && (
               <p className="text-center text-xs font-medium text-destructive">
-                Could not save this backtest. Please try again.
+                {saveError || 'Could not save this backtest. Please try again.'}
               </p>
             )}
           </div>
@@ -2214,6 +2287,7 @@ function Backtesting({
                         <tr
                           data-strategy={item.timeframe}
                           className="history-entry"
+                          data-coast-row={item.id}
                         >
                           <th scope="row" className="history-date">
                             {formatBacktestDate(item.backtestDate)}
@@ -2250,7 +2324,10 @@ function Backtesting({
                                 size="icon-sm"
                                 className="text-destructive"
                                 aria-label={`Delete backtest from ${formatBacktestDate(item.backtestDate)}`}
-                                onClick={() => setDeleteTarget(item)}
+                                onClick={() => {
+                                  setDeleteOneError('');
+                                  setDeleteTarget(item);
+                                }}
                               >
                                 <Trash2 />
                               </Button>
@@ -2272,7 +2349,9 @@ function Backtesting({
       />
       <AlertDialog
         open={Boolean(deleteTarget)}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        onOpenChange={(open) => {
+          if (!open && !deletingOne) setDeleteTarget(null);
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -2282,10 +2361,22 @@ function Backtesting({
               image. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deleteOneError && (
+            <p role="alert" className="text-sm text-destructive">
+              {deleteOneError}
+            </p>
+          )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={deleteBacktest}>
-              Delete backtest
+            <AlertDialogCancel disabled={deletingOne}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deletingOne}
+              onClick={(event) => {
+                event.preventDefault();
+                void deleteBacktest(coastOrigin(event.currentTarget));
+              }}
+            >
+              {deletingOne ? 'Deleting…' : 'Delete backtest'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -2317,7 +2408,7 @@ function Backtesting({
               disabled={deletingAll}
               onClick={(event) => {
                 event.preventDefault();
-                void deleteAllBacktests();
+                void deleteAllBacktests(coastOrigin(event.currentTarget));
               }}
             >
               {deletingAll ? 'Deleting…' : 'Delete everything'}
@@ -3930,6 +4021,7 @@ function Journal({
   const [completeTarget, setCompleteTarget] = useState<SavedTrade | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedTrade | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const analyticsYears = availableYears(trades.map((item) => item.tradeDate));
   const filteredTrades = trades.filter((item) =>
     inDateRange(item.tradeDate, journalRange),
@@ -3988,17 +4080,26 @@ function Journal({
     setJournalDate(date);
     setDialogOpen(true);
   };
-  const deleteTrade = async () => {
-    if (!deleteTarget) return;
+  const deleteTrade = async (origin: ReturnType<typeof coastOrigin>) => {
+    if (!deleteTarget || deleting) return;
     setDeleting(true);
-    const response = await fetch(`/api/trades/${deleteTarget.id}`, {
-      method: 'DELETE',
-    });
-    if (response.ok) {
+    setDeleteError('');
+    try {
+      const response = await fetch(`/api/trades/${deleteTarget.id}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) throw new Error('Unable to delete trade');
+      await coastRowExit(deleteTarget.id);
       await onChanged();
       setDeleteTarget(null);
+      coastFeedback('splash', 'Trade deleted', { origin });
+    } catch {
+      const message = 'Could not delete this trade. Try again.';
+      setDeleteError(message);
+      coastFeedback('error', message);
+    } finally {
+      setDeleting(false);
     }
-    setDeleting(false);
   };
   return (
     <>
@@ -4127,7 +4228,10 @@ function Journal({
           loading={loading}
           onAdd={() => openTrade()}
           onComplete={setCompleteTarget}
-          onDelete={setDeleteTarget}
+          onDelete={(trade) => {
+            setDeleteError('');
+            setDeleteTarget(trade);
+          }}
         />
       ) : null}
       <TradeDialog
@@ -4154,9 +4258,20 @@ function Journal({
               The trade, note, and chart images will be permanently removed.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deleteError && (
+            <p role="alert" className="text-sm text-destructive">
+              {deleteError}
+            </p>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={deleting} onClick={deleteTrade}>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={(event) => {
+                event.preventDefault();
+                void deleteTrade(coastOrigin(event.currentTarget));
+              }}
+            >
               {deleting ? 'Deleting…' : 'Delete trade'}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -4383,6 +4498,7 @@ function LiveTradeHistory({
                           wide && selected?.id === trade.id ? '' : undefined
                         }
                         className="history-entry"
+                        data-coast-row={trade.id}
                       >
                         <th scope="row" className="history-date">
                           <button
@@ -4800,6 +4916,7 @@ function CompleteTradeDialog({
     resultR === String(reward) ? 'Win' : resultR === '-1' ? 'Loss' : null;
   const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const origin = coastSubmitOrigin(event.nativeEvent);
     if (!trade || !outcome || submitLock.current) return;
     submitLock.current = true;
     setSaving(true);
@@ -4815,6 +4932,10 @@ function CompleteTradeDialog({
         body: payload,
       });
       if (!response.ok) {
+        coastFeedback(
+          'error',
+          'Could not save this trade result. Check the details and try again.',
+        );
         setError(
           response.status === 401
             ? 'Your session expired. Sign in again before saving.'
@@ -4825,9 +4946,22 @@ function CompleteTradeDialog({
         return;
       }
       await onSaved();
-      toast.add({ title: 'Trade result saved', type: 'success' });
+      const label = signedResult(Number(resultR), 0);
+      if (
+        !coastFeedback(
+          trade.outcome ? 'save' : outcome === 'Loss' ? 'loss' : 'win',
+          trade.outcome ? 'Trade result updated' : 'Trade closed · ' + label,
+          { origin, label: trade.outcome ? undefined : label, rowId: trade.id },
+        )
+      ) {
+        toast.add({ title: 'Trade result saved', type: 'success' });
+      }
       onOpenChange(false);
     } catch {
+      coastFeedback(
+        'error',
+        'Could not reach the journal. Check the connection and try again.',
+      );
       setError(
         'The connection was interrupted. Check Trade History before trying again.',
       );
@@ -4918,11 +5052,17 @@ function CompleteTradeDialog({
               type="file"
               accept="image/png,image/jpeg,image/webp"
               className="sr-only"
-              onChange={(event) =>
-                setPostImage(event.target.files?.[0] ?? null)
-              }
+              onChange={(event) => {
+                setPostImage(event.target.files?.[0] ?? null);
+                if (event.target.files?.length) coastCue('tap');
+              }}
             />
           </Field>
+          <CoastUploadPreview
+            file={postImage}
+            saved={trade?.postImageUrl}
+            label="Post-trade screenshot preview"
+          />
           <Field label="Post-trade notes">
             <Textarea
               maxLength={5000}
@@ -5003,6 +5143,10 @@ function TradeDialog({
         body: payload,
       });
       if (!response.ok) {
+        coastFeedback(
+          'error',
+          'Could not save this trade. Check the details and try again.',
+        );
         setError(
           response.status === 401
             ? 'Your session expired. Sign in again before saving.'
@@ -5012,10 +5156,17 @@ function TradeDialog({
         );
         return;
       }
+      const id = await coastMutationId(response);
       await onSaved();
-      toast.add({ title: 'Trade logged', type: 'success' });
+      if (!coastFeedback('save', 'Trade logged', { rowId: id })) {
+        toast.add({ title: 'Trade logged', type: 'success' });
+      }
       onOpenChange(false);
     } catch {
+      coastFeedback(
+        'error',
+        'Could not reach the journal. Check the connection and try again.',
+      );
       setError(
         'The connection was interrupted. Check Trade History before trying again.',
       );
@@ -5126,6 +5277,10 @@ function TradeDialog({
               }
             />
           </Field>
+          <CoastUploadPreview
+            file={imageFile}
+            label="Entry screenshot preview"
+          />
           <Field label="Trade notes">
             <Textarea
               aria-label="Trade notes"
@@ -5432,6 +5587,9 @@ function BinaryResultField({
               {option.title}
             </span>
             <span className="text-xs">{option.label}</span>
+            <span className="coast-result-art coast-only" aria-hidden="true">
+              <CoastIcon name={option.value === '-1' ? 'Loss' : 'Win'} />
+            </span>
           </label>
         ))}
       </div>
