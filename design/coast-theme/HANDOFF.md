@@ -56,7 +56,11 @@ On `coast-theme`. Not on `main` until the owner approves it.
 
 ## Potato Finance, 2 January 2027
 
-On `coast-theme`. Not on `main`. **Run `supabase/migrations/20270102090000_finance.sql` on the live database before publishing**, or Finance opens with a load error. The journal does not depend on it.
+On `coast-theme`. Not on `main` until the owner approves it. **Run `supabase/finance/20270102090000_finance.sql` on the `potato-finance` Supabase project before publishing**, or Finance opens with a load error. Never run it on the journal's database.
+
+**Its own database.** The journal's database was out of reach, so the owner asked for a new one. Nobody signs in to it. `lib/finance-db.ts` makes a 256-bit key on a person's first save, keeps it in their Potato OS account as `financeKey`, and sends it from the server with every request. The database stores only the hash of the key and shows rows only to its holder. The project address and publishable key are public by design and can be replaced with `FINANCE_SUPABASE_URL` and `FINANCE_SUPABASE_PUBLISHABLE_KEY`. Losing `financeKey` means losing access to the entries, so never clear it from the account.
+
+The project is on the free plan, which pauses after a week without use. Opening Potato OS reads Finance ahead, so normal use keeps it awake. A paused project can be resumed from its dashboard.
 
 One screen, by request: the owner has no fixed income, is paying off debt and is easily overwhelmed by buttons. Keep it to one number, two lists and one Add button.
 
@@ -75,7 +79,7 @@ One screen, by request: the owner has no fixed income, is paying off debt and is
 
 Amounts are in Philippine pesos and days follow the device clock. Download backup gives the Finance file while Finance is open.
 
-**Checked on sample data only:** 33 tests, the table rules on a throwaway Postgres (another account can neither read nor change anything), failed and offline saves, Undo, double taps, the same bill paid on two devices, seven widths from 320 to 1920, contrast at seven times of day, calm mode and reduced motion.
+**Checked on sample data only:** 33 tests, 37 checks of the table rules on a throwaway Postgres (another key, a wrong key or no key can neither read nor change anything), failed and offline saves, Undo, double taps, the same bill paid on two devices, seven widths from 320 to 1920, contrast at seven times of day, calm mode and reduced motion.
 
 ---
 

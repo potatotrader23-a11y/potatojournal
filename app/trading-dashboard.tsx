@@ -594,10 +594,10 @@ export default function TradingDashboard({
   }, []);
   const activeSection = nav.find((item) => item.id === view);
   const preview = view === 'workout' ? view : null;
-  // Read ahead from the app screen, so Finance opens with its numbers ready.
+  // Read ahead, so Finance opens with its numbers ready.
   useEffect(() => {
-    if (view === 'apps') loadFinance();
-  }, [view]);
+    if (!backtestsLoading && !tradesLoading) loadFinance();
+  }, [backtestsLoading, tradesLoading]);
   const appName = activeSection
     ? potatoApps.journal.name
     : view === 'finance' || view === 'workout'

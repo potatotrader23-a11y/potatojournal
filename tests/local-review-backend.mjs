@@ -185,13 +185,15 @@ createServer(async (request, response) => {
   const table = url.pathname.replace('/rest/v1/', '');
   if (Object.hasOwn(finance, table)) {
     const rows = finance[table];
-    const matches = rows.filter((row) =>
-      ['id', 'user_id'].every(
-        (key) =>
-          !url.searchParams.has(key) ||
-          url.searchParams.get(key) === `eq.${row[key]}`,
-      ),
+    const owner = request.headers['x-finance-key'];
+    const matches = rows.filter(
+      (row) =>
+        row.owner === owner &&
+        (!url.searchParams.has('id') ||
+          url.searchParams.get('id') === `eq.${row.id}`),
     );
+    if (!owner && request.method === 'POST')
+      return send({ message: 'A finance key is needed', code: '42501' }, 401);
     if (request.method === 'GET') {
       const from = Number(url.searchParams.get('offset') ?? 0);
       const count = Number(url.searchParams.get('limit') ?? 1000);
@@ -225,7 +227,7 @@ createServer(async (request, response) => {
       for (const row of matches) Object.assign(row, body);
       return send(matches.map((row) => ({ id: row.id })));
     }
-    rows.push({ created_at: new Date().toISOString(), ...body });
+    rows.push({ created_at: new Date().toISOString(), ...body, owner });
     return send(null, 201);
   }
   const match = /^\/rest\/v1\/(backtests|trades)$/.exec(url.pathname);
