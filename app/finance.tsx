@@ -50,6 +50,7 @@ import {
 } from '@/lib/finance';
 import { cleanFinance } from '@/lib/finance-rows';
 import {
+  financeHeaders,
   forgetFinance,
   loadFinance,
   removeFinance,
@@ -66,6 +67,7 @@ import {
 } from './coast/feedback';
 import { coastCue, CoastLife } from './coast/life';
 import { CoastCount } from './coast/motion';
+import Passcode from './finance-passcode';
 
 type Origin = ReturnType<typeof coastOrigin>;
 type Panel =
@@ -169,11 +171,9 @@ export default function Finance() {
   const [today, setToday] = useState(localToday);
   useEffect(() => {
     loadFinance(true);
-    // Coming back picks up the new day, and changes from another device.
+    // A page left open overnight moves on to the new day by itself.
     const wake = () => {
-      if (document.hidden) return;
-      setToday(localToday());
-      loadFinance(true);
+      if (!document.hidden) setToday(localToday());
     };
     document.addEventListener('visibilitychange', wake);
     return () => document.removeEventListener('visibilitychange', wake);
@@ -221,6 +221,23 @@ export default function Finance() {
       </div>
     );
   }
+  if (finance.status === 'locked' || finance.changing)
+    return (
+      <div className="finance">
+        <Hero covered={0} tall>
+          <Passcode
+            key={finance.changing ? 'change' : finance.passcode}
+            start={
+              finance.changing
+                ? 'current'
+                : finance.passcode === 'new'
+                  ? 'choose'
+                  : 'enter'
+            }
+          />
+        </Hero>
+      </div>
+    );
   if (finance.status !== 'ready')
     return (
       <div className="finance" aria-busy="true">
@@ -322,9 +339,17 @@ export default function Finance() {
 }
 
 /** The boat reaches the island when the whole month is covered. */
-function Hero({ covered, children }: { covered: number; children: ReactNode }) {
+function Hero({
+  covered,
+  tall = false,
+  children,
+}: {
+  covered: number;
+  tall?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className="finance-hero">
+    <section className="finance-hero" data-tall={tall || undefined}>
       <div className="finance-scene" aria-hidden="true">
         <div className="finance-sky">
           <i className="finance-sun" />
@@ -347,6 +372,7 @@ function Hero({ covered, children }: { covered: number; children: ReactNode }) {
         </svg>
         <CoastLife
           horizon={0.74}
+          quiet={tall}
           sun={0.7}
           sign={covered ? Math.round(covered * 100) + '%' : ''}
         />
@@ -1384,6 +1410,7 @@ function RemoveButton({
         coastDelete(name + ' removed', name + ' is back', {
           ids: [id],
           url: '/api/finance/' + table + '/' + id,
+          headers: financeHeaders,
           done: () => forgetFinance(table, id),
         });
       }}

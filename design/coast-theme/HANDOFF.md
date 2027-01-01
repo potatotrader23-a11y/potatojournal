@@ -60,6 +60,8 @@ On `coast-theme`. Not on `main` until the owner approves it. **Run `supabase/fin
 
 **Its own database.** The journal's database was out of reach, so the owner asked for a new one. Nobody signs in to it. `lib/finance-db.ts` makes a 256-bit key on a person's first save, keeps it in their Potato OS account as `financeKey`, and sends it from the server with every request. The database stores only the hash of the key and shows rows only to its holder. The project address and publishable key are public by design and can be replaced with `FINANCE_SUPABASE_URL` and `FINANCE_SUPABASE_PUBLISHABLE_KEY`. Losing `financeKey` means losing access to the entries, so never clear it from the account.
 
+**Passcode.** Six numbers, chosen by the owner on the first visit and asked each time the page is loaded, or after five minutes in the background. The database checks it, not the browser. A right one returns a token for twelve hours, kept in the page's memory, and no row can be read or changed without it. Five misses are free, then the wait doubles up to an hour. Change passcode is in the account menu while Finance is open. To reset a forgotten one, delete its row in `finance_passcodes`. The entries stay. **Never write a real passcode in this repository. It is public.** See `app/finance-passcode.tsx` and `app/api/finance/passcode`.
+
 The project is on the free plan, which pauses after a week without use. Opening Potato OS reads Finance ahead, so normal use keeps it awake. A paused project can be resumed from its dashboard.
 
 One screen, by request: the owner has no fixed income, is paying off debt and is easily overwhelmed by buttons. Keep it to one number, two lists and one Add button.
@@ -79,7 +81,7 @@ One screen, by request: the owner has no fixed income, is paying off debt and is
 
 Amounts are in Philippine pesos and days follow the device clock. Download backup gives the Finance file while Finance is open.
 
-**Checked on sample data only:** 33 tests, 37 checks of the table rules on a throwaway Postgres (another key, a wrong key or no key can neither read nor change anything), failed and offline saves, Undo, double taps, the same bill paid on two devices, seven widths from 320 to 1920, contrast at seven times of day, calm mode and reduced motion.
+**Checked on sample data only:** 33 tests, 52 checks of the table rules on a throwaway Postgres (without both the key and the passcode nothing can be read or changed), 27 checks of the passcode screen, failed and offline saves, Undo, double taps, the same bill paid on two devices, seven widths from 320 to 1920, contrast at seven times of day, calm mode and reduced motion.
 
 ---
 

@@ -96,6 +96,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   ImagePlus,
+  LockKeyhole,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -113,9 +114,11 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { backupCsv, financeCsv } from '@/lib/backup';
 import {
+  changePasscode,
   currentFinance,
   loadFinance,
   settleFinance,
+  useFinanceStatus,
 } from '@/lib/finance-store';
 import {
   hiddenEntries,
@@ -428,6 +431,7 @@ export default function TradingDashboard({
   }>({});
   const { effects } = useCoastSettings();
   const installChoice = useInstallChoice();
+  const financeStatus = useFinanceStatus();
   const install = () => {
     if (installChoice === 'prompt') void installApp();
     else
@@ -468,7 +472,7 @@ export default function TradingDashboard({
       const { status, debts, bills, entries } = currentFinance();
       if (status !== 'ready') {
         toast.add({
-          title: 'The backup needs your numbers loaded. Try again in a moment.',
+          title: 'Enter your passcode first, then download the backup.',
           type: 'error',
         });
         return;
@@ -753,6 +757,11 @@ export default function TradingDashboard({
                 {installChoice !== 'none' && (
                   <DropdownMenuItem onClick={install}>
                     <Smartphone /> Install app
+                  </DropdownMenuItem>
+                )}
+                {view === 'finance' && financeStatus === 'ready' && (
+                  <DropdownMenuItem onClick={() => changePasscode(true)}>
+                    <LockKeyhole /> Change passcode
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onClick={signOut}>

@@ -5,6 +5,7 @@ export type DeferredDelete = {
   /** Entries to hide straight away. */
   ids: string[];
   url: string;
+  headers?: () => Record<string, string>;
   /** The server has removed them. */
   done: () => void;
   /** The server refused, so they are shown again. */
@@ -43,7 +44,11 @@ function send(entry: Waiting, leaving = false) {
   if (entry.sending) return entry.sending;
   clearTimeout(entry.timer);
   entry.closed?.();
-  entry.sending = fetch(entry.url, { method: 'DELETE', keepalive: leaving })
+  entry.sending = fetch(entry.url, {
+    method: 'DELETE',
+    keepalive: leaving,
+    headers: entry.headers?.(),
+  })
     .then((response) => {
       if (!response.ok) throw new Error('Delete was refused');
       entry.done();

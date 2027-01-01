@@ -34,6 +34,9 @@ const baselineBacktests = () =>
     };
   });
 const trades = [];
+// Finance passcode per key, and the tokens that have given it.
+const passcodes = new Map();
+const unlocked = new Map();
 const records = { backtests: baselineBacktests(), trades };
 const finance = { finance_debts: [], finance_bills: [], finance_entries: [] };
 const objects = new Map();
@@ -82,11 +85,16 @@ createServer(async (request, response) => {
       );
       records.trades.length = 0;
       for (const rows of Object.values(finance)) rows.length = 0;
+      passcodes.clear();
+      unlocked.clear();
       user.user_metadata = {};
       faults.clear();
       objects.clear();
     }
     if (control.clearFaults) faults.clear();
+    if (control.expire) unlocked.clear();
+    if (control.endWait)
+      for (const saved of passcodes.values()) saved.until = 0;
     for (const fault of control.faults ?? []) {
       const key = fault.method + ' ' + fault.path;
       faults.set(key, fault);
@@ -182,18 +190,53 @@ createServer(async (request, response) => {
       return send([]);
     }
   }
+  const owner = request.headers['x-finance-key'];
+  const open =
+    Boolean(owner) &&
+    unlocked.get(request.headers['x-finance-unlock']) === owner;
+  if (url.pathname === '/rest/v1/rpc/finance_state')
+    return send({ set: passcodes.has(owner), open });
+  const passcodeCall = /^\/rest\/v1\/rpc\/finance_(unlock|set_passcode)$/.exec(
+    url.pathname,
+  );
+  if (passcodeCall) {
+    const { code, current_code: current } = await readJson(request);
+    const saved = passcodes.get(owner);
+    const choosing = passcodeCall[1] === 'set_passcode';
+    if (!saved && !choosing) return send({ status: 'new' });
+    if (saved) {
+      const seconds = Math.ceil((saved.until - Date.now()) / 1000);
+      if (seconds > 0) return send({ status: 'wait', seconds });
+      if ((choosing ? current : code) !== saved.code) {
+        saved.misses += 1;
+        if (saved.misses < 5)
+          return send({ status: 'wrong', left: 5 - saved.misses });
+        saved.until = Date.now() + 60_000;
+        return send({ status: 'wait', seconds: 60 });
+      }
+      saved.misses = 0;
+    }
+    if (choosing) {
+      for (const [token, person] of unlocked)
+        if (person === owner) unlocked.delete(token);
+      passcodes.set(owner, { code, misses: 0, until: 0 });
+    }
+    const token = (randomUUID() + randomUUID()).replaceAll('-', '');
+    unlocked.set(token, owner);
+    return send({ status: 'open', token });
+  }
   const table = url.pathname.replace('/rest/v1/', '');
   if (Object.hasOwn(finance, table)) {
     const rows = finance[table];
-    const owner = request.headers['x-finance-key'];
     const matches = rows.filter(
       (row) =>
+        open &&
         row.owner === owner &&
         (!url.searchParams.has('id') ||
           url.searchParams.get('id') === `eq.${row.id}`),
     );
-    if (!owner && request.method === 'POST')
-      return send({ message: 'A finance key is needed', code: '42501' }, 401);
+    if (!open && request.method === 'POST')
+      return send({ message: 'The passcode is needed', code: '42501' }, 401);
     if (request.method === 'GET') {
       const from = Number(url.searchParams.get('offset') ?? 0);
       const count = Number(url.searchParams.get('limit') ?? 1000);
@@ -207,7 +250,7 @@ createServer(async (request, response) => {
           if (entry.bill_id === row.id) entry.bill_id = null;
         }
       }
-      return send(null, 204);
+      return send(matches.map((row) => ({ id: row.id })));
     }
     const body = await readJson(request);
     // The same rule as the real table: a bill is paid once a month.

@@ -1,8 +1,10 @@
 import { createClient, hasSupabaseEnvironment } from '@/lib/supabase/server';
-import { openFinance } from '@/lib/finance-db';
-import { readBill, readDebt, readEntry } from '@/lib/finance-rows';
+import { financeState, loadEverything, openFinance } from '@/lib/finance-db';
 
-export async function GET() {
+const locked = (passcode: 'new' | 'set') =>
+  Response.json({ error: 'Locked', passcode }, { status: 423 });
+
+export async function GET(request: Request) {
   if (!hasSupabaseEnvironment())
     return Response.json(
       { error: 'Supabase is not configured' },
@@ -13,38 +15,17 @@ export async function GET() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  const finance = await openFinance(supabase, user.user_metadata);
-  // Nothing has been saved yet.
-  if (!finance) return Response.json({ debts: [], bills: [], entries: [] });
-
-  async function rows(table: string, order: string) {
-    const all: Record<string, unknown>[] = [];
-    const pageSize = 500;
-    for (let from = 0; ; from += pageSize) {
-      const { data, error } = await finance!
-        .from(table)
-        .select('*')
-        .order(order, { ascending: false })
-        .order('created_at', { ascending: false })
-        .order('id')
-        .range(from, from + pageSize - 1);
-      if (error) throw error;
-      all.push(...data);
-      if (data.length < pageSize) return all;
-    }
-  }
+  const finance = await openFinance(supabase, user.user_metadata, request);
+  if (!finance) return locked('new');
 
   try {
-    const [debts, bills, entries] = await Promise.all([
-      rows('finance_debts', 'created_at'),
-      rows('finance_bills', 'created_at'),
-      rows('finance_entries', 'entry_date'),
+    // A locked list looks empty, so the lock is always checked as well.
+    const [state, everything] = await Promise.all([
+      financeState(finance),
+      request.headers.get('x-finance-unlock') ? loadEverything(finance) : null,
     ]);
-    return Response.json({
-      debts: debts.map(readDebt),
-      bills: bills.map(readBill),
-      entries: entries.map(readEntry),
-    });
+    if (!state.open || !everything) return locked(state.set ? 'set' : 'new');
+    return Response.json(everything);
   } catch {
     return Response.json(
       { error: 'Could not load your finance entries.' },

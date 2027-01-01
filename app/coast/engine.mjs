@@ -499,7 +499,7 @@ export function makeLife() {
         c.fill();
       }
     }
-    if (L.blimp) airship(c, t, wet, night);
+    if (L.blimp && !L.quiet) airship(c, t, wet, night);
     for (const k of L.traffic) {
       const ahead = k.v > 0;
       c.globalAlpha = 0.42 + night * 0.5;

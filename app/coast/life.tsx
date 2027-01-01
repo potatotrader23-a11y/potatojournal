@@ -29,6 +29,7 @@ export function CoastLife({
   loss = 0,
   road = false,
   bleed = false,
+  quiet = false,
   sign = '',
   spot,
 }: {
@@ -39,6 +40,8 @@ export function CoastLife({
   road?: boolean;
   /** Extend the sky above the scene to the top of its container. */
   bleed?: boolean;
+  /** No airship. */
+  quiet?: boolean;
   /** Text on the airship's display. */
   sign?: string;
   /** The day the car is parked on, as fractions of the scene. */
@@ -58,6 +61,7 @@ export function CoastLife({
     if (!element || !parent || !context) return;
     const life = makeLife();
     life.road = road;
+    life.quiet = quiet;
     life.onGull = () => coastCue('gull');
     life.onSplash = () => coastCue('dive');
     let size = { width: 0, height: 0 };
@@ -194,7 +198,7 @@ export function CoastLife({
       style.removeProperty('--coast-road-offset');
       if (road || horizon > 0.73) coastMood(0, 0);
     };
-  }, [horizon, sun, road, bleed]);
+  }, [horizon, sun, road, bleed, quiet]);
 
   return (
     <canvas
