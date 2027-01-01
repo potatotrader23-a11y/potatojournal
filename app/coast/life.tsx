@@ -60,6 +60,13 @@ export function CoastLife({
     let depth = 0;
     let lastMood = -1;
     let pathOffset = 0;
+    const style = parent.style;
+    const sceneStyles = new Map<string, string>();
+    function setSceneStyle(property: string, value: string) {
+      if (sceneStyles.get(property) === value) return;
+      sceneStyles.set(property, value);
+      style.setProperty(property, value);
+    }
     const resize = new ResizeObserver(([entry]) => {
       size = {
         width: entry.contentRect.width,
@@ -99,19 +106,19 @@ export function CoastLife({
               Math.abs(next.progress - lastProgress) * 8,
           );
       lastProgress = next.progress;
-      parent.style.setProperty('--coast-night', night.toFixed(3));
-      parent.style.setProperty('--coast-wet', wet.toFixed(3));
-      parent.style.setProperty('--coast-depth', depth.toFixed(2) + 'px');
+      setSceneStyle('--coast-night', night.toFixed(3));
+      setSceneStyle('--coast-wet', wet.toFixed(3));
+      setSceneStyle('--coast-depth', depth.toFixed(2) + 'px');
       if (road) {
         pathOffset = still
           ? 0
           : pathOffset - elapsed * (14 + next.progress * 75);
-        parent.style.setProperty('--coast-road-offset', pathOffset.toFixed(2));
+        setSceneStyle('--coast-road-offset', pathOffset.toFixed(2));
       }
       seconds += elapsed;
-      parent.style.setProperty(
+      setSceneStyle(
         '--coast-rain',
-        still ? '0px' : ((seconds * 620) % 90).toFixed(1) + 'px',
+        still || wet < 0.001 ? '0px' : ((seconds * 620) % 90).toFixed(1) + 'px',
       );
       life.size(width, height, height * horizon, width * sun);
       if (!still) life.step(elapsed);
