@@ -811,3 +811,57 @@ html[data-theme='gta-6'] {
     width: 44px;
   }
 }
+html[data-theme='gta-6'] {
+  & .coast-sound {
+    display: inline-flex;
+    flex: none;
+    white-space: nowrap;
+  }
+
+  & .coast-sound[aria-pressed='true'] {
+    color: var(--profit);
+    border-color: var(--profit);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme='gta-6'] .coast-page-wave {
+    display: block;
+    position: fixed;
+    z-index: 34;
+    inset: auto 0 -15%;
+    height: 26%;
+    pointer-events: none;
+    border-radius: 55% 65% 0 0;
+    background: linear-gradient(
+      0deg,
+      #1f104000,
+      #3a49a84f 40%,
+      #18b9bf77 96%,
+      #d7fbff82
+    );
+    animation: coast-wash 670ms ease-out both;
+  }
+
+  @keyframes coast-wash {
+    0% {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+    36% {
+      transform: translateY(-46%);
+      opacity: 0.81;
+    }
+    100% {
+      transform: translateY(-325%);
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+}
+
+@media (max-width: 700px) {
+  html[data-theme='gta-6'] .coast-sound span {
+    display: none;
+  }
+}

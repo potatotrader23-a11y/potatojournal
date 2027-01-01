@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { CoastLife, coastCue } from './coast/life';
+import { CoastLife } from './coast/life';
 
 import { observeCoastFrames } from './coast/clock';
 
@@ -573,8 +573,6 @@ export default function CausewayRoad({
             stopDriving();
 
             setCursor(event.currentTarget.valueAsNumber);
-
-            coastCue('tick');
           }}
         />
       )}

@@ -18,6 +18,7 @@ import { CoastWeather } from './coast/weather';
 import { CoastUploadPreview } from './coast/upload';
 import { coastSelected } from './coast/clock';
 import { coastCue } from './coast/life';
+import { CoastSound } from './coast/sound';
 import {
   CoastEffects,
   coastFeedback,
@@ -391,6 +392,7 @@ export default function TradingDashboard({
     if (next === view) return;
     window.history.pushState(null, '', next === 'apps' ? '/' : `#${next}`);
     setView(next);
+    coastCue('go');
     window.scrollTo(0, 0);
   };
   const openApp = (app: PotatoApp) =>
@@ -601,6 +603,7 @@ export default function TradingDashboard({
               Ctrl K
             </kbd>
           </Button>
+          <CoastSound />
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -727,6 +730,7 @@ export default function TradingDashboard({
             </div>
           )}
           <div key={view} className="potato-page min-w-0">
+            <div className="coast-page-wave coast-only" aria-hidden="true" />
             {view === 'apps' && <AppLibrary onOpen={openApp} />}
             {preview && (
               <AppPreview app={preview} onBack={() => changeView('apps')} />
