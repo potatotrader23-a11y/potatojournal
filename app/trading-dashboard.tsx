@@ -13,6 +13,7 @@ import {
 import Image from 'next/image';
 import CausewayDashboard from './causeway-dashboard';
 import { CoastIcon, type CoastIconName } from './coast/icons';
+import { CoastScenery, type CoastSceneName } from './coast/art';
 import {
   AppLibrary,
   AppPreview,
@@ -1822,6 +1823,7 @@ function Backtesting({
     <>
       <PageHeading
         title={`${timeframe} backtesting`}
+        coastScene={timeframe === '5m' ? 'five' : 'fifteen'}
         description={`${marketLabel} · +${reward}R win / -1R loss.`}
       />
       <BacktestTabs
@@ -2395,6 +2397,7 @@ function CombinedBacktesting({
     <>
       <PageHeading
         title="Combined backtest"
+        coastScene="combined"
         description="Combined results for the GBPUSD 5m and 15m strategies."
       />
       <SectionSwitcher
@@ -3958,6 +3961,7 @@ function Journal({
     <>
       <PageHeading
         title="Trading journal"
+        coastScene="journal"
         description="GBPUSD · London session · 5m and 15m"
         action={
           <Button onClick={() => openTrade()}>
@@ -5237,13 +5241,16 @@ function PageHeading({
   title,
   description,
   action,
+  coastScene,
 }: {
+  coastScene?: CoastSceneName;
   title: string;
   description: string;
   action?: React.ReactNode;
 }) {
   return (
-    <header className="workspace-heading">
+    <header className="workspace-heading" data-coast-heading={coastScene}>
+      {coastScene && <CoastScenery scene={coastScene} />}
       <div>
         <h1>{title}</h1>
         <p>{description}</p>
@@ -5252,6 +5259,17 @@ function PageHeading({
     </header>
   );
 }
+
+const coastTabIcons: Partial<Record<string, CoastIconName>> = {
+  'Log Backtest': 'Log trade',
+  Calendar: 'Calendar',
+  Analytics: 'Analytics',
+  Weekdays: 'Weekdays',
+  'Monthly Heatmap': 'Monthly heatmap',
+  History: 'History',
+  Trades: 'Journal',
+  'Compare strategies': 'Compare',
+};
 
 function SectionSwitcher<T extends string>({
   label,
@@ -5282,6 +5300,7 @@ function SectionSwitcher<T extends string>({
           onClick={() => onChange(key)}
           className="workspace-tab"
         >
+          {coastTabIcons[name] && <CoastIcon name={coastTabIcons[name]} />}
           {name}
           {count !== undefined && (
             <span className="workspace-tab-count">{count}</span>

@@ -1,6 +1,9 @@
 'use client';
 
-import { useMemo, useState, type PointerEvent } from 'react';
+import { useId, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { CoastVehicle } from './coast/art';
+import { CoastIcon } from './coast/icons';
+import { CoastWaterArt, useCoastWater } from './coast/water';
 
 const width = 1000;
 const height = 300;
@@ -76,6 +79,9 @@ export default function EquityCurve({
   title?: string;
   showDrawdown?: boolean;
 }) {
+  const water = useRef<HTMLDivElement>(null);
+  useCoastWater(water);
+  const waterFill = useId();
   const chart = useMemo(() => chartPoints(entries), [entries]);
   const [cursor, setCursor] = useState<number | null>(null);
   const index = Math.min(cursor ?? entries.length, entries.length);
@@ -116,7 +122,13 @@ export default function EquityCurve({
             </span>
           ))}
         </div>
-        <div className="overview-plot-interaction">
+        <div
+          className="overview-plot-interaction"
+          ref={water}
+          style={{
+            ['--coast-water-fill' as string]: 'url(#' + waterFill + ')',
+          }}
+        >
           <input
             type="range"
             className="overview-equity-slider"
@@ -147,6 +159,20 @@ export default function EquityCurve({
             preserveAspectRatio="none"
             aria-hidden="true"
           >
+            <defs>
+              <linearGradient id={waterFill} x2="0" y2="1">
+                <stop stopColor="#18b9bf" stopOpacity=".86" />
+                <stop offset=".58" stopColor="#3a49a8" stopOpacity=".9" />
+                <stop offset="1" stopColor="#1f1040" />
+              </linearGradient>
+            </defs>
+            <circle
+              className="coast-water-art coast-only"
+              cx="225"
+              cy="42"
+              r="17"
+              fill="#ffe480"
+            />
             {chart.ticks.map((tick) => (
               <line
                 className={
@@ -182,6 +208,7 @@ export default function EquityCurve({
               vectorEffect="non-scaling-stroke"
               fill="none"
             />
+            <CoastWaterArt />
             {cursor !== null && (
               <line
                 className="overview-crosshair"
@@ -201,6 +228,27 @@ export default function EquityCurve({
               top: (chart.y(point.equity) / height) * 100 + '%',
             }}
           />
+          <span
+            className="coast-chart-vehicle coast-only"
+            aria-hidden="true"
+            style={{
+              left: (point.x / width) * 100 + '%',
+              top: (chart.y(point.equity) / height) * 100 + '%',
+            }}
+          >
+            <svg className="coast-car" viewBox="-58 -32 116 48">
+              <CoastVehicle name="car" />
+            </svg>
+            <svg className="coast-speedboat" viewBox="-65 -34 132 49">
+              <CoastVehicle name="boat" />
+            </svg>
+            <svg className="coast-sailboat" viewBox="-49 -67 98 81">
+              <CoastVehicle name="sail" />
+            </svg>
+            <svg className="coast-ferry" viewBox="-60 -45 120 61">
+              <CoastVehicle name="ferry" />
+            </svg>
+          </span>
         </div>
       </div>
       <div className="overview-x-axis" aria-hidden="true">
@@ -235,7 +283,9 @@ export default function EquityCurve({
             <span>Peak {formatR(chart.peak)}</span>
           </div>
           <details className="workspace-drawdown">
-            <summary>Drawdown chart</summary>
+            <summary>
+              <CoastIcon name="Drawdown" /> Drawdown chart
+            </summary>
             <DrawdownPlot points={chart.points} />
           </details>
         </>
@@ -249,7 +299,12 @@ function DrawdownPlot({
 }: {
   points: { x: number; drawdown: number }[];
 }) {
-  const max = Math.max(...points.map(({ drawdown }) => drawdown));
+  const water = useRef<HTMLElement>(null);
+  useCoastWater(water);
+  const deepest = points.reduce((max, point) =>
+    point.drawdown > max.drawdown ? point : max,
+  );
+  const max = deepest.drawdown;
   const baseline = 2;
   const plotHeight = 50;
   const path = points
@@ -263,7 +318,11 @@ function DrawdownPlot({
     )
     .join(' ');
   return (
-    <figure aria-label="Distance below the previous equity peak over time">
+    <figure
+      className="coast-depth-chart"
+      ref={water}
+      aria-label="Distance below the previous equity peak over time"
+    >
       <svg
         viewBox={'0 0 ' + width + ' ' + plotHeight}
         preserveAspectRatio="none"
@@ -279,17 +338,31 @@ function DrawdownPlot({
         />
         <polygon
           points={'0,' + baseline + ' ' + path + ' ' + width + ',' + baseline}
+          className="coast-depth-fill"
           fill="var(--destructive)"
           fillOpacity={0.12}
         />
         <polyline
+          className="coast-depth-outline"
           points={path}
           fill="none"
           stroke="var(--destructive)"
           strokeWidth={1.4}
           vectorEffect="non-scaling-stroke"
         />
+        <CoastWaterArt depth />
       </svg>
+      {max > 0 && (
+        <span
+          aria-hidden="true"
+          className="coast-anchor coast-only"
+          style={{
+            left: `clamp(24px, ${(deepest.x / width) * 100}%, calc(100% - 20px))`,
+          }}
+        >
+          <CoastIcon name="Drawdown" />
+        </span>
+      )}
     </figure>
   );
 }

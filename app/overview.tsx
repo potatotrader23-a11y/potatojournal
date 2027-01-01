@@ -1,5 +1,7 @@
 'use client';
 
+import { CoastScenery } from './coast/art';
+
 import Image from 'next/image';
 import {
   useEffect,
@@ -392,7 +394,17 @@ export default function Overview({
 
   return (
     <div className="overview-page" aria-busy={loading}>
-      <h1 className="sr-only">Overview</h1>
+      <h1 className="sr-only coast-legacy-overview-title">Overview</h1>
+      <header
+        className="workspace-heading coast-only"
+        data-coast-heading="analytics"
+      >
+        <CoastScenery scene="analytics" />
+        <div>
+          <h1>Analytics overview</h1>
+          <p>Live and backtest performance</p>
+        </div>
+      </header>
       <div className="overview-toolbar">
         <fieldset className="overview-sources" aria-label="Performance source">
           <button

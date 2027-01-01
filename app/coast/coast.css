@@ -324,3 +324,160 @@ html[data-theme='gta-6'] {
     font-size: clamp(32px, 8vw, 45px);
   }
 }
+html[data-theme='gta-6'] {
+  &
+    .potato-shell
+    #workspace-content[data-view]:not(
+      [data-view='overview'],
+      [data-view='apps'],
+      [data-view='finance'],
+      [data-view='workout']
+    ) {
+    --coast-content-gutter: clamp(16px, 3.2vw, 64px);
+    padding-inline: var(--coast-content-gutter);
+    padding-top: 0;
+  }
+
+  & [data-coast-heading] {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: start;
+    min-height: clamp(160px, 16vw, 230px);
+    margin-inline: calc(-1 * var(--coast-content-gutter));
+    padding: clamp(18px, 3vw, 44px) var(--coast-content-gutter);
+    color: #fff4ee;
+    background: #24105a;
+  }
+
+  & [data-coast-heading] > :not(.coast-scene) {
+    position: relative;
+    z-index: 1;
+  }
+
+  & [data-coast-heading] :is(h1, p) {
+    color: #fff4ee;
+  }
+
+  & [data-coast-heading] p {
+    max-width: 34ch;
+  }
+
+  & .coast-legacy-overview-title {
+    display: none;
+  }
+
+  & .overview-plot-interaction {
+    border-radius: 9px;
+    background: linear-gradient(#24105a, #5a1f9e 52%, #803982 91%, #3a49a8);
+    overflow: hidden;
+  }
+
+  & .overview-equity-fill {
+    fill: var(--coast-water-fill);
+  }
+
+  & .overview-equity-line {
+    stroke: #d7fff2;
+  }
+
+  & .overview-grid-line {
+    stroke: #c9b1e6;
+    stroke-opacity: 0.32;
+  }
+
+  & .overview-equity-dot {
+    display: none;
+  }
+
+  & .coast-chart-vehicle {
+    position: absolute;
+    display: block;
+    width: clamp(24px, 4vw, 54px);
+    transform: translate(-88%, -68%);
+    pointer-events: none;
+  }
+
+  & .coast-chart-vehicle svg {
+    display: none;
+  }
+
+  & [data-view='journal'] .coast-car,
+  & [data-view='backtesting'] .coast-speedboat,
+  & [data-view='backtesting-15m'] .coast-sailboat,
+  &
+    :is([data-view='analytics-overview'], [data-view='backtesting-combined'])
+    .coast-ferry,
+  & .coast-water-art {
+    display: block;
+  }
+
+  & .coast-water-wave {
+    translate: calc(-1 * var(--coast-wave, 0px)) 0;
+  }
+
+  & .coast-swimmer {
+    translate: var(--coast-swim, 0px) 0;
+  }
+
+  & .coast-depth-chart {
+    position: relative;
+    background: #211652;
+    border-radius: 7px;
+  }
+
+  & .coast-depth-fill {
+    fill: #188c9e;
+    fill-opacity: 0.86;
+  }
+
+  & .coast-depth-outline {
+    stroke: var(--profit);
+  }
+
+  & .coast-anchor {
+    position: absolute;
+    display: block;
+    right: auto;
+    bottom: 1px;
+    color: var(--coast-highlight);
+    pointer-events: none;
+  }
+
+  & .overview-strip-track {
+    background: linear-gradient(var(--card) 50%, #183674 50%);
+  }
+
+  & .overview-strip-bar[data-result='win'] span {
+    background:
+      radial-gradient(circle at 2px 2px, #176c7d 1px, transparent 1.2px) 0 0 /
+        5px 5px,
+      var(--profit);
+    border-radius: 1px 1px 0 0;
+  }
+
+  & .overview-strip-bar[data-result='loss'] span {
+    background:
+      repeating-linear-gradient(0deg, transparent 0 3px, #ffc78860 3px 4px),
+      var(--coast-loss-fill);
+  }
+
+  & .overview-strip-bar span {
+    opacity: 0.92;
+  }
+
+  & .workspace-tab .coast-icon {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+@media (max-width: 600px) {
+  html[data-theme='gta-6'] [data-coast-heading] {
+    min-height: 165px;
+  }
+
+  html[data-theme='gta-6'] .workspace-tab .coast-icon {
+    display: none;
+  }
+}
