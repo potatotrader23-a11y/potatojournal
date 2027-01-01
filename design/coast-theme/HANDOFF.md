@@ -12,6 +12,7 @@ This section replaces anything below that disagrees with it.
 | --- | --- |
 | `app/coast/deep.tsx` | The sea below the shoreline, drawn behind every journal page: light rays, fish that avoid the pointer, a manta ray or turtle, jellyfish further down, and a reef at the end of the page. |
 | `app/coast/tide.tsx` | The sidebar scene. `berths` maps each page to the vehicle that waits on the water. |
+| `app/coast/sunrise.tsx` | Winning days in both calendar layouts, drawn on one canvas behind the cells: a sun that rises, turning rays, waves, and more sparkles from +3R. CSS shows a plain version until it is ready. |
 | `app/coast/motion.tsx` | `CoastCount` counts a number up to its value. `useCoastReveal` marks sections as they scroll into view. |
 
 **Changed**

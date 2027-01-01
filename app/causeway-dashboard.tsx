@@ -27,6 +27,7 @@ import CausewayRoad from './causeway-road';
 import { CoastCount, useCoastReveal } from './coast/motion';
 import { CoastIcon } from './coast/icons';
 import { CoastVehicle } from './coast/art';
+import { CoastSunrise } from './coast/sunrise';
 import { CoastWeather } from './coast/weather';
 import {
   Dialog,
@@ -476,6 +477,7 @@ function CausewayCalendar({
         </div>
       </div>
       <div className="causeway-calendar-wrap">
+        {coast && <CoastSunrise />}
         <table className="causeway-calendar">
           <thead>
             <tr>
@@ -509,6 +511,7 @@ function CausewayCalendar({
                             aria-pressed={selected === day}
                             onClick={() => setSelected(day)}
                             data-tone={tone(result.result)}
+                            data-coast-net={result.result}
                           >
                             <span>{Number(day.slice(-2))}</span>
                             <CoastWeather value={result.result} />

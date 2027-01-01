@@ -2214,3 +2214,56 @@ html[data-theme='gta-6'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Winning days: small sunrises, drawn on one canvas behind the calendar. */
+html[data-theme='gta-6'] {
+  & :is(.coast-month, .causeway-calendar-wrap) {
+    position: relative;
+    isolation: isolate;
+  }
+
+  & .coast-sunrise {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+  }
+
+  /* Until the canvas is ready, and wherever it cannot run. */
+  & .coast-calendar .calendar-day[data-coast-result='win'],
+  & .causeway-calendar button[data-tone='positive'] {
+    background: linear-gradient(
+      160deg,
+      #24407f,
+      #1a5a78 52%,
+      #15707a
+    ) !important;
+  }
+
+  &
+    .coast-month:has(> .coast-sunrise[data-ready])
+    .calendar-day[data-coast-result='win'],
+  &
+    .causeway-calendar-wrap:has(> .coast-sunrise[data-ready])
+    button[data-tone='positive'] {
+    background: none !important;
+
+    & > .coast-weather {
+      display: none;
+    }
+  }
+
+  /* Small print stays readable over the weather. */
+  &
+    .calendar-day:is([data-coast-result='win'], [data-coast-result='loss'])
+    span {
+    color: #fff4ee;
+    text-shadow: 0 1px 3px #170a31d9;
+  }
+
+  & .causeway-calendar button[data-tone='positive'] :is(span, strong) {
+    text-shadow: 0 1px 3px #0d2440cc;
+  }
+}

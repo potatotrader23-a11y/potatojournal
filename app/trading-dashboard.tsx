@@ -18,6 +18,7 @@ import {
   CoastScenery,
   type CoastSceneName,
 } from './coast/art';
+import { CoastSunrise } from './coast/sunrise';
 import { CoastWeather } from './coast/weather';
 import { CoastUploadPreview } from './coast/upload';
 import { coastSelected } from './coast/clock';
@@ -3695,7 +3696,8 @@ function BacktestCalendar({
           tone="loss"
         />
       </div>
-      <div className="mt-5 grid grid-cols-7 overflow-hidden rounded-xl border-l border-t border-border text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="coast-month mt-5 grid grid-cols-7 overflow-hidden rounded-xl border-l border-t border-border text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <CoastSunrise />
         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
           <div
             key={day}
@@ -3735,6 +3737,7 @@ function BacktestCalendar({
                   : onDateSelect?.(date)
               }
               style={{ backgroundColor: tint }}
+              data-coast-net={net}
               data-coast-result={
                 result && !onlyOpen
                   ? net > 0
