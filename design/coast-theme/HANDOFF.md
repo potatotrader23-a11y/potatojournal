@@ -1,0 +1,270 @@
+# Coast theme developer handoff
+
+Reviewed branch `coast-theme` at `b31b864` before this handoff. The feature branch starts from `bb7d5cc`, the existing Potato OS journal. The Coast experience is selected through **GTA 6** in the current theme menu. The branch is for review and remains unmerged. Only this branch is excluded from automatic Git deployments in [vercel.json][vercel], and Vercel production tracks `main`.
+
+The source of acceptance is [CHECKLIST.md](CHECKLIST.md). The supplied brief is [PROMPT.md](PROMPT.md), with 44 files in [screenshots](screenshots/) and the original prototype and sound/animation code in [source](source/).
+
+## 1. Done
+
+The rows below match all 54 checked entries in checklist order. Commit numbers point to implementation or follow-up fixes. Some rows verify functionality inherited from `bb7d5cc`, such as auth and trade calculations. Those rows identify where Coast integrates with it. The original inventory is in `3d738e3`, the automated regression tests and first evidence are in `4d55d15`, and the full browser acceptance record is in `c93e007`.
+
+### Shell and navigation
+
+| # | Finished checklist item | Commits | Main files |
+| --- | --- | --- | --- |
+| 01 | Potato OS home, All apps, breadcrumbs, current page, six workspace routes, and phone navigation open/select/dismiss | `a47973e`, `09c5637` | [Dashboard][dashboard], [App Library][library], [Coast styles][styles] |
+| 02 | Skip to workspace, visible focus, compact rail labels, phone drawer close, browser Back/Forward and hash links | `bb7d5cc`, `a47973e`, `c93e007` | [Dashboard][dashboard], [Coast styles][styles] |
+| 03 | Ctrl+K search, empty results, keyboard selection, and commands for pages, apps, Add trade and themes | `bb7d5cc`, `a47973e`, `c93e007` | [Dashboard][dashboard] |
+| 04 | Four theme choices, account identity and submenu, fixture sign-out, and GTA 6 Sound control off initially | `a47973e`, `c9ed6b6` | [Dashboard][dashboard], [Theme tokens][tokens], [Sound][sound] |
+| 05 | Control and simulated Command shortcuts, all palette actions, persisted theme and sound settings, and pause/resume on tab visibility changes | `a47973e`, `c9ed6b6`, `c93e007` | [Dashboard][dashboard], [Sound][sound], [Animation clock][clock] |
+| 06 | App Library tiles open Journal and the Finance and Workout previews, which retain their planned features and All apps return | `09c5637` | [App Library][library], [Islands][island], [Scenery][art] |
+| 07 | Loading, one- and two-source failures, Retry, expired-session Sign in, closeable success/error notices, and keyboard/pointer dismissal | `bb7d5cc`, `66c9739`, `c93e007` | [Dashboard][dashboard], [Feedback][feedback], [Toast][toast] |
+
+### Overview
+
+| # | Finished checklist item | Commits | Main files |
+| --- | --- | --- | --- |
+| 08 | Live and Backtesting views, zero-live state, headline, tooltip, starting and cumulative values, custom range and Replay | `9d5d89e`, `5ba9174` | [Overview dashboard][causeway], [Bridge][bridge], [Date filter][date] |
+| 09 | All bridge periods, Replay/Pause, pointer and keyboard inspection, and measured lightning cadence on a −2R day | `9d5d89e`, `a91e3bf`, `c93e007` | [Overview dashboard][causeway], [Bridge][bridge], [Scene wrapper][life], [Scene engine][engine] |
+| 10 | Win figures, profit factor, green days, drawdown/open risk, closed/open/empty data, missing recorded USD, loading and unavailable states | `bb7d5cc`, `9d5d89e`, `c93e007` | [Overview dashboard][causeway], [Existing calculations][causeway-lib] |
+| 11 | Balance/risk dialog fields and required-date error with the draft retained | `66c9739`, `c93e007` | [Overview forms][forms], [Coast styles][styles] |
+| 12 | Balance persistence, USD estimates with qualifying live results, forced failure and successful retry | `bb7d5cc`, `66c9739`, `c93e007` | [Overview forms][forms], [Overview dashboard][causeway], [Existing calculations][causeway-lib] |
+| 13 | Latest records, All/Winners/Losers, selected detail, empty/loading/error views, links, screenshot review and legacy setup read behavior | `9d5d89e`, `5ba9174`, `66c9739`, `4d55d15` | [Overview dashboard][causeway], [Dashboard][dashboard], [Coast styles][styles] |
+| 14 | Live vs. backtests comparison, strategy counts/totals, All trades, Combined link and conditional tagging hint | `9d5d89e`, `66c9739` | [Overview dashboard][causeway], [Coast styles][styles] |
+| 15 | Day-by-day months, weekday/week totals, empty and populated cells, multiple-record review, day total and Back to top | `5ba9174`, `c93e007` | [Overview dashboard][causeway], [Calendar weather][weather] |
+
+### Shared filters and reviews
+
+| # | Finished checklist item | Commits | Main files |
+| --- | --- | --- | --- |
+| 16 | Date popover presets, year/date controls and Apply dates, with no-reload results and inclusive/open/leap-month coverage | `5ba9174`, `4d55d15` | [Date filter][date], [Dashboard][dashboard], [Workflow tests][flows-test], [Analytics tests][analytics-test] |
+| 17 | Presets and years, range highlights, dismissing a draft, ISO/date-order validation, single-day and no-match ranges | `bb7d5cc`, `5ba9174`, `c93e007` | [Date filter][date], [Coast styles][styles] |
+| 18 | Shared calendar navigation, current month, totals, empty cells, phone day review, missing image, Escape and focus return | `5ba9174`, `c93e007` | [Dashboard][dashboard], [Calendar weather][weather] |
+| 19 | Breakeven and open live days, dated empty-day log, desktop notes/images, phone nested viewer and focus return | `5ba9174`, `66c9739`, `c93e007` | [Dashboard][dashboard], [Calendar weather][weather] |
+| 20 | Uploaded images in the viewer from History, trade review, Calendar and Overview, including accessible labels and missing-image states | `5ba9174`, `66c9739`, `4d55d15` | [Dashboard][dashboard], [Overview dashboard][causeway], [Upload preview][upload] |
+
+### Live journal
+
+| # | Finished checklist item | Commits | Main files |
+| --- | --- | --- | --- |
+| 21 | Analytics, Trades count, Calendar, empty history, an open entry and updated results after closing or editing | `0db5672`, `5ba9174`, `66c9739` | [Dashboard][dashboard], [Equity and drawdown][equity] |
+| 22 | Analytics, equity, drawdown and outcomes with completed trades, initial loader, dated Add trade and empty range | `0db5672`, `5ba9174`, `c93e007` | [Dashboard][dashboard], [Equity and drawdown][equity], [Date filter][date] |
+| 23 | Strategy/result/sort filters, clearing filters, pagination, empty date range and desktop/phone trade review | `bb7d5cc`, `5ba9174`, `c93e007` | [Dashboard][dashboard], [Coast styles][styles] |
+| 24 | Standard log sheet with London date/time, strategy, direction, entry screenshot and notes, saved open trade and updated counts | `66c9739`, `4d55d15`, `a91e3bf` | [Dashboard][dashboard], [Upload preview][upload], [Workflow tests][flows-test] |
+| 25 | Dated entry from Calendar, invalid file, Cancel, Keep editing, Discard draft, failed save with preserved draft, successful retry and no record on discard | `5ba9174`, `66c9739`, `c93e007` | [Dashboard][dashboard], [Upload preview][upload], [Review backend][fixture] |
+| 26 | Overview quick log with open/closed modes, trade inputs and derived R/USD, screenshot, notes, failure and retry | `66c9739`, `c93e007` | [Overview forms][forms], [Existing calculations][causeway-lib], [Review backend][fixture] |
+| 27 | 15m loss without MAE, edit to +3R with MAE, row/calendar refresh, invalid MAE rejection, and exit-image upload/replacement retaining the entry image | `66c9739`, `4d55d15` | [Dashboard][dashboard], [Upload preview][upload], [Workflow tests][flows-test] |
+| 28 | 5m close with new image, Cancel, pending and failed save, retry with retained MAE and Edit result dialog | `66c9739`, `a91e3bf`, `c93e007` | [Dashboard][dashboard], [Coast styles][styles], [Review backend][fixture] |
+| 29 | Final live deletion, empty Trades without reload, both images removed and repeated delete rejected safely | `66c9739`, `4d55d15` | [Dashboard][dashboard], [Feedback][feedback], [Workflow tests][flows-test] |
+| 30 | Canceled live deletion, pending/error state without row loss, retry and calendar removal | `66c9739`, `a91e3bf`, `c93e007` | [Dashboard][dashboard], [Feedback][feedback], [Review backend][fixture] |
+
+### 5m and 15m backtest
+
+| # | Finished checklist item | Commits | Main files |
+| --- | --- | --- | --- |
+| 31 | Log, Calendar, Analytics, Weekdays, Monthly Heatmap and counted History for each strategy, with +2R or +3R wins and −1R losses | `0db5672`, `5ba9174`, `7dec716`, `66c9739` | [Dashboard][dashboard], [Coast styles][styles] |
+| 32 | Save and advance across a month boundary, edit and return to History, result/file validation, chart upload, replacement and removal | `66c9739`, `4d55d15` | [Dashboard][dashboard], [Upload preview][upload], [Workflow tests][flows-test] |
+| 33 | Edit Cancel, PNG/JPEG/WebP previews, invalid/oversized uploads, failed update retaining the saved chart and successful replacement | `66c9739`, `a91e3bf`, `c93e007` | [Dashboard][dashboard], [Coast styles][styles], [Review backend][fixture] |
+| 34 | Analytics filters, metrics, equity inspection, date axis, drawdown, history strip, outcomes, edge, required win rate, loading and no matches | `0db5672`, `5ba9174`, `c93e007` | [Dashboard][dashboard], [Equity and drawdown][equity], [Analytics view][analytics], [Date filter][date] |
+| 35 | Both weekday surfboard comparisons and monthly buildings driven by stored results | `7dec716` | [Dashboard][dashboard], [Research art][research], [Coast styles][styles] |
+| 36 | Weekday and sample details, heatmap legend/year totals, breakeven month, month drill-down and empty month | `7dec716`, `c93e007` | [Dashboard][dashboard], [Research art][research] |
+| 37 | Grouped History, per-row Edit/Delete, scoped Delete all, cancellation, count refresh and empty 5m history with 15m intact | `66c9739`, `4d55d15` | [Dashboard][dashboard], [Feedback][feedback], [Workflow tests][flows-test] |
+| 38 | History result filters, empty states, viewer and pending/server errors in both deletion dialogs | `66c9739`, `a91e3bf`, `c93e007` | [Dashboard][dashboard], [Coast styles][styles], [Review backend][fixture] |
+
+### Combined backtest and Analytics overview
+
+| # | Finished checklist item | Commits | Main files |
+| --- | --- | --- | --- |
+| 39 | Read-only Combined Calendar, Analytics, Compare strategies and Monthly Heatmap, shared charts and calendar and both strategy counts | `0db5672`, `5ba9174`, `7dec716` | [Dashboard][dashboard], [Equity and drawdown][equity], [Research art][research] |
+| 40 | Combined date filters, counts and metric groups, loading and no matching records | `0db5672`, `5ba9174`, `c93e007` | [Dashboard][dashboard], [Date filter][date] |
+| 41 | Three comparison toggles, chronological curves/tooltips, totals, expectancy, drawdown and streaks, Monthly/Annual grouping, empty filter and heatmap drill-down | `bb7d5cc`, `7dec716`, `c93e007` | [Dashboard][dashboard], [Analytics calculations][analytics-lib] |
+| 42 | Analytics overview live and backtest sources, date controls, metrics and charts, monthly/recent rows, keyboard trade strip and shared errors/viewer | `0db5672`, `5ba9174`, `c93e007` | [Analytics view][analytics], [Equity and drawdown][equity], [Dashboard][dashboard], [Date filter][date] |
+
+### Sign-in
+
+| # | Finished checklist item | Commits | Main files |
+| --- | --- | --- | --- |
+| 43 | Sign-in fields and show/hide, recovery and account links, and successful fixture sign-in to App Library | `09c5637`, `c93e007` | [Login form][login], [Auth road][auth-road], [App Library][library] |
+| 44 | Pending sign-in, missing configuration, connectivity, credentials, confirm-email and rate-limit responses in isolation | `09c5637`, `a91e3bf`, `c93e007` | [Login form][login], [Login page][login-page], [Review backend][fixture] |
+| 45 | Create account, existing constraints/show-hide, pending and return controls, failed attempt and confirmation notice | `09c5637`, `a91e3bf`, `c93e007` | [Login form][login], [Auth road][auth-road], [Review backend][fixture] |
+| 46 | Reset request, pending and neutral success, rate/backend/network errors, sign-in return and recovery callback into update mode | `09c5637`, `a91e3bf`, `c93e007` | [Login form][login], [Existing auth callback][auth-callback], [Review backend][fixture] |
+| 47 | Expired recovery, password mismatch and previous/weak passwords, pending and successful update, Coast road and sound in all auth modes | `09c5637`, `a91e3bf`, `c93e007` | [Login page][login-page], [Login form][login], [Auth road][auth-road], [Sound][sound], [Review backend][fixture] |
+
+### Cross-cutting
+
+| # | Finished checklist item | Commits | Main files |
+| --- | --- | --- | --- |
+| 48 | Scene/reflow checks, 32 icon definitions, shared scheduler pausing offscreen/hidden/outside Coast, and static reduced-motion output | `a47973e`, `a8f10f5`, `4d55d15` | [Icons][icons], [Animation clock][clock], [Clock test][clock-test], [Coast styles][styles] |
+| 49 | Desktop and phone frame samples, six contrast checks, reduced-motion scene, instant replay and dialog timing | `a91e3bf`, `dff0d4c`, `c93e007` | [Scene wrapper][life], [Animation clock][clock], [Bridge][bridge], [Coast styles][styles] |
+| 50 | Read-only Setup audit, Coast-only hiding, saved-tag compatibility, and keeping mock data, placeholder art, Undo and weekend rules out of runtime | `66c9739`, `4d55d15`, `c93e007` | [Dashboard][dashboard], [Overview forms][forms], [Overview dashboard][causeway], [Existing Setup definitions][causeway-lib], [Checklist](CHECKLIST.md) |
+| 51 | Successful mutation notices and refreshed results, invalid balance error, Coast-only Sound and visual checks of the other three themes | `a47973e`, `66c9739`, `c9ed6b6`, `c93e007` | [Feedback][feedback], [Toast][toast], [Sound][sound], [Overview forms][forms], [Theme tokens][tokens] |
+| 52 | Firework, rain, splash, row and plane feedback, plus measurement of all 13 wired sound cues, mute/persistence, visibility pause/resume and theme isolation | `66c9739`, `c9ed6b6`, `a91e3bf`, `c93e007` | [Feedback][feedback], [Scene engine][engine], [Sound][sound], [Toast][toast] |
+| 53 | Isolated writes, zero/one/same-day records, month edges, out-of-range and date edits, rejected writes, missing-row delete, screenshot lifecycle and final live deletion | `4d55d15`, `a91e3bf` | [Workflow tests][flows-test], [Review backend][fixture], [Analytics tests][analytics-test] |
+| 54 | Forced failed writes/deletes and recovery, plus all 44 reference states at both widths, including full viewer, confirmations, messages and auth responses | `a91e3bf`, `c93e007` | [Checklist](CHECKLIST.md), [Review backend][fixture], [Workflow tests][flows-test], [References](screenshots/) |
+
+## 2. Not done
+
+There are **zero unticked items** in [CHECKLIST.md](CHECKLIST.md). The checkmarks describe the isolated browser and automated work completed. These limits still apply to acceptance:
+
+| Remaining coverage | What is left |
+| --- | --- |
+| Physical hardware | The phone layouts were emulated in Chromium on Windows. Try a physical phone and a Mac if those are release targets. The Command shortcut was simulated. Speaker calibration and device-specific sound behavior are untested. |
+| Live integration | Sign-in, rate limits, recovery, failure injection and all mutations ran against the loopback fixture. Live mail delivery, production auth, and production writes or deletes were outside this pass. The setup audit was read-only. |
+| Browser and accessibility breadth | The 88-state pass was in Chromium. Verify Safari/Firefox and assistive technology if required. Browser overflow was checked for every state at 1440px and 390px. The extra 360px checks covered the Overview shell and backtest form. Contrast was sampled for six pairs. |
+| Repeatable visual and audio audit | The 44 references and Node tests are in Git. The Playwright comparison, individual annotations, 88 captures, audio recording and measurements are prior local QA artifacts outside Git. Retrieve the comparison gallery from the original Codex review or recreate it with an isolated preview. The package scripts do not run a browser visual suite. |
+
+## 3. Bugs, tests, and visual differences
+
+### Bugs and checks
+
+- Fixed the Coast bridge scrubber intercepting period button clicks, added Pause to the existing Replay button, and fixed horizontal overflow and keyboard focus indication for the visually hidden file inputs. The standard live upload also now emits its tap cue. See `a91e3bf`.
+- Avoided redundant scene style changes, including rain-offset updates while dry. See `dff0d4c`. The final local sample averaged about 62 fps in both viewports. It was a Chromium measurement on the review machine. All 13 wired cues were measured at the browser mix, and the sample stayed below clipping.
+- No unresolved Coast-specific defect surfaced in the final isolated pass. The work ended with type checking, changed-file lint, 12 Node test results with the fixture enabled, and the production build passing. Full repository lint still reports **19 pre-existing findings**, mostly accessibility issues in shared UI primitives, chart typing, and React effect checks in the mobile hook/carousel. Untracked build artifacts also create noise if included in a lint scan.
+- For this documentation-only handoff, the default Node test run passed nine tests and skipped the opt-in fixture suite. The integration result above is from the prior isolated implementation pass.
+- A successful backtest write and its follow-up read are separate requests. If the write succeeds and the read fails, the UI offers Retry to refresh History. Live mutations similarly refresh through the existing journal fetch path and use its load-error handling. A read failure can leave old rows visible until the retry completes.
+
+### Differences from the reference images
+
+| Reference area | What the branch shows |
+| --- | --- |
+| 01–08, 39, Overview and shell | The bridge uses stored chronology, cumulative R and the existing qualifying USD calculation. Period/date controls, anchored date picker, palette, account menu and rail retain their app ordering and placement. The phone uses the existing drawer and narrows the layout. Scenery and type scale with viewport width. |
+| 09, 18, 23, 33, 37, 40, calendars and day review | Desktop uses the existing inspector where the journal/backtest calendar provides it, and phone uses the existing dialog. Day and week summaries follow the stored records. The Overview day review and chart images depend on the selected record. A date with no screenshot has an explicit empty state. |
+| 10–12, App Library and app previews | The launcher uses the supplied island motifs. Finance and Workout remain informational previews. Tiles stack on phone, and the skyline fills the available space rather than using the prototype’s fixed composition. |
+| 13–17, live journal | Journal keeps its actual tabs, inspector, open-trade sheet and completion/result dialog. The mockup’s full edit-entry sheet differs from the available **Edit result** flow. The close effect shows the saved strategy’s reward. The 5m QA capture therefore shows +2R where the mockup showed a 15m +3R. |
+| 19–22, 28–29, 31–32, backtest forms and mutation states | Existing date rules, fixed returns, image validation and confirmations drive the states. The error capture uses an actual failed fixture write. The reference’s weekend warning and Undo actions are absent. Toast and effects follow the real confirmation and save controls. History and Delete all stay scoped to the selected strategy. |
+| 24–27, 34–38, 41, charts and research screens | Actual chart calculations and axis scales supply the curves, drawdown, streaks, weekday stats and heatmaps. Empty metrics use the app’s empty labels. Heatmaps and tables can scroll within their own container. The phone puts chart controls and rows into the existing responsive layout. |
+| 30, chart viewer | The existing in-app viewer presents the saved upload at a larger scale than the prototype modal and preserves the image aspect ratio. Browser tests used uploaded fixture files as the chart content. |
+| 42–44, auth | The Coast road frames the existing sign-in and recovery forms, including the app’s wording and validation. The same scene also covers the existing new-password state. The mobile form stacks below the road. |
+
+## 4. Decisions where the brief and app disagreed
+
+- The app’s data, routes, API, auth and calculations take priority. The prototype templates supplied layout and art. They did not supply runtime records, generated candles or a second analytics engine. A branch diff from `bb7d5cc` leaves `app/api`, `app/auth`, `lib` and `supabase` unchanged.
+- Live trade editing is still result, notes, MAE for a win, and post-trade screenshot replacement. Original timestamp, direction and entry fields stay outside that edit flow. Removing an existing post-trade screenshot independently also falls outside the current API. Extending either would need explicit product scope.
+- Delete actions stay permanent. The plane notices carry status, and the confirmation dialogs keep their cancel actions. No Undo was added. The existing date validation continues to permit dates the prototype’s example would reject.
+- Three launchers remain available. Only Journal has a working workspace. The existing Finance and Workout preview pages, logo, command palette, mobile drawer and discrete view filters were preserved.
+- The 32 kit icons are available as definitions. They are applied where a corresponding app control exists. The risk of changing behavior by adding missing prototype controls was avoided by leaving those controls absent. Pause is a state of the same Replay button.
+- The five setup choices were hidden in GTA 6 after the read-only audit. Existing saved tags remain readable in all themes and the original themes keep their setup controls. Coast backtest edits omit the setup property in the payload and use the existing update semantics. No data migration or tag cleanup ran.
+- Git auto-deploy is disabled explicitly for `coast-theme` so the review branch can be pushed without creating a preview build. Production config and `main` were left alone. See `b31b864`.
+
+## 5. Where things live
+
+| Area | Engineering entry points |
+| --- | --- |
+| Theme tokens and gating | [Theme tokens][tokens] is the GTA 6 palette. [Coast styles][styles] contains the scoped layouts and motion. [Workspace theme][theme] resolves the stored theme and sets the root attribute. [Root layout][layout] loads Archivo and imports the stylesheet. |
+| Scenes | [Scene engine][engine] ports `makeLife`, `makeFx` and `makeSound` from [source/life.js](source/life.js). [Animation clock][clock] coordinates visible consumers. [Scene wrapper][life] binds the engine to canvas, pointer, weather, progress and audio. [Scenery][art] and [Ships][ships] supply the shared SVG layouts and vehicles. [Bridge][bridge], [Auth road][auth-road] and [Islands][island] handle their respective entry points. |
+| Charts and calendars | [Equity and drawdown][equity] and [Analytics view][analytics] render chart/strip UI. [Water art][water], [Calendar weather][weather] and [Research art][research] supply the Coast visuals. `CalendarWorkspace`, `BacktestCalendar`, `BacktestWeekdayAnalytics`, and `BacktestMonthlyHeatmap` are in [Dashboard][dashboard]. `CausewayCalendar` is in [Overview dashboard][causeway]. |
+| Effects and messages | [Feedback][feedback] holds `coastFeedback`, `coastOrigin`, `coastRowExit` and the effect canvas. It receives acknowledged results from the existing requests and dispatches the Coast cue/effect. [Toast][toast] renders the plane-towed notice, and [Coast styles][styles] owns the page-change wave and reduced-motion styles. |
+| Sound | [Sound][sound] controls gesture opt-in, the local preference, action events and suspending audio in hidden tabs or other themes. The oscillators, noise, effects and ambient mix are in `makeSound` in [Scene engine][engine]. `coastCue` and `coastMood` are in [Scene wrapper][life]. There are no audio downloads in the app. |
+| Icons | [Icons][icons] defines the kit symbols and the existing-icon fallback. [Coast styles][styles] animates the fill for hover and selection. Original supplied art is in [Icons.dc.html](source/Icons.dc.html). |
+| Backtest add/edit | The `Backtesting` component in [Dashboard][dashboard] uses POST on the [backtest collection route][backtests-api] and PATCH on the [backtest row route][backtest-id-api]. New entries advance the date, and Coast edits return to History. Use the saved-image preview logic and [Upload preview][upload] for UI changes. |
+| Backtest delete | `deleteBacktest` and `deleteAllBacktests` in the same component use DELETE on the [row route][backtest-id-api] for one entry and on the [collection route][backtests-api] for a timeframe. Keep the dialog’s pending/error handling and run the splash after acknowledgement. |
+| Live add | `TradeDialog` in [Dashboard][dashboard] handles the Journal/Calendar open-trade sheet. `CausewayTradeForm` in [Overview forms][forms] handles the Overview quick log. Both call the existing [trades API][trades-api]. |
+| Live edit/close/delete | `CompleteTradeDialog` handles close and Edit result. `Journal` owns delete confirmation, and `LiveTradeHistory` and `TradeReview` open the selected record. They share the existing [trade-row route][trade-id-api] and the `refreshLiveJournal` path in [Dashboard][dashboard]. |
+
+## 6. Install, run, test, and build
+
+From the repo root, use Node.js 22.13 or later. Node 24 was used for review. Install the lockfile’s dependencies and run Next locally:
+
+```sh
+npm ci
+npm run dev
+```
+
+Set the app’s environment in the process or an untracked `.env.local`. The repo ships [an example file][env-example]. These are the variable **names**:
+
+| Variable | Used by |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Browser, server and proxy Supabase client endpoint. |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser, server and proxy Supabase publishable credential. |
+| `POTATO_COAST_FIXTURE_PORT` | Optional port override for the local review backend. Keep the default for the checked-in integration test. |
+| `POTATO_RUN_COAST_FIXTURE_TEST` | Opt-in for the mutation integration suite. See the skip condition in [Workflow tests][flows-test]. |
+
+Use these checks for code review. The default Node run skips the opt-in mutation suite. Font assets loaded through Next can require network access for a clean build.
+
+```sh
+npx tsc --noEmit --incremental false
+npm run lint -- --ignore-pattern '.next-stale-account-route/**' --ignore-pattern 'design/coast-theme/source/**' --format unix
+node --experimental-strip-types --test tests/*.test.mjs
+npm run build
+```
+
+For a lint check without baseline errors, pass just the changed paths to `npx oxlint`. The full lint command above is expected to report the 19 baseline findings. `npm run start` can serve the built app locally.
+
+For isolated mutation verification:
+
+1. Start a fresh copy of the fixture with `node tests/local-review-backend.mjs`. Use the default backend port. The fixture stores records and images in memory and binds to loopback.
+2. Start Next with `npm run dev -- --hostname localhost --port 3047`. Set the app’s Supabase URL to the fixture endpoint printed by its startup command. Use the test-only publishable credential and fake sign-in defined in [Workflow tests][flows-test]. The integration test expects the app on port 3047 and checks for the backend fixture marker before sending writes.
+3. Enable `POTATO_RUN_COAST_FIXTURE_TEST` as defined in the test’s skip condition and rerun the same Node test command in a third process. The integration test deletes the fixture’s 5m history and expects zero live rows at startup. Start from a fresh backend and use this flag only for the isolated fixture.
+4. For browser image review, the production image optimizer is configured for signed Supabase HTTPS URLs in [next.config.ts][next-config]. The QA checkout allowed only the loopback fixture’s signed path and served those uploaded fixture bytes during review. Keep that allowance in the disposable QA checkout. The checked-in API tests can verify uploaded bytes directly without changing production image settings.
+
+## 7. Which data the preview uses
+
+The review preview at **http://localhost:3047** uses the in-memory [review backend][fixture] and synthetic test records. On this machine the preview login endpoint was reachable and the loopback backend answered its fixture check during the handoff. Restarting that backend resets its data. The app running there uses the same journal routes and client workflows as the real app, with mocked auth, storage and persistence at the local endpoint.
+
+A normal app instance uses whichever Supabase project its environment points to. The review never targeted your live database for writes or deletes. Production’s existing connections remain in place. At the pushed review tip before this handoff, `coast-theme` had no Vercel deployment and its Git deploy rule was disabled.
+
+## 8. Saved entries using the five Setup names
+
+The implementation’s read-only audit found **333 saved backtests and zero live trades** in the account at the time of inspection. None of those records used the five labels:
+
+| Setup label | Saved uses found |
+| --- | --- |
+| Asia range break | 0 |
+| Open retest | 0 |
+| Trend pullback | 0 |
+| Liquidity sweep | 0 |
+| News fade | 0 |
+
+These are historical audit results. No new production audit ran for this handoff. No entry was removed or retagged. If a future global cleanup is approved, recheck the live rows and `variables.journalSetup` on backtests first.
+
+## 9. Questions for the owner
+
+No decision is needed to review the pushed branch.
+
+1. Should a later release allow editing original live entry fields or removing a saved exit screenshot? Both would extend the current API.
+2. Should the five Setup choices eventually be retired in Dark, Light and Space as well? The current branch hides them in GTA 6 and preserves stored labels.
+3. Should the full viewport comparison and audio sample be kept as recurring browser tests for future redesigns? The current evidence is a local gallery, with the repeatable clock and mutation checks in Git.
+
+[dashboard]: ../../app/trading-dashboard.tsx
+[library]: ../../app/app-library.tsx
+[tokens]: ../../app/workspace-themes.css
+[theme]: ../../lib/workspace-theme.ts
+[layout]: ../../app/layout.tsx
+[styles]: ../../app/coast/coast.css
+[icons]: ../../app/coast/icons.tsx
+[art]: ../../app/coast/art.tsx
+[ships]: ../../app/coast/ships.ts
+[island]: ../../app/coast/island.tsx
+[engine]: ../../app/coast/engine.mjs
+[life]: ../../app/coast/life.tsx
+[clock]: ../../app/coast/clock.ts
+[water]: ../../app/coast/water.tsx
+[weather]: ../../app/coast/weather.tsx
+[research]: ../../app/coast/research-art.tsx
+[sound]: ../../app/coast/sound.tsx
+[feedback]: ../../app/coast/feedback.tsx
+[toast]: ../../components/ui/toast.tsx
+[upload]: ../../app/coast/upload.tsx
+[auth-road]: ../../app/coast/auth-road.tsx
+[login]: ../../app/login/login-form.tsx
+[login-page]: ../../app/login/page.tsx
+[auth-callback]: ../../app/auth/callback/route.ts
+[causeway]: ../../app/causeway-dashboard.tsx
+[causeway-lib]: ../../lib/causeway.ts
+[bridge]: ../../app/causeway-road.tsx
+[forms]: ../../app/causeway-forms.tsx
+[analytics]: ../../app/overview.tsx
+[analytics-lib]: ../../lib/journal-analytics.ts
+[equity]: ../../app/overview-equity.tsx
+[date]: ../../app/workspace-date-filter.tsx
+[trades-api]: ../../app/api/trades/route.ts
+[trade-id-api]: ../../app/api/trades/[id]/route.ts
+[backtests-api]: ../../app/api/backtests/route.ts
+[backtest-id-api]: ../../app/api/backtests/[id]/route.ts
+[fixture]: ../../tests/local-review-backend.mjs
+[flows-test]: ../../tests/coast-flows.test.mjs
+[clock-test]: ../../tests/coast-clock.test.mjs
+[analytics-test]: ../../tests/journal-analytics.test.mjs
+[env-example]: ../../.env.example
+[next-config]: ../../next.config.ts
+[vercel]: ../../vercel.json
