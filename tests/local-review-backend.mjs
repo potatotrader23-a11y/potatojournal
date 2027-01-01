@@ -2,6 +2,10 @@
 // No database connection, environment variables, credentials, or network writes.
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const port = Number(process.env.POTATO_COAST_FIXTURE_PORT || 3048);
+const appPort = port - 1;
 
 const user = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -12,25 +16,34 @@ const user = {
   user_metadata: {},
   created_at: '2025-01-01T00:00:00Z',
 };
-const backtests = Array.from({ length: 24 }, (_, index) => {
-  const day = String((index % 12) + 1).padStart(2, '0');
-  const month = index < 12 ? '06' : '11';
-  const timeframe = index % 2 ? '15m' : '5m';
-  return {
-    id: randomUUID(),
-    user_id: user.id,
-    instrument: 'GBPUSD',
-    timeframe,
-    backtest_date: `2026-${month}-${day}`,
-    created_at: `2026-${month}-${day}T10:00:00Z`,
-    variables: {},
-    results: { resultR: index % 3 ? (timeframe === '5m' ? 2 : 3) : -1 },
-    image_path: null,
-  };
-});
+const baselineBacktests = () =>
+  Array.from({ length: 24 }, (_, index) => {
+    const day = String((index % 12) + 1).padStart(2, '0');
+    const month = index < 12 ? '06' : '11';
+    const timeframe = index % 2 ? '15m' : '5m';
+    return {
+      id: randomUUID(),
+      user_id: user.id,
+      instrument: 'GBPUSD',
+      timeframe,
+      backtest_date: `2026-${month}-${day}`,
+      created_at: `2026-${month}-${day}T10:00:00Z`,
+      variables: {},
+      results: { resultR: index % 3 ? (timeframe === '5m' ? 2 : 3) : -1 },
+      image_path: null,
+    };
+  });
 const trades = [];
-const records = { backtests, trades };
+const records = { backtests: baselineBacktests(), trades };
 const objects = new Map();
+const faults = new Map();
+const readBytes = async (request) => {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  return Buffer.concat(chunks);
+};
+const readJson = async (request) =>
+  JSON.parse((await readBytes(request)).toString() || '{}');
 const accessToken = () => {
   const encode = (value) =>
     Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -38,12 +51,15 @@ const accessToken = () => {
 };
 
 createServer(async (request, response) => {
-  const url = new URL(request.url, 'http://127.0.0.1:3048');
-  response.setHeader('Access-Control-Allow-Origin', 'http://localhost:3047');
+  const url = new URL(request.url, 'http://127.0.0.1:' + port);
+  response.setHeader(
+    'Access-Control-Allow-Origin',
+    'http://localhost:' + appPort,
+  );
   response.setHeader('Access-Control-Allow-Headers', '*');
   response.setHeader(
     'Access-Control-Allow-Methods',
-    'GET, HEAD, POST, PATCH, DELETE, OPTIONS',
+    'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS',
   );
   const send = (body, status = 200) => {
     response.writeHead(status, { 'Content-Type': 'application/json' });
@@ -52,6 +68,49 @@ createServer(async (request, response) => {
   if (request.method === 'OPTIONS') return send(null, 204);
   if (url.pathname === '/__coast_fixture')
     return send({ fixture: 'potato-journal-coast' });
+  if (
+    url.pathname === '/__coast_fixture/control' &&
+    request.method === 'POST'
+  ) {
+    const control = await readJson(request);
+    if (control.reset) {
+      records.backtests.splice(
+        0,
+        records.backtests.length,
+        ...(control.empty ? [] : baselineBacktests()),
+      );
+      records.trades.length = 0;
+      user.user_metadata = {};
+      faults.clear();
+      objects.clear();
+    }
+    if (control.clearFaults) faults.clear();
+    for (const fault of control.faults ?? []) {
+      const key = fault.method + ' ' + fault.path;
+      faults.set(key, fault);
+    }
+    return send({
+      ok: true,
+      counts: {
+        backtests: records.backtests.length,
+        trades: records.trades.length,
+        images: objects.size,
+      },
+    });
+  }
+  const faultKey = request.method + ' ' + url.pathname;
+  const fault = faults.get(faultKey);
+  if (fault) {
+    if (!fault.repeat) faults.delete(faultKey);
+    if (fault.delay) await delay(fault.delay);
+    if (fault.status) {
+      const code = fault.code ?? 'fixture_failure';
+      return send(
+        { message: 'Isolated test failure', code, error_code: code },
+        fault.status,
+      );
+    }
+  }
   if (url.pathname === '/auth/v1/token')
     return send({
       access_token: accessToken(),
@@ -60,7 +119,15 @@ createServer(async (request, response) => {
       refresh_token: 'local-fixture',
       user,
     });
-  if (url.pathname === '/auth/v1/user') return send(user);
+  if (url.pathname === '/auth/v1/user') {
+    if (request.method === 'PUT') {
+      const body = await readJson(request);
+      if (body.data) Object.assign(user.user_metadata, body.data);
+    }
+    return send(user);
+  }
+  if (url.pathname === '/auth/v1/recover') return send({});
+  if (url.pathname === '/auth/v1/signup') return send(user);
   if (url.pathname === '/auth/v1/logout') return send(null, 204);
 
   const storage =
@@ -83,9 +150,7 @@ createServer(async (request, response) => {
         signedURL: '/object/sign/' + key + '?token=local-fixture',
       });
     }
-    const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
-    const bytes = Buffer.concat(chunks);
+    const bytes = await readBytes(request);
     if (request.method === 'POST' && path) {
       const contentType =
         request.headers['content-type'] ?? 'application/octet-stream';
@@ -137,9 +202,7 @@ createServer(async (request, response) => {
     selected.forEach((row) => rows.splice(rows.indexOf(row), 1));
     return send(null, 204);
   }
-  const chunks = [];
-  for await (const chunk of request) chunks.push(chunk);
-  const body = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+  const body = await readJson(request);
   if (request.method === 'PATCH')
     selected.forEach((row) => Object.assign(row, body));
   if (request.method === 'POST')
@@ -151,6 +214,6 @@ createServer(async (request, response) => {
       ...body,
     });
   return send(null, 204);
-}).listen(3048, '127.0.0.1', () => {
-  console.log('Loopback review backend listening on 127.0.0.1:3048');
+}).listen(port, '127.0.0.1', () => {
+  console.log('Loopback review backend listening on 127.0.0.1:' + port);
 });

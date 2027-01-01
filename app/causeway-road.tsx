@@ -220,6 +220,7 @@ export default function CausewayRoad({
   formatChange,
 
   replay,
+  onReplayEnd,
 
   coast = false,
 }: {
@@ -232,6 +233,7 @@ export default function CausewayRoad({
   formatChange: (value: number) => string;
 
   replay: number;
+  onReplayEnd: () => void;
 
   coast?: boolean;
 }) {
@@ -325,7 +327,10 @@ export default function CausewayRoad({
 
         setCursor(Math.round(progress * stop));
 
-        if (progress >= 1) cancel();
+        if (progress >= 1) {
+          cancel();
+          onReplayEnd();
+        }
       });
 
       replayStop.current = cancel;
@@ -356,7 +361,7 @@ export default function CausewayRoad({
     replayFrame.current = window.requestAnimationFrame(drive);
 
     return () => window.cancelAnimationFrame(replayFrame.current);
-  }, [coast, replay, stop]);
+  }, [coast, onReplayEnd, replay, stop]);
 
   function stopDriving() {
     window.cancelAnimationFrame(replayFrame.current);
@@ -364,6 +369,7 @@ export default function CausewayRoad({
     replayStop.current?.();
 
     replayStop.current = null;
+    if (coast && replay) onReplayEnd();
   }
 
   const rain = Array.from({ length: 192 }, (_, i) => {

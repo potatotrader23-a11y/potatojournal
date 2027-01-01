@@ -221,6 +221,7 @@ html[data-theme='gta-6'] {
   }
 
   & .causeway-hero-copy {
+    z-index: 5;
     max-width: 900px;
     padding-block-start: clamp(24px, 3.6vw, 65px);
   }
@@ -743,6 +744,18 @@ html[data-theme='gta-6'] {
 
   & .result-choice-loss .coast-result-art .coast-icon-fill {
     fill: #ac9fd4;
+  }
+
+  & input[type='file'].sr-only {
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+  }
+
+  & label:has(+ input[type='file'].sr-only:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
   & [data-slot='toast-viewport'] {

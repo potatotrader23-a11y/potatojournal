@@ -1,13 +1,14 @@
 'use client';
 
 import Image from 'next/image';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUpRight,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Pause,
   RotateCcw,
 } from 'lucide-react';
 import {
@@ -611,6 +612,7 @@ export default function CausewayDashboard({
   const [filter, setFilter] = useState<TradeFilter>('All');
   const [selected, setSelected] = useState<string | null>(null);
   const [replay, setReplay] = useState(0);
+  const pauseReplay = useCallback(() => setReplay(0), []);
   const [balance, setBalance] = useState(initialBalance);
   const [editingBalance, setEditingBalance] = useState(false);
   const [setupError, setSetupError] = useState('');
@@ -808,11 +810,21 @@ export default function CausewayDashboard({
             ))}
             <button
               type="button"
-              onClick={() => setReplay((current) => current + 1)}
+              onClick={() =>
+                setReplay((current) => (coast && current ? 0 : current + 1))
+              }
               disabled={!days.length}
             >
-              <CoastIcon name="Replay" fallback={<RotateCcw size={14} />} />{' '}
-              Replay
+              {coast && replay ? (
+                <>
+                  <Pause size={14} aria-hidden="true" /> Pause
+                </>
+              ) : (
+                <>
+                  <CoastIcon name="Replay" fallback={<RotateCcw size={14} />} />{' '}
+                  Replay
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -823,6 +835,7 @@ export default function CausewayDashboard({
           format={fmt}
           formatChange={fmtChange}
           replay={replay}
+          onReplayEnd={pauseReplay}
           coast={coast}
         />
         <div className="causeway-road-footer">

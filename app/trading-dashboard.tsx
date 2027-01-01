@@ -5280,9 +5280,11 @@ function TradeDialog({
               type="file"
               accept="image/png,image/jpeg,image/webp"
               className="sr-only"
-              onChange={(event) =>
-                setImageFile(event.target.files?.[0] ?? null)
-              }
+              onChange={(event) => {
+                const selected = event.target.files?.[0] ?? null;
+                setImageFile(selected);
+                if (selected) coastCue('tap');
+              }}
             />
           </Field>
           <CoastUploadPreview
