@@ -20,10 +20,9 @@ export const potatoApps = {
   },
   finance: {
     name: 'Potato Finance',
-    caption: 'Income, expenses, and savings goals',
-    action: 'Preview Finance',
+    caption: 'Debts, bills, and what’s left',
+    action: 'Open Finance',
     icon: Wallet,
-    features: ['Monthly cash flow', 'Expense categories', 'Savings goals'],
   },
   workout: {
     name: 'Potato Workout',
@@ -91,7 +90,7 @@ export function AppPreview({
   app,
   onBack,
 }: {
-  app: Exclude<PotatoApp, 'journal'>;
+  app: Exclude<PotatoApp, 'journal' | 'finance'>;
   onBack: () => void;
 }) {
   const { name, caption, icon: Icon, features } = potatoApps[app];
@@ -105,7 +104,7 @@ export function AppPreview({
       >
         <span className="potato-app-icon">
           <CoastIcon
-            name={app === 'finance' ? 'Finance' : 'Workout'}
+            name="Workout"
             fallback={<Icon aria-hidden="true" size={22} />}
           />
         </span>

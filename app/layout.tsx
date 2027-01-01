@@ -8,6 +8,7 @@ import './workspace-design.css';
 import './causeway.css';
 import './potato-os.css';
 import './coast/coast.css';
+import './finance.css';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',

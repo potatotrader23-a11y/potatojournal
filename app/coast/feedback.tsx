@@ -61,6 +61,32 @@ export function coastFeedback(
   return true;
 }
 
+/** A notice with one button, and its effect. Returns a way to close it. */
+export function coastNotice(
+  kind: EffectKind,
+  title: string,
+  action: { label: string; run: () => void },
+  detail: Omit<Effect, 'kind'> = {},
+) {
+  const notice = toast.add({
+    title,
+    type: kind === 'error' ? 'error' : 'success',
+    timeout: kind === 'error' ? 12_000 : 6000,
+    actionProps: {
+      children: action.label,
+      onClick: () => {
+        toast.close(notice);
+        action.run();
+      },
+    },
+  });
+  coastCue(kind);
+  document.dispatchEvent(
+    new CustomEvent<Effect>('coast-effect', { detail: { kind, ...detail } }),
+  );
+  return () => toast.close(notice);
+}
+
 /** Hides entries, offers Undo for a few seconds, then deletes them for good. */
 export function coastDelete(
   title: string,

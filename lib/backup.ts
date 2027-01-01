@@ -1,4 +1,6 @@
-// One spreadsheet with every backtest and live trade.
+// Spreadsheets with everything in an app, to keep somewhere safe.
+
+import { debtLeft, type Bill, type Debt, type Entry } from './finance.ts';
 
 export type BackupBacktest = {
   id: string;
@@ -64,6 +66,13 @@ function cell(value: string | number | null | undefined) {
   return /[",\r\n]/.test(safe) ? '"' + safe.replaceAll('"', '""') + '"' : safe;
 }
 
+function sheet(rows: (string | number | null | undefined)[][]) {
+  // The mark at the start tells Excel to read accents and symbols correctly.
+  return (
+    '\uFEFF' + rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n'
+  );
+}
+
 export function backupCsv(backtests: BackupBacktest[], trades: BackupTrade[]) {
   const rows = [
     ...trades.map((trade) => ({
@@ -117,12 +126,63 @@ export function backupCsv(backtests: BackupBacktest[], trades: BackupTrade[]) {
       ],
     })),
   ].sort((a, b) => a.at.localeCompare(b.at));
-  // The mark at the start tells Excel to read accents and symbols correctly.
-  return (
-    '\uFEFF' +
-    [columns, ...rows.map(({ cells }) => cells)]
-      .map((row) => row.map(cell).join(','))
-      .join('\r\n') +
-    '\r\n'
-  );
+  return sheet([columns, ...rows.map(({ cells }) => cells)]);
+}
+
+/** Potato Finance: debts and bills first, then every entry by date. */
+export function financeCsv(debts: Debt[], bills: Bill[], entries: Entry[]) {
+  const kinds = {
+    in: 'Money in',
+    spent: 'Spent',
+    bill: 'Bill paid',
+    debt: 'Debt payment',
+  };
+  return sheet([
+    [
+      'Type',
+      'Name',
+      'Date',
+      'Amount PHP',
+      'Still owed PHP',
+      'Monthly payment PHP',
+      'Interest % a month',
+      'Due day',
+      'ID',
+    ],
+    ...debts.map((debt) => [
+      'Debt',
+      debt.name,
+      null,
+      debt.amount,
+      debtLeft(debt, entries),
+      debt.monthly,
+      debt.interest,
+      null,
+      debt.id,
+    ]),
+    ...bills.map((bill) => [
+      bill.kind,
+      bill.name,
+      null,
+      bill.amount,
+      null,
+      null,
+      null,
+      bill.dueDay,
+      bill.id,
+    ]),
+    ...entries
+      .toSorted((a, b) => a.date.localeCompare(b.date))
+      .map((entry) => [
+        kinds[entry.kind],
+        entry.label,
+        entry.date,
+        entry.amount,
+        null,
+        null,
+        null,
+        null,
+        entry.id,
+      ]),
+  ]);
 }

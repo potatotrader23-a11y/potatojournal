@@ -35,6 +35,7 @@ const baselineBacktests = () =>
   });
 const trades = [];
 const records = { backtests: baselineBacktests(), trades };
+const finance = { finance_debts: [], finance_bills: [], finance_entries: [] };
 const objects = new Map();
 const faults = new Map();
 const readBytes = async (request) => {
@@ -80,6 +81,7 @@ createServer(async (request, response) => {
         ...(control.empty ? [] : baselineBacktests()),
       );
       records.trades.length = 0;
+      for (const rows of Object.values(finance)) rows.length = 0;
       user.user_metadata = {};
       faults.clear();
       objects.clear();
@@ -94,6 +96,9 @@ createServer(async (request, response) => {
       counts: {
         backtests: records.backtests.length,
         trades: records.trades.length,
+        debts: finance.finance_debts.length,
+        bills: finance.finance_bills.length,
+        entries: finance.finance_entries.length,
         images: objects.size,
       },
     });
@@ -176,6 +181,52 @@ createServer(async (request, response) => {
         objects.delete(bucket + '/' + prefix);
       return send([]);
     }
+  }
+  const table = url.pathname.replace('/rest/v1/', '');
+  if (Object.hasOwn(finance, table)) {
+    const rows = finance[table];
+    const matches = rows.filter((row) =>
+      ['id', 'user_id'].every(
+        (key) =>
+          !url.searchParams.has(key) ||
+          url.searchParams.get(key) === `eq.${row[key]}`,
+      ),
+    );
+    if (request.method === 'GET') {
+      const from = Number(url.searchParams.get('offset') ?? 0);
+      const count = Number(url.searchParams.get('limit') ?? 1000);
+      return send(matches.slice(from, from + count));
+    }
+    if (request.method === 'DELETE') {
+      for (const row of matches) {
+        rows.splice(rows.indexOf(row), 1);
+        for (const entry of finance.finance_entries) {
+          if (entry.debt_id === row.id) entry.debt_id = null;
+          if (entry.bill_id === row.id) entry.bill_id = null;
+        }
+      }
+      return send(null, 204);
+    }
+    const body = await readJson(request);
+    // The same rule as the real table: a bill is paid once a month.
+    const id = matches[0]?.id ?? body.id;
+    if (
+      body.bill_id &&
+      rows.some(
+        (row) =>
+          row.id !== id &&
+          row.bill_id === body.bill_id &&
+          row.entry_date.slice(0, 7) === body.entry_date.slice(0, 7),
+      ) &&
+      (request.method === 'POST' || matches.length)
+    )
+      return send({ message: 'duplicate key', code: '23505' }, 409);
+    if (request.method === 'PATCH') {
+      for (const row of matches) Object.assign(row, body);
+      return send(matches.map((row) => ({ id: row.id })));
+    }
+    rows.push({ created_at: new Date().toISOString(), ...body });
+    return send(null, 201);
   }
   const match = /^\/rest\/v1\/(backtests|trades)$/.exec(url.pathname);
   if (!match) return send({ message: 'Unsupported fixture endpoint' }, 404);

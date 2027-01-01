@@ -54,6 +54,29 @@ On `coast-theme`. Not on `main` until the owner approves it.
 
 **Checked on sample data only:** types, lint, all 20 tests, a production build, undo for one, several, all and live entries, a refused delete, saving and leaving during the wait, the backup contents, install on desktop and the iPhone steps, milestones on save and in Replay, calm mode, reduced motion, eight widths from 360 to 1920, and text contrast at seven times of day on desktop and phone. About 52 to 61 frames per second in headless Chromium. Real phones and Safari are still untested.
 
+## Potato Finance, 2 January 2027
+
+On `coast-theme`. Not on `main`. **Run `supabase/migrations/20270102090000_finance.sql` on the live database before publishing**, or Finance opens with a load error. The journal does not depend on it.
+
+One screen, by request: the owner has no fixed income, is paying off debt and is easily overwhelmed by buttons. Keep it to one number, two lists and one Add button.
+
+- **The number** is money in, plus what was left from earlier months, minus everything that went out and everything still to pay this month. Ticking a bill or making a planned payment does not change it. A month that ended short starts the next one at zero.
+- **Debts** show what is left and the month they end, from the planned payment or the average paid over three months. Interest only moves the date. It is never added to the balance, and the form says so.
+- **Bills and subscriptions** are ticked when paid and come back each month.
+- **Trends and history** stay closed until opened: six months in and out, where a month went, a pay-more slider, and every entry.
+
+| File | What it does |
+| --- | --- |
+| `lib/finance.ts` | All the sums, added in centavos. |
+| `lib/finance-rows.ts` | Checks what is saved. Used by the form and the server. |
+| `lib/finance-store.ts` | Shows a change at once, saves it in order, and puts it back if the server refuses. |
+| `app/api/finance` | Loads everything, and saves or removes one item. Ids come from the browser, so a repeated save is never doubled. |
+| `app/finance.tsx`, `app/finance.css` | The screen. |
+
+Amounts are in Philippine pesos and days follow the device clock. Download backup gives the Finance file while Finance is open.
+
+**Checked on sample data only:** 33 tests, the table rules on a throwaway Postgres (another account can neither read nor change anything), failed and offline saves, Undo, double taps, the same bill paid on two devices, seven widths from 320 to 1920, contrast at seven times of day, calm mode and reduced motion.
+
 ---
 
 Reviewed branch `coast-theme` at `b31b864` before this handoff. The feature branch starts from `bb7d5cc`, the existing Potato OS journal. The Coast experience is selected through **GTA 6** in the current theme menu. The branch is for review and remains unmerged. Only this branch is excluded from automatic Git deployments in [vercel.json][vercel], and Vercel production tracks `main`.

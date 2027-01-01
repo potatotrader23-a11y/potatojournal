@@ -57,6 +57,7 @@ import {
   type PotatoApp,
 } from './app-library';
 import { CausewayTradeForm } from './causeway-forms';
+import Finance from './finance';
 import {
   journalSetup,
   journalSetups,
@@ -110,7 +111,12 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { backupCsv } from '@/lib/backup';
+import { backupCsv, financeCsv } from '@/lib/backup';
+import {
+  currentFinance,
+  loadFinance,
+  settleFinance,
+} from '@/lib/finance-store';
 import {
   hiddenEntries,
   noHiddenEntries,
@@ -446,7 +452,37 @@ export default function TradingDashboard({
     window.addEventListener('pagehide', leave);
     return () => window.removeEventListener('pagehide', leave);
   }, []);
+  const saveFile = (name: string, content: string, total: number) => {
+    const url = URL.createObjectURL(
+      new Blob([content], { type: 'text/csv;charset=utf-8' }),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${name}-${manilaToday()}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return `Backup saved, ${total} ${total === 1 ? 'entry' : 'entries'}`;
+  };
   const downloadBackup = async () => {
+    if (view === 'finance') {
+      const { status, debts, bills, entries } = currentFinance();
+      if (status !== 'ready') {
+        toast.add({
+          title: 'The backup needs your numbers loaded. Try again in a moment.',
+          type: 'error',
+        });
+        return;
+      }
+      toast.add({
+        title: saveFile(
+          'potato-finance',
+          financeCsv(debts, bills, entries),
+          debts.length + bills.length + entries.length,
+        ),
+        type: 'success',
+      });
+      return;
+    }
     if (backtestsLoading || tradesLoading) {
       toast.add({
         title: 'Your journal is still loading. Try again in a moment.',
@@ -461,25 +497,19 @@ export default function TradingDashboard({
       });
       return;
     }
-    const url = URL.createObjectURL(
-      new Blob([backupCsv(backtests, trades)], {
-        type: 'text/csv;charset=utf-8',
-      }),
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `potato-journal-${manilaToday()}.csv`;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    const total = backtests.length + trades.length;
     toast.add({
-      title: `Backup saved, ${total} ${total === 1 ? 'entry' : 'entries'}`,
+      title: saveFile(
+        'potato-journal',
+        backupCsv(backtests, trades),
+        backtests.length + trades.length,
+      ),
       description: 'Screenshots stay in your journal and are not in the file.',
       type: 'success',
     });
   };
   const signOut = async () => {
     await settleDeletes();
+    await settleFinance();
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.assign('/login');
@@ -563,11 +593,15 @@ export default function TradingDashboard({
     return () => window.removeEventListener('keydown', openSearch);
   }, []);
   const activeSection = nav.find((item) => item.id === view);
-  const preview = view === 'finance' || view === 'workout' ? view : null;
+  const preview = view === 'workout' ? view : null;
+  // Read ahead from the app screen, so Finance opens with its numbers ready.
+  useEffect(() => {
+    if (view === 'apps') loadFinance();
+  }, [view]);
   const appName = activeSection
     ? potatoApps.journal.name
-    : preview
-      ? potatoApps[preview].name
+    : view === 'finance' || view === 'workout'
+      ? potatoApps[view].name
       : '';
   const causeway = view === 'overview';
   // A remembered "Live trading" would open on an empty bridge until there is a
@@ -795,9 +829,10 @@ export default function TradingDashboard({
               </Button>
             </div>
           )}
-          {activeSection && <CoastDeep />}
+          {(activeSection || view === 'finance') && <CoastDeep />}
           <div key={view} className="potato-page min-w-0">
             {view === 'apps' && <AppLibrary onOpen={openApp} />}
+            {view === 'finance' && <Finance />}
             {preview && (
               <AppPreview app={preview} onBack={() => changeView('apps')} />
             )}
