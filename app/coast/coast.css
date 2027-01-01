@@ -865,3 +865,164 @@ html[data-theme='gta-6'] {
     display: none;
   }
 }
+.coast-app-stage {
+  display: contents;
+}
+
+html[data-theme='gta-6'] {
+  & .coast-app-stage {
+    display: block;
+    position: relative;
+    isolation: isolate;
+    min-height: calc(100dvh - var(--potato-bar-height));
+    background: var(--coast-deep);
+  }
+
+  & .coast-app-stage .potato-library {
+    position: relative;
+    z-index: 1;
+    align-content: start;
+    padding-top: clamp(32px, 7vw, 96px);
+  }
+
+  & .coast-app-stage .potato-library > div > p {
+    color: #fff4ee;
+  }
+
+  & .coast-app-stage .potato-app-tile {
+    overflow: hidden;
+    padding: 0 0 14px;
+    border-radius: 16px;
+  }
+
+  & .coast-island {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 340 / 190;
+  }
+
+  & .coast-app-stage .potato-app-tile .potato-app-icon {
+    display: none;
+  }
+
+  &
+    .coast-app-stage
+    .potato-app-tile
+    > :is(strong, .potato-app-caption, .potato-app-action) {
+    margin-inline: clamp(12px, 2vw, 22px);
+  }
+
+  & .coast-app-stage .potato-app-plan {
+    margin: 5px 0 0;
+    padding: 18px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    border-radius: 12px;
+  }
+
+  & .coast-app-stage .potato-app-plan ul {
+    display: grid;
+  }
+
+  & .causeway-login {
+    background: var(--coast-deep);
+  }
+
+  & .causeway-login .causeway-login-hero {
+    min-height: clamp(325px, 44vw, 660px);
+  }
+
+  & .causeway-sign-landscape,
+  & .coast-original-login-brand,
+  & .coast-original-login-heading {
+    display: none;
+  }
+
+  & .coast-auth-art,
+  & .coast-auth-art > svg {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  & .coast-login-heading {
+    display: block;
+    color: #fff4ee;
+  }
+
+  & .coast-sign-brand,
+  & .coast-sign-brand > span {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  & .coast-sign-brand {
+    justify-content: space-between;
+    margin-bottom: clamp(26px, 5vw, 65px);
+    font-weight: 650;
+  }
+
+  & .coast-login-heading h1 {
+    font-size: clamp(34px, 6.2vw, 73px);
+    font-weight: 720;
+    line-height: 1.04;
+    max-width: 17ch;
+    letter-spacing: -0.028em;
+  }
+
+  & .causeway-login .coast-login-heading p {
+    margin-top: 10px;
+    max-width: 44ch;
+    color: #fff4ee;
+    font-size: clamp(13px, 1.4vw, 17px);
+    font-weight: 400;
+    line-height: 1.43;
+    letter-spacing: 0;
+  }
+
+  & .causeway-login .login-form-panel {
+    width: min(100%, 1100px);
+  }
+
+  & .coast-auth-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  & .coast-auth-form > * {
+    margin: 0;
+  }
+}
+
+@media (min-width: 750px) {
+  html[data-theme='gta-6'] .coast-auth-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(146px, 0.65fr);
+    align-items: end;
+  }
+
+  html[data-theme='gta-6'] .coast-auth-form[data-mode='reset-password'] {
+    grid-template-columns: minmax(0, 2fr) minmax(152px, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  html[data-theme='gta-6'] .coast-app-stage .potato-app-tile {
+    display: flex;
+  }
+
+  html[data-theme='gta-6'] .coast-app-stage .coast-island {
+    max-height: 155px;
+  }
+}
+
+@media (max-width: 450px) {
+  html[data-theme='gta-6'] .potato-topbar .potato-brand > span:last-child {
+    display: none;
+  }
+}

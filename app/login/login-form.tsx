@@ -1,7 +1,11 @@
 'use client';
 
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { PotatoBrand } from '../app-library';
+import { CoastAuthRoad } from '../coast/auth-road';
+import { CoastSound } from '../coast/sound';
+import { coastCue } from '../coast/life';
 import { SignInRoad } from '../causeway-road';
 import { ArrowRight, Check, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -77,6 +81,7 @@ export function LoginForm({
 
   const changeMode = (next: Mode) => {
     setMode(next);
+    coastCue('go');
     setPassword('');
     setConfirmPassword('');
     setShowPassword(false);
@@ -174,14 +179,42 @@ export function LoginForm({
         aria-label="Potato Journal, GBPUSD and London session"
       >
         <SignInRoad />
+        <CoastAuthRoad
+          progress={
+            loading
+              ? 1
+              : (Number(email.includes('@')) +
+                  Number(password.length >= 8) +
+                  Number(Boolean(confirmPassword))) /
+                3
+          }
+        />
         <div className="causeway-login-brand">
-          <PotatoBrand />
-          <p>Every pip, on the record</p>
+          <div className="coast-original-login-brand">
+            <PotatoBrand />
+            <p>Every pip, on the record</p>
+          </div>
+          <div className="coast-login-heading coast-only">
+            <div className="coast-sign-brand">
+              <span>
+                <Image
+                  src="/potatojournal-logo.png"
+                  width={32}
+                  height={32}
+                  alt=""
+                />{' '}
+                Potato Journal
+              </span>
+              <CoastSound />
+            </div>
+            <h1>{copy.heading}</h1>
+            <p>{copy.description}</p>
+          </div>
         </div>
       </section>
       <section className="causeway-login-form flex items-center justify-center">
         <div className="login-form-panel">
-          <div className="mb-8">
+          <div className="coast-original-login-heading mb-8">
             <h1 className="text-3xl font-semibold tracking-[-.035em]">
               {copy.heading}
             </h1>
@@ -208,7 +241,11 @@ export function LoginForm({
             </Alert>
           )}
 
-          <form onSubmit={submit} className="space-y-5">
+          <form
+            onSubmit={submit}
+            className="coast-auth-form space-y-5"
+            data-mode={mode}
+          >
             {!isPasswordUpdate && (
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>

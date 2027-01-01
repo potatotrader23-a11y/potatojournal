@@ -1,3 +1,6 @@
+import { CoastScenery } from './coast/art';
+import { CoastIcon } from './coast/icons';
+import { CoastIsland } from './coast/island';
 import {
   ArrowRight,
   ChartNoAxesCombined,
@@ -35,7 +38,10 @@ export function PotatoBrand() {
   return (
     <span className="potato-brand">
       <span className="potato-brand-mark">
-        <LayoutGrid aria-hidden="true" size={16} />
+        <CoastIcon
+          name="All apps"
+          fallback={<LayoutGrid aria-hidden="true" size={16} />}
+        />
       </span>
       <span>Potato OS</span>
     </span>
@@ -44,36 +50,40 @@ export function PotatoBrand() {
 
 export function AppLibrary({ onOpen }: { onOpen: (app: PotatoApp) => void }) {
   return (
-    <section className="potato-library" aria-labelledby="app-library-title">
-      <div>
-        <h1 id="app-library-title">Choose an app</h1>
-        <p>Open your trading, finance, or workout workspace.</p>
-      </div>
-      <ul className="potato-app-grid" aria-label="Apps">
-        {(['journal', 'finance', 'workout'] as const).map((app) => {
-          const { name, caption, action, icon: Icon } = potatoApps[app];
-          return (
-            <li key={app}>
-              <button
-                type="button"
-                className="potato-app-tile"
-                data-app={app}
-                onClick={() => onOpen(app)}
-              >
-                <span className="potato-app-icon">
-                  <Icon aria-hidden="true" size={22} />
-                </span>
-                <strong>{name}</strong>
-                <span className="potato-app-caption">{caption}</span>
-                <span className="potato-app-action">
-                  {action} <ArrowRight aria-hidden="true" size={15} />
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <div className="coast-app-stage">
+      <CoastScenery scene="library" />
+      <section className="potato-library" aria-labelledby="app-library-title">
+        <div>
+          <h1 id="app-library-title">Choose an app</h1>
+          <p>Open your trading, finance, or workout workspace.</p>
+        </div>
+        <ul className="potato-app-grid" aria-label="Apps">
+          {(['journal', 'finance', 'workout'] as const).map((app) => {
+            const { name, caption, action, icon: Icon } = potatoApps[app];
+            return (
+              <li key={app}>
+                <button
+                  type="button"
+                  className="potato-app-tile"
+                  data-app={app}
+                  onClick={() => onOpen(app)}
+                >
+                  <CoastIsland app={app} />
+                  <span className="potato-app-icon">
+                    <Icon aria-hidden="true" size={22} />
+                  </span>
+                  <strong>{name}</strong>
+                  <span className="potato-app-caption">{caption}</span>
+                  <span className="potato-app-action">
+                    {action} <ArrowRight aria-hidden="true" size={15} />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
   );
 }
 
@@ -86,29 +96,35 @@ export function AppPreview({
 }) {
   const { name, caption, icon: Icon, features } = potatoApps[app];
   return (
-    <section
-      className="potato-library potato-app-preview"
-      data-app={app}
-      aria-labelledby="app-preview-title"
-    >
-      <span className="potato-app-icon">
-        <Icon aria-hidden="true" size={22} />
-      </span>
-      <div>
-        <h1 id="app-preview-title">{name}</h1>
-        <p>{caption}</p>
-      </div>
-      <div className="potato-app-plan">
-        <h2>Planned features</h2>
-        <ul>
-          {features.map((feature) => (
-            <li key={feature}>{feature}</li>
-          ))}
-        </ul>
-      </div>
-      <button type="button" className="potato-crumb-button" onClick={onBack}>
-        <LayoutGrid aria-hidden="true" size={15} /> All apps
-      </button>
-    </section>
+    <div className="coast-app-stage">
+      <CoastScenery scene="library" />
+      <section
+        className="potato-library potato-app-preview"
+        data-app={app}
+        aria-labelledby="app-preview-title"
+      >
+        <span className="potato-app-icon">
+          <CoastIcon
+            name={app === 'finance' ? 'Finance' : 'Workout'}
+            fallback={<Icon aria-hidden="true" size={22} />}
+          />
+        </span>
+        <div>
+          <h1 id="app-preview-title">{name}</h1>
+          <p>{caption}</p>
+        </div>
+        <div className="potato-app-plan">
+          <h2>Planned features</h2>
+          <ul>
+            {features.map((feature) => (
+              <li key={feature}>{feature}</li>
+            ))}
+          </ul>
+        </div>
+        <button type="button" className="potato-crumb-button" onClick={onBack}>
+          <LayoutGrid aria-hidden="true" size={15} /> All apps
+        </button>
+      </section>
+    </div>
   );
 }
