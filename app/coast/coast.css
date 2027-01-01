@@ -174,3 +174,34 @@ html[data-theme='gta-6'] {
     transform: none !important;
   }
 }
+.coast-life {
+  display: none;
+  pointer-events: none;
+}
+
+html[data-theme='gta-6'] {
+  & .coast-scene {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  & :is(.coast-scene-art, .coast-life) {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  & .coast-far {
+    transform: translateX(calc(var(--coast-depth, 0px) * 0.35));
+  }
+
+  & .coast-city {
+    transform: translateX(calc(var(--coast-depth, 0px) * 0.75));
+  }
+}

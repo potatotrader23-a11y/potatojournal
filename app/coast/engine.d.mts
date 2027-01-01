@@ -1,0 +1,59 @@
+type Life = {
+  ptr: { x: number; y: number } | null;
+  road?: boolean;
+  onGull: (() => void) | null;
+  onSplash: (() => void) | null;
+  size(width: number, height: number, sea: number, sunX: number): void;
+  step(seconds: number): void;
+  draw(
+    context: CanvasRenderingContext2D,
+    seconds: number,
+    options: {
+      night: number;
+      wet: number;
+      dt: number;
+      storm: boolean;
+      onBolt: () => void;
+    },
+  ): void;
+};
+export type CoastSoundCue =
+  | 'tap'
+  | 'go'
+  | 'open'
+  | 'shut'
+  | 'win'
+  | 'loss'
+  | 'splash'
+  | 'error'
+  | 'save'
+  | 'tick'
+  | 'thunder'
+  | 'gull'
+  | 'dive';
+export function makeLife(): Life;
+export function makeFx(): {
+  busy(): number | boolean;
+  play(
+    kind: 'win' | 'loss' | 'splash',
+    x: number,
+    y: number,
+    label: string,
+    width: number,
+    height: number,
+  ): void;
+  step(
+    context: CanvasRenderingContext2D,
+    seconds: number,
+    width: number,
+    height: number,
+  ): void;
+};
+export function makeSound(): {
+  on: boolean;
+  toggle(): boolean;
+  play(cue: CoastSoundCue): void;
+  mood(wet: number, speed: number): void;
+  rest(hidden: boolean): void;
+  stop(): void;
+};
