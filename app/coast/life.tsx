@@ -109,6 +109,10 @@ export function CoastLife({
         parent.style.setProperty('--coast-road-offset', pathOffset.toFixed(2));
       }
       seconds += elapsed;
+      parent.style.setProperty(
+        '--coast-rain',
+        still ? '0px' : ((seconds * 620) % 90).toFixed(1) + 'px',
+      );
       life.size(width, height, height * horizon, width * sun);
       if (!still) life.step(elapsed);
       life.draw(context, still ? 2 : seconds, {
@@ -147,6 +151,7 @@ export function CoastLife({
       resize.disconnect();
       frame();
       parent.style.removeProperty('--coast-wet');
+      parent.style.removeProperty('--coast-rain');
       parent.style.removeProperty('--coast-depth');
       parent.style.removeProperty('--coast-night');
       parent.style.removeProperty('--coast-road-offset');

@@ -715,6 +715,7 @@ export default function TradingDashboard({
             {causeway && (
               <CausewayDashboard
                 userEmail={userEmail}
+                coast={theme === 'gta-6'}
                 trades={liveRecords}
                 backtests={backtestRecords}
                 source={source}

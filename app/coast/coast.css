@@ -205,3 +205,122 @@ html[data-theme='gta-6'] {
     transform: translateX(calc(var(--coast-depth, 0px) * 0.75));
   }
 }
+html[data-theme='gta-6'] {
+  & .causeway-hero {
+    background: linear-gradient(
+      to bottom,
+      #24105a 0%,
+      #5a1f9e 38%,
+      #b02a9c 62%,
+      #ff5f6d 79%,
+      #ffc24a 83%,
+      #18b9bf 83.2%,
+      #3a49a8 92%,
+      #1f1040
+    );
+  }
+
+  & .causeway-hero-copy {
+    max-width: 900px;
+    padding-block-start: clamp(24px, 3.6vw, 65px);
+  }
+
+  & .causeway-hero-copy h1 {
+    max-width: 19ch;
+  }
+
+  & .causeway-road > svg:first-child {
+    overflow: visible;
+  }
+
+  & .causeway-road .coast-life {
+    z-index: 1;
+  }
+
+  & .causeway-road-input {
+    z-index: 2;
+  }
+
+  & .causeway-road-tooltip {
+    z-index: 3;
+    background: var(--coast-deep);
+  }
+
+  & .coast-sunset-dim {
+    opacity: calc(var(--coast-night, 0.25) * 0.78);
+  }
+
+  & .coast-sunset-sun {
+    transform: translateY(calc(var(--coast-night, 0.25) * 54px - 17px));
+  }
+
+  & .coast-front {
+    transform: translateX(var(--coast-depth, 0px));
+  }
+
+  & .coast-rain {
+    opacity: calc(var(--coast-wet, 0) * 0.58);
+    transform: translateY(var(--coast-rain, 0px));
+  }
+
+  & .coast-bridge-range {
+    position: absolute;
+    z-index: 4;
+    inset-inline-end: var(--causeway-gutter);
+    bottom: 15px;
+    width: min(26%, 248px);
+    accent-color: var(--primary);
+  }
+
+  & .causeway-road-footer {
+    max-width: 59%;
+  }
+
+  & .causeway-band-wrap {
+    background: var(--coast-deep);
+    border-bottom: 1px solid var(--coast-line);
+  }
+
+  & .causeway-inspector,
+  & .causeway-section .causeway-compare,
+  & .causeway-calendar-wrap {
+    background: var(--card);
+    border-radius: 10px;
+  }
+
+  & .causeway-compare {
+    padding: 10px;
+  }
+
+  & .causeway-bar-row {
+    min-height: 44px;
+    margin: 3px 0;
+    padding: 6px 8px;
+    background: color-mix(in srgb, var(--strategy-combined) 12%, var(--card));
+    border-radius: 7px;
+  }
+
+  & .causeway-bar-row[data-series='1'] {
+    background: color-mix(in srgb, var(--strategy-five) 17%, var(--card));
+  }
+
+  & .causeway-bar-row[data-series='2'] {
+    background: color-mix(in srgb, var(--strategy-fifteen) 13%, var(--card));
+  }
+
+  & .coast-lane-vehicle {
+    position: absolute;
+    width: 39px;
+    height: 24px;
+    top: 50%;
+    transform: translate(-50%, -70%);
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 600px) {
+  html[data-theme='gta-6'] .causeway-hero-copy h1 {
+    max-width: 14ch;
+    font-size: clamp(32px, 8vw, 45px);
+  }
+}

@@ -23,6 +23,8 @@ import {
   type DateRange,
 } from '@/lib/journal-analytics';
 import CausewayRoad from './causeway-road';
+import { CoastIcon } from './coast/icons';
+import { CoastVehicle } from './coast/art';
 import { CausewayBalanceForm } from './causeway-forms';
 import WorkspaceDateFilter from './workspace-date-filter';
 
@@ -235,7 +237,9 @@ function Comparison({
   backtests,
   range,
   openBacktests,
+  coast,
 }: {
+  coast: boolean;
   trades: CausewayRecord[];
   backtests: CausewayRecord[];
   range: DateRange;
@@ -282,7 +286,9 @@ function Comparison({
             Average R per closed trade
             {setups.length
               ? ', grouped by setup where recorded.'
-              : '. Tag trades and backtests to compare individual setups.'}
+              : coast
+                ? '.'
+                : '. Tag trades and backtests to compare individual setups.'}
           </p>
         </div>
         <button
@@ -313,6 +319,20 @@ function Comparison({
                           [average < 0 ? 'right' : 'left']: '50%',
                         }}
                       />
+                    )}
+                    {coast && average !== null && (
+                      <svg
+                        className="coast-lane-vehicle"
+                        viewBox="-64 -70 128 86"
+                        aria-hidden="true"
+                        style={{ left: 50 + (average / limit) * 50 + '%' }}
+                      >
+                        <CoastVehicle
+                          name={
+                            index === 0 ? 'car' : index === 1 ? 'boat' : 'sail'
+                          }
+                        />
+                      </svg>
                     )}
                   </div>
                   <strong>{average === null ? '—' : signedR(average)}</strong>
@@ -485,6 +505,7 @@ function CausewayCalendar({
 
 export default function CausewayDashboard({
   userEmail,
+  coast = false,
   trades,
   backtests,
   source,
@@ -501,6 +522,7 @@ export default function CausewayDashboard({
   saved,
 }: {
   userEmail: string;
+  coast?: boolean;
   trades: CausewayRecord[];
   backtests: CausewayRecord[];
   source: Source;
@@ -561,12 +583,27 @@ export default function CausewayDashboard({
         return sum;
       return sum + (canUseUsd ? (record.usd ?? 0) : record.r);
     }, 0);
-  const days: { date: string; result: number; total: number }[] = [];
+  const dailyR =
+    unit === 'usd' && coast
+      ? new Map(
+          sessionTotals(chartRecords, 'r').map(({ date, result }) => [
+            date,
+            result,
+          ]),
+        )
+      : null;
+  const days: {
+    date: string;
+    result: number;
+    total: number;
+    weatherR: number;
+  }[] = [];
   for (const { date, result } of breakdown) {
     days.push({
       date,
       result,
       total: (days.at(-1)?.total ?? starting) + result,
+      weatherR: dailyR?.get(date) ?? result,
     });
   }
   const equity = days.at(-1)?.total ?? starting;
@@ -706,7 +743,8 @@ export default function CausewayDashboard({
               onClick={() => setReplay((current) => current + 1)}
               disabled={!days.length}
             >
-              <RotateCcw size={14} /> Replay
+              <CoastIcon name="Replay" fallback={<RotateCcw size={14} />} />{' '}
+              Replay
             </button>
           </div>
         </div>
@@ -717,6 +755,7 @@ export default function CausewayDashboard({
           format={fmt}
           formatChange={fmtChange}
           replay={replay}
+          coast={coast}
         />
         <div className="causeway-road-footer">
           <span>{fmt(starting)} at the start</span>
@@ -771,7 +810,7 @@ export default function CausewayDashboard({
               className="causeway-text-button"
               onClick={() => setEditingBalance(true)}
             >
-              Balance settings
+              <CoastIcon name="Balance settings" /> Balance settings
             </button>
           </div>
         </div>
@@ -920,7 +959,7 @@ export default function CausewayDashboard({
                   {detail.notes && (
                     <p className="causeway-review-notes">{detail.notes}</p>
                   )}
-                  {live && (
+                  {live && !coast && (
                     <label>
                       Setup
                       <select
@@ -984,6 +1023,7 @@ export default function CausewayDashboard({
           )}
         </section>
         <Comparison
+          coast={coast}
           trades={trades}
           backtests={backtests}
           range={range}
