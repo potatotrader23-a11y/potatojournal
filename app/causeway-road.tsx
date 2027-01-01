@@ -388,13 +388,20 @@ export default function CausewayRoad({
             <stop stopColor="#3acac5" stopOpacity=".89" />
             <stop offset="1" stopColor="#20113b" stopOpacity="0" />
           </linearGradient>
+          {coast && (
+            <linearGradient id={reflectionId + '-dusk'} x2="0" y2="1">
+              <stop stopColor="#170a31" stopOpacity="0" />
+              <stop offset=".22" stopColor="#170a31" stopOpacity=".88" />
+              <stop offset="1" stopColor="#170a31" stopOpacity="0" />
+            </linearGradient>
+          )}
         </defs>
         {coast ? (
           <>
             <path
               className="coast-sunset-dim"
-              d="M0 0H1440V185Q720 100 0 181Z"
-              fill="#170a31"
+              d="M0 0H1440V220H0Z"
+              fill={'url(#' + reflectionId + '-dusk)'}
             />
             <svg
               x="0"

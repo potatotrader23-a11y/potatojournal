@@ -2062,6 +2062,7 @@ function Backtesting({
               <div className="coast-legacy-setup">
                 <Field label="Setup (optional)">
                   <select
+                    aria-label="Setup (optional)"
                     className="workspace-select"
                     value={setup}
                     onChange={(event) => setSetup(event.target.value)}
@@ -2075,6 +2076,7 @@ function Backtesting({
               </div>
               <Field label="Backtest date">
                 <Input
+                  aria-label="Backtest date"
                   type="date"
                   required
                   value={backtestDate}
@@ -5024,6 +5026,7 @@ function CompleteTradeDialog({
             {outcome !== 'Loss' ? (
               <Field label="MAE (pips)">
                 <Input
+                  aria-label="MAE (pips)"
                   required
                   type="number"
                   inputMode="decimal"
@@ -5069,6 +5072,7 @@ function CompleteTradeDialog({
           />
           <Field label="Post-trade notes">
             <Textarea
+              aria-label="Post-trade notes"
               maxLength={5000}
               rows={5}
               placeholder="What happened, what you managed well, and what you would change…"

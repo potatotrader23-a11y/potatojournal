@@ -30,6 +30,7 @@ const backtests = Array.from({ length: 24 }, (_, index) => {
 });
 const trades = [];
 const records = { backtests, trades };
+const objects = new Map();
 const accessToken = () => {
   const encode = (value) =>
     Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -49,6 +50,8 @@ createServer(async (request, response) => {
     response.end(body === null ? '' : JSON.stringify(body));
   };
   if (request.method === 'OPTIONS') return send(null, 204);
+  if (url.pathname === '/__coast_fixture')
+    return send({ fixture: 'potato-journal-coast' });
   if (url.pathname === '/auth/v1/token')
     return send({
       access_token: accessToken(),
@@ -60,6 +63,55 @@ createServer(async (request, response) => {
   if (url.pathname === '/auth/v1/user') return send(user);
   if (url.pathname === '/auth/v1/logout') return send(null, 204);
 
+  const storage =
+    /^\/storage\/v1\/object\/(?:((?:sign))\/)?(trade-images|backtest-images)(?:\/(.+))?$/.exec(
+      url.pathname,
+    );
+  if (storage) {
+    const [, signing, bucket, path] = storage;
+    const key = bucket + '/' + path;
+    if (request.method === 'GET' && signing) {
+      const object = objects.get(key);
+      if (!object) return send({ message: 'No fixture image' }, 404);
+      response.writeHead(200, { 'Content-Type': object.type });
+      response.end(object.data);
+      return;
+    }
+    if (request.method === 'POST' && signing) {
+      if (!objects.has(key)) return send({ message: 'No fixture image' }, 404);
+      return send({
+        signedURL: '/object/sign/' + key + '?token=local-fixture',
+      });
+    }
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const bytes = Buffer.concat(chunks);
+    if (request.method === 'POST' && path) {
+      const contentType =
+        request.headers['content-type'] ?? 'application/octet-stream';
+      let data = bytes;
+      let type = contentType;
+      if (contentType.startsWith('multipart/form-data')) {
+        const form = await new Request(url, {
+          method: 'POST',
+          headers: { 'Content-Type': contentType },
+          body: bytes,
+        }).formData();
+        const file = [...form.values()].find((field) => field instanceof File);
+        if (!file) return send({ message: 'No fixture file part' }, 400);
+        data = Buffer.from(await file.arrayBuffer());
+        type = file.type;
+      }
+      objects.set(key, { type, data });
+      return send({ Key: key });
+    }
+    if (request.method === 'DELETE') {
+      const body = JSON.parse(bytes.toString() || '{}');
+      for (const prefix of body.prefixes ?? [])
+        objects.delete(bucket + '/' + prefix);
+      return send([]);
+    }
+  }
   const match = /^\/rest\/v1\/(backtests|trades)$/.exec(url.pathname);
   if (!match) return send({ message: 'Unsupported fixture endpoint' }, 404);
   const rows = records[match[1]];

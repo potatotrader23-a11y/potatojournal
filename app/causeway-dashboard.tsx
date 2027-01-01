@@ -924,7 +924,7 @@ export default function CausewayDashboard({
                 <table className="causeway-trade-table">
                   <thead>
                     <tr>
-                      <th scope="col">Setup</th>
+                      <th scope="col">{coast ? 'Trade' : 'Setup'}</th>
                       <th scope="col">Opened</th>
                       <th scope="col">Pips</th>
                       <th scope="col">Result</th>
@@ -934,6 +934,7 @@ export default function CausewayDashboard({
                     {visible.map((trade) => (
                       <tr
                         key={trade.id}
+                        data-coast-row={trade.id}
                         data-selected={trade.id === detail?.id}
                       >
                         <th scope="row">

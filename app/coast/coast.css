@@ -251,7 +251,7 @@ html[data-theme='gta-6'] {
   }
 
   & .coast-sunset-sun {
-    transform: translateY(calc(var(--coast-night, 0.25) * 54px - 17px));
+    transform: translateY(calc(var(--coast-night, 0.25) * 34px - 17px));
   }
 
   & .coast-front {
@@ -1024,5 +1024,26 @@ html[data-theme='gta-6'] {
 @media (max-width: 450px) {
   html[data-theme='gta-6'] .potato-topbar .potato-brand > span:last-child {
     display: none;
+  }
+}
+
+html[data-theme='gta-6']
+  .potato-topbar
+  [aria-label='Account menu']
+  > span
+  + span {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='gta-6']
+    :is(
+      [data-slot='toast'],
+      [data-slot='dialog-content'],
+      [data-slot='sheet-content'],
+      [data-slot='alert-dialog-content']
+    ) {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
