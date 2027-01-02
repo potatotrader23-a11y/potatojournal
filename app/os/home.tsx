@@ -14,7 +14,7 @@ import {
   watchHiddenEntries,
 } from '@/lib/deferred-delete';
 import { dayLines, dueNow, pipSays } from '@/lib/os-day';
-import { savePrefs, useOs } from '@/lib/os-store';
+import { loadOs, savePrefs, useOs } from '@/lib/os-store';
 import { clockText, dayOf, timeOf } from '@/lib/os-words';
 import { sessionWords } from '@/lib/session';
 import { degrees, rainfall, skyWords } from '@/lib/weather';
@@ -198,6 +198,23 @@ export default function Home({
               )
             )}
           </p>
+          {(os.status === 'failed' || os.status === 'signed-out') && (
+            <p className="os-home-lost" role="alert">
+              {os.status === 'failed'
+                ? 'Couldn’t load your day.'
+                : 'You’re signed out.'}{' '}
+              <button
+                type="button"
+                onClick={() =>
+                  os.status === 'failed'
+                    ? loadOs(true)
+                    : window.location.assign('/login')
+                }
+              >
+                {os.status === 'failed' ? 'Try again' : 'Sign in'}
+              </button>
+            </p>
+          )}
           <ul>
             {lines.map(({ key, kind, title, detail, late }) => (
               <li key={key}>

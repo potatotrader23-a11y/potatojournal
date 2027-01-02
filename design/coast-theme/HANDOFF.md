@@ -310,6 +310,34 @@ The bottle, 100 roads and the London clock went live on 2 January 2027, and `/ap
 - Documents and Passwords are encrypted with a master password. Its own README says not to host it publicly. They stay
   on the PC unless the owner decides otherwise, and never without that password.
 
+### Potato OS, built on the test copy (2 January 2027)
+
+grandOs rebuilt as pages of this app. **Not live.** Code is in `app/os/`, `lib/os*.ts`,
+`lib/weather.ts`, `lib/tv.ts`, `lib/trivia.ts`, `lib/arcade-*.ts`, `lib/bring-over.ts` and
+`app/api/os/`.
+
+- Home (`#apps` or no hash) replaces the app list: clock, real weather, three lines about
+  today, pinned websites, every app, and Pip. Its sky follows the reader's clock; the
+  journal still follows London's.
+- Reminders, Links, TV shows, Arcade and Daily trivia each have a page, a place on the
+  wheel, and entries in search. The account menu has Home settings and the backup.
+- Games are prepared in the browser. `scripts/arcade-kit.mjs` runs before every build and
+  fills `public/arcade-kit` (not in git). Games play in a closed frame without internet.
+- "Bring my things from grandOs" (Home settings) reads a grandOs backup on the device and
+  only opens the tables it names. Passwords, documents and private links stay in grandOs.
+- Saved in potato-finance, in tables from `supabase/finance/20270102200000_apps.sql`.
+  **That file has not been run on the real database.** Without it Home still opens, and
+  says it could not load the day.
+
+Still to do before asking to publish:
+
+1. `osbad2.py`, the check that a reminder's notice comes on time while the page is open,
+   fails with a simulated clock. The notice was seen working with the real clock. Find out
+   which one is wrong.
+2. Run the remaining older checks (city, cars, London clock) once more on this version.
+3. Show the pictures, then ask. Order after a yes: run the optional passcode SQL and the
+   apps SQL on potato-finance, publish to `main`, then remove the owner's passcode row.
+
 ## 2. Not done
 
 There are **zero unticked items** in [CHECKLIST.md](CHECKLIST.md). The checkmarks describe the isolated browser and automated work completed. These limits still apply to acceptance:

@@ -59,6 +59,17 @@
     text-align: left;
   }
 
+  & .os-home-lost {
+    margin-top: 18px;
+  }
+
+  & .os-home-lost button {
+    min-height: 38px;
+    color: #ffe27a;
+    font-weight: 660;
+  }
+
+  & .os-home-lost button:hover,
   & .os-home-date button:hover,
   & .os-home-copy li button:hover b {
     text-decoration: underline;
@@ -1656,6 +1667,28 @@ html[data-theme] .os-daily .coast-icon {
     & .causeway-road .coast-life[data-bleed] {
       height: calc(100% + 96px);
     }
+
+    /* Smaller and lower, so it never rises behind the words. */
+    & .coast-sunset-sun {
+      transform: translateY(
+          calc(var(--coast-night, 0.25) * 34px - 17px + var(--sun-lift) * 84px)
+        )
+        scale(calc(var(--coast-round, 1) * 0.56), 0.56);
+    }
+
+    /* A little dusk behind the words, for the brightest hours. */
+    & .os-home-copy::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0 0 -46px;
+      background: linear-gradient(
+        #170a3100,
+        #170a3159 34%,
+        #170a3159 84%,
+        #170a3100
+      );
+    }
   }
 }
 
@@ -1696,6 +1729,13 @@ html[data-theme] .os-daily .coast-icon {
 
   .os-home .causeway-road {
     bottom: 110px;
+  }
+
+  /* Beside the clock instead of behind the list. */
+  html[data-theme='gta-6'] .os-home .coast-sky-moon {
+    r: 17px;
+    cx: 1290px;
+    cy: 20px;
   }
 
   .os-games {
