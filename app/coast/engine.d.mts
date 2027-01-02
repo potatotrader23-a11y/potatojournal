@@ -33,6 +33,7 @@ export type CoastSoundCue =
   | 'error'
   | 'undo'
   | 'milestone'
+  | 'bell'
   | 'save'
   | 'tick'
   | 'thunder'

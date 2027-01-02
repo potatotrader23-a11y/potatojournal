@@ -222,7 +222,7 @@ In the test browser a replay went from about 30 to 53–58 frames a second. `tes
 1. Closed live trades today: won, lost, lost for the third time or more in a row, or broke even, by the day's total.
 2. A live trade from today or yesterday is still open.
 3. Backtests were saved today.
-4. Saturday or Sunday.
+4. Saturday or Sunday, then any other day London has off.
 5. Before 12:00 in London: before you trade. After that: no trade today.
 
 When the kind changes, a new bottle floats in with "A note for you". After reading, it says "Read again" (remembered per browser). The note is worked out from the date, so it is the same on every device, and none repeats until its whole pile has been used. Nothing is saved to the database.
@@ -232,6 +232,19 @@ The 460 notes are in `lib/messages.ts`, loaded only when the bottle is opened. T
 **100 roads.** At the bottom of the journal's Review tab (`app/hundred-roads.tsx`, `lib/roads.ts`). Each road draws 30 results at random from the backtests of the strategies traded live, or all of them before the first live trade. It needs 30 backtests. It shows how many roads finish ahead, the usual worst drop and the usual longest losing run, and a slider looks at one road at a time. The page says it is chance, not a forecast. "Usual" is the middle value of the hundred.
 
 Both open at once, without movement, under reduced motion or Calm. Checked on sample data only, from 320 to 1920 pixels wide. Real phones and Safari are untested.
+
+### London, live (2 January 2027)
+
+One line under the dashboard title says what London is doing, with a countdown and the time where the reader is: about to open, open, done for today, closed for the weekend, a UK holiday, or the whole market closed. The rules are in `lib/session.ts`, the page parts in `app/coast/session.tsx` and `app/coast/session.css`.
+
+- **Hours:** 8:00 to 17:00 on London's own clock, so summer time is right by itself. No service is needed for this.
+- **Holidays:** `GET /api/holidays` reads `https://www.gov.uk/bank-holidays.json` (England and Wales, free, no key) and keeps it for a day. If that fails, the copy in `lib/session.ts` is used. It runs to the end of 2029, and its `source` says `gov.uk` or `saved`.
+- **Closed or quiet:** only Christmas Day and New Year's Day count as the whole market closed. On other bank holidays London is away but the pound still trades. US holidays and early closes, such as Christmas Eve, are not covered.
+- **Weekend:** 17:00 Friday to 17:00 Sunday on New York's clock.
+- **Live moments:** the line, a clock tower on the skyline showing London's real time (lit while London is open) and the bottle all follow one clock. On any journal page a notice, and a bell when sound is on, marks the open and the close. It only speaks as it happens, never for old news.
+- **Bottle:** a weekday holiday has its own 25 notes, so there are 485 now. The note changes without a reload.
+
+The saved list was copied from the government's page on 2 January 2027. The live request could not be tried from the build machine, so check that `/api/holidays` answers `gov.uk` after publishing.
 
 ## 2. Not done
 

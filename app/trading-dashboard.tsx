@@ -59,6 +59,7 @@ import {
 import { CausewayTradeForm } from './causeway-forms';
 import Finance from './finance';
 import { MessageBottle } from './coast/bottle';
+import { LondonWatch } from './coast/session';
 import JournalReview, { PlanChoice, ReviewNotice } from './journal-review';
 import type { ReviewTest, ReviewTrade } from '@/lib/review';
 import {
@@ -897,6 +898,7 @@ export default function TradingDashboard({
             </div>
           )}
           {(activeSection || view === 'finance') && <CoastDeep />}
+          {activeSection && <LondonWatch />}
           <div key={view} className="potato-page min-w-0">
             {view === 'apps' && <AppLibrary onOpen={openApp} />}
             {view === 'finance' && <Finance />}
@@ -939,8 +941,6 @@ export default function TradingDashboard({
                         .filter(({ outcome }) => outcome === null)
                         .map(({ tradeDate }) => tradeDate)}
                       savedDates={reviewTests.map(({ loggedOn }) => loggedOn)}
-                      today={londonToday()}
-                      hour={Number(londonTime().slice(0, 2))}
                     />
                   )
                 }

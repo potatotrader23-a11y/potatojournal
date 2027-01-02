@@ -24,6 +24,7 @@ import {
   type DateRange,
 } from '@/lib/journal-analytics';
 import CausewayRoad from './causeway-road';
+import { SessionLine } from './coast/session';
 import { CoastCount, useCoastReveal } from './coast/motion';
 import { CoastIcon } from './coast/icons';
 import { CoastVehicle } from './coast/art';
@@ -830,6 +831,7 @@ export default function CausewayDashboard({
                   ? 'Log or complete a trade to see it on your equity bridge.'
                   : 'Save a backtest to start plotting this period.'}
           </p>
+          {coast && <SessionLine />}
           <div
             className="causeway-switches causeway-periods"
             aria-label="Equity date range"

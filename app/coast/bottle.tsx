@@ -10,6 +10,7 @@ import {
 import { dayKind, pickMessage, type DayKind } from '@/lib/day-message';
 import { coastOrigin } from './feedback';
 import { coastCue } from './life';
+import { useLondon } from './session';
 
 const titles: Record<DayKind, string> = {
   before: 'Before you trade',
@@ -20,6 +21,7 @@ const titles: Record<DayKind, string> = {
   running: 'While your trade is open',
   none: 'No trade today',
   practice: 'You practiced today',
+  holiday: 'London has the day off',
   rest: 'It’s the weekend',
 };
 
@@ -126,6 +128,23 @@ const stamps: Record<DayKind, ReactNode> = {
       <path d="M56.6 32H61.4" stroke="#fff6ea" strokeWidth="2.4" />
     </>
   ),
+  holiday: (
+    <>
+      <path d="M0 40H72V48H0Z" fill="#3a2170" />
+      <path d="M28 40V14H44V40Z" fill="#7b62c9" />
+      <path d="M26 14H46L36 3Z" fill="#3a2170" />
+      <circle cx="36" cy="21" r="5" fill="#fff6ea" />
+      <path d="M36 18V21H38.5" fill="none" stroke="#3a2170" strokeWidth="1.5" />
+      <path
+        d="M4 9Q16 17 27 12M45 12Q56 17 68 9"
+        fill="none"
+        stroke="#3a2170"
+        strokeWidth="1.5"
+      />
+      <path d="M8 12h6l-3 7ZM17 14h6l-3 7Z" fill="#ff4f98" />
+      <path d="M49 14h6l-3 7ZM58 12h6l-3 7Z" fill="#ff8a3c" />
+    </>
+  ),
   rest: (
     <>
       <path d="M12 44V12M60 44V12" stroke="#3a2170" strokeWidth="3" />
@@ -197,14 +216,29 @@ function readSeen() {
  * Today's note, floating in the water under the bridge. It waits to be tapped,
  * and a new one floats in when the day turns into a different kind of day.
  */
-export function MessageBottle({
-  closed,
-  openDates,
-  savedDates,
-  today,
-  hour,
-}: Parameters<typeof dayKind>[0]) {
-  const kind = dayKind({ closed, openDates, savedDates, today, hour });
+export function MessageBottle(
+  days: Pick<
+    Parameters<typeof dayKind>[0],
+    'closed' | 'openDates' | 'savedDates'
+  >,
+) {
+  const london = useLondon();
+  return (
+    london && (
+      <Bottle
+        kind={dayKind({
+          ...days,
+          today: london.date,
+          hour: london.hour,
+          holiday: london.holiday,
+        })}
+        today={london.date}
+      />
+    )
+  );
+}
+
+function Bottle({ kind, today }: { kind: DayKind; today: string }) {
   const id = today + ':' + kind;
   const [seen, setSeen] = useState(readSeen);
   const [letter, setLetter] = useState<{

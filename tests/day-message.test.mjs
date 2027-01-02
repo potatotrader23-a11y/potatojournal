@@ -20,6 +20,8 @@ test('the note fits the day', () => {
   assert.equal(day(), 'before');
   assert.equal(day({ hour: 12 }), 'none');
   assert.equal(day({ today: '2027-01-09' }), 'rest');
+  assert.equal(day({ holiday: true }), 'holiday');
+  assert.equal(day({ holiday: true, savedDates: [today] }), 'practice');
   assert.equal(day({ savedDates: [today], hour: 20 }), 'practice');
   assert.equal(
     day({ savedDates: ['2027-01-09'], today: '2027-01-09' }),

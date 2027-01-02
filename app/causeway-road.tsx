@@ -24,6 +24,7 @@ import {
   steer,
   type RoadPoint,
 } from './coast/drive';
+import { LondonTower } from './coast/session';
 import { keepRound } from './coast/sky';
 
 const width = 1440;
@@ -749,6 +750,7 @@ export default function CausewayRoad({
   return (
     <section ref={roadRef} className="causeway-road" aria-label="Equity bridge">
       <Scene id={reflectionId} road={road} points={points} coast={coast} />
+      {coast && <LondonTower />}
       {coast && stop > 0 && (
         <Trail
           road={road}

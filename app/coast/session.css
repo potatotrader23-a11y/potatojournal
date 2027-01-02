@@ -1,0 +1,114 @@
+/* What London is doing: the line under the dashboard title and the tower. */
+.coast-session,
+.coast-tower {
+  display: none;
+}
+
+html[data-theme='gta-6'] {
+  & .coast-session {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px 9px;
+    max-width: 620px;
+    align-items: baseline;
+    min-height: 1.6em;
+    margin-top: 7px;
+    font-size: clamp(13px, 1.24vw, 17px);
+    line-height: 1.5;
+    color: #f7e7f5;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .coast-session i {
+    flex: none;
+    align-self: center;
+    width: 9px;
+    height: 9px;
+    background: #b6a6e6;
+    border-radius: 50%;
+  }
+
+  & .coast-session span {
+    text-wrap: balance;
+  }
+
+  & .coast-session strong {
+    font-weight: 680;
+    color: #fff;
+  }
+
+  & .coast-session[data-state='open'] i {
+    background: #3ff0cf;
+    box-shadow: 0 0 10px #3ff0cf;
+  }
+
+  & .coast-session[data-state='before'] i {
+    background: #ffd25a;
+  }
+
+  & .coast-session[data-state='holiday'] i,
+  & .coast-session[data-state='closed'] i {
+    background: #ff8d6b;
+  }
+
+  /* Its foot stands on the waterline, and its tip stays under the road. */
+  & .causeway-road .coast-tower {
+    position: absolute;
+    bottom: 20.9%;
+    left: 8.4%;
+    display: block;
+    width: auto;
+    height: 17%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  & .coast-tower [data-face] {
+    fill: #cfc2f2;
+    transition: fill 1.2s;
+  }
+
+  & .coast-tower [data-windows] {
+    fill: #4a2b82;
+    transition: fill 1.2s;
+  }
+
+  & .coast-tower [data-glow] {
+    opacity: 0;
+    transition: opacity 1.2s;
+  }
+
+  & .coast-tower[data-open] [data-face] {
+    fill: #fff0b8;
+  }
+
+  & .coast-tower[data-open] [data-windows] {
+    fill: #ffd25a;
+  }
+
+  & .coast-tower[data-open] [data-glow] {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 540px) {
+  html[data-theme='gta-6'] .coast-session {
+    margin-top: 5px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme='gta-6'][data-effects='full']
+    .coast-session[data-state='open']
+    i {
+    animation: session-beat 2.4s ease-in-out infinite;
+  }
+
+  @keyframes session-beat {
+    50% {
+      box-shadow: 0 0 2px #3ff0cf;
+      scale: 0.78;
+    }
+  }
+}

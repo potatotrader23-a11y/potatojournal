@@ -1298,6 +1298,12 @@ export function makeSound() {
       tone(587, 587, 0, 0.16, 0.1, 'triangle');
       tone(880, 880, 0.09, 0.3, 0.1, 'triangle');
     },
+    bell: () => {
+      [659, 523, 587, 392].forEach((f, i) => {
+        tone(f, f, i * 0.42, 1.6, 0.1);
+        tone(f * 2.76, f * 2.76, i * 0.42, 0.5, 0.02);
+      });
+    },
     tick: () => tone(1250, 1250, 0, 0.025, 0.035, 'square'),
     thunder: () => hiss('lowpass', 200, 50, 0.12, 1.9, 0.8),
     gull: () => {

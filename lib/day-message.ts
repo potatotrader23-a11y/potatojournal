@@ -10,6 +10,7 @@ export type DayKind =
   | 'running'
   | 'none'
   | 'practice'
+  | 'holiday'
   | 'rest';
 
 /** From here on, a day without a trade counts as a day without a trade. */
@@ -21,6 +22,7 @@ export function dayKind({
   savedDates,
   today,
   hour,
+  holiday = false,
 }: {
   /** Closed live trades, oldest first. */
   closed: { date: string; r: number }[];
@@ -30,6 +32,8 @@ export function dayKind({
   /** London date and hour. */
   today: string;
   hour: number;
+  /** A weekday London has off. */
+  holiday?: boolean;
 }): DayKind {
   const own = closed.filter(({ date }) => date === today);
   if (own.length) {
@@ -44,6 +48,7 @@ export function dayKind({
     return 'running';
   if (savedDates.includes(today)) return 'practice';
   if (['Saturday', 'Sunday'].includes(weekdayName(today))) return 'rest';
+  if (holiday) return 'holiday';
   return hour < sessionOver ? 'before' : 'none';
 }
 
