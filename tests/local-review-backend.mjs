@@ -39,6 +39,8 @@ const passcodes = new Map();
 const unlocked = new Map();
 const records = { backtests: baselineBacktests(), trades };
 const finance = { finance_debts: [], finance_bills: [], finance_entries: [] };
+// The other apps: one row per item, and game files in pieces.
+const apps = { os_items: [], os_files: [] };
 const objects = new Map();
 const faults = new Map();
 const readBytes = async (request) => {
@@ -85,6 +87,7 @@ createServer(async (request, response) => {
       );
       records.trades.length = 0;
       for (const rows of Object.values(finance)) rows.length = 0;
+      for (const rows of Object.values(apps)) rows.length = 0;
       passcodes.clear();
       unlocked.clear();
       user.user_metadata = {};
@@ -274,6 +277,47 @@ createServer(async (request, response) => {
     }
     rows.push({ created_at: new Date().toISOString(), ...body, owner });
     return send(null, 201);
+  }
+  if (Object.hasOwn(apps, table)) {
+    if (!owner) return send({ message: 'A key is needed', code: '42501' }, 401);
+    const fits = (row) =>
+      row.owner === owner &&
+      ['kind', 'id', 'file', 'part'].every((key) =>
+        url.searchParams.getAll(key).every((rule) => {
+          const [, how, value] = /^(eq|neq|like)\.(.*)$/.exec(rule);
+          const own = String(row[key]);
+          if (how === 'eq') return own === value;
+          if (how === 'neq') return own !== value;
+          return own.startsWith(value.replace(/[%*]$/, ''));
+        }),
+      );
+    const rows = apps[table];
+    if (request.method === 'POST') {
+      const body = await readJson(request);
+      const keys = table === 'os_items' ? ['kind', 'id'] : ['file', 'part'];
+      const old = rows.find(
+        (row) =>
+          row.owner === owner && keys.every((key) => row[key] === body[key]),
+      );
+      if (old) Object.assign(old, body);
+      else rows.push({ ...body, owner });
+      return send(null, 201);
+    }
+    const found = rows.filter(fits);
+    if (request.method === 'DELETE') {
+      for (const row of found) rows.splice(rows.indexOf(row), 1);
+      return send(null, 204);
+    }
+    if (request.headers.accept?.includes('pgrst.object'))
+      return send(found[0] ?? null);
+    const from = Number(url.searchParams.get('offset') ?? 0);
+    const count = Number(url.searchParams.get('limit') ?? 1000);
+    found.sort(
+      (a, b) =>
+        String(a.kind).localeCompare(String(b.kind)) ||
+        String(b.id).localeCompare(String(a.id)),
+    );
+    return send(found.slice(from, from + count));
   }
   const match = /^\/rest\/v1\/(backtests|trades)$/.exec(url.pathname);
   if (!match) return send({ message: 'Unsupported fixture endpoint' }, 404);

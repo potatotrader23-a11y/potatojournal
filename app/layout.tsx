@@ -15,6 +15,7 @@ import './coast/session.css';
 import './coast/city.css';
 import './coast/panorama.css';
 import './coast/wheel.css';
+import './os/os.css';
 import './journal-start.css';
 
 const geistSans = Geist({
@@ -35,16 +36,15 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
-  title: 'Potato Journal',
-  description:
-    'An advanced trading journal for deliberate, data-driven performance.',
+  title: 'Potato OS',
+  description: 'Your journal, money, reminders, links and games in one place.',
   icons: {
     icon: '/potatojournal-logo.png',
     apple: '/apple-touch-icon.png',
   },
   appleWebApp: {
     capable: true,
-    title: 'Potato Journal',
+    title: 'Potato OS',
     statusBarStyle: 'black',
   },
 };
@@ -54,7 +54,8 @@ export const viewport: Viewport = { themeColor: '#170a31' };
 // Runs while the page is still loading, so the first thing drawn is already the
 // right sky. It also keeps the browser's install offer until someone asks for it.
 const beforePaint =
-  `(${paintCoast.toString()})(${coastSkyAt.toString()});` +
+  // Home shows the reader's own sky, the journal shows London's.
+  `(${paintCoast.toString()})(${coastSkyAt.toString()},undefined,/^#?(apps)?$/.test(location.hash)?null:undefined);` +
   `addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.coastInstall=e;dispatchEvent(new Event('coast-install'))});`;
 
 export default function RootLayout({

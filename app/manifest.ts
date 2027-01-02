@@ -3,10 +3,11 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'Potato Journal',
-    short_name: 'Potato Journal',
-    description: 'Your trades, backtests and performance.',
-    start_url: '/#overview',
+    name: 'Potato OS',
+    short_name: 'Potato OS',
+    description:
+      'Your journal, money, reminders, links and games in one place.',
+    start_url: '/',
     scope: '/',
     display: 'standalone',
     background_color: '#170a31',

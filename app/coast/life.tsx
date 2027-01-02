@@ -117,7 +117,7 @@ export function CoastLife({
       const range = document.createRange();
       return [
         ...stage.querySelectorAll(
-          '.causeway-hero-copy > :is(h1, p, .coast-session, .causeway-periods)',
+          '.causeway-hero-copy > :is(h1, p, ul, .coast-session, .causeway-periods)',
         ),
       ].map((line) => {
         // The title keeps a hidden copy for screen readers; skip that.

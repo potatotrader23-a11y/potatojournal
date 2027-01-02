@@ -2,6 +2,36 @@ import type { ReactNode } from 'react';
 
 // Artwork from design/coast-theme/source/Icons.dc.html.
 const icons = {
+  Home: {
+    color: '#ff4f98',
+    fill: 'M7 14L16 6L25 14V27H7Z',
+    line: 'M3 17L16 5L29 17M7 14V27H25V14M13 27V19H19V27',
+  },
+  Reminders: {
+    color: '#ffd23f',
+    fill: 'M16 5C21 5 23 9 23 14V23H9V14C9 9 11 5 16 5Z',
+    line: 'M16 2.5V5M6 23H26M9 23V14C9 9 11 5 16 5S23 9 23 14V23M13 26.5C13.5 28.5 18.5 28.5 19 26.5',
+  },
+  Links: {
+    color: '#2ee6c5',
+    fill: 'M14 10L17 7A5.7 5.7 0 0 1 25 15L22 18Z',
+    line: 'M14 10L17 7A5.7 5.7 0 0 1 25 15L22 18M18 22L15 25A5.7 5.7 0 0 1 7 17L10 14M12.5 19.5L19.5 12.5',
+  },
+  Arcade: {
+    color: '#ff7a59',
+    fill: 'M9 10H23C28 10 29 17 28.5 22C28 26 24 26 22 22H10C8 26 4 26 3.5 22C3 17 4 10 9 10Z',
+    line: 'M9 10H23C28 10 29 17 28.5 22C28 26 24 26 22 22H10C8 26 4 26 3.5 22C3 17 4 10 9 10ZM8.5 16H13.5M11 13.5V18.5M20 14.5V14.6M23.5 17.5V17.6',
+  },
+  Trivia: {
+    color: '#ffd23f',
+    fill: 'M16 4A12 12 0 1 0 16 28A12 12 0 1 0 16 4Z',
+    line: 'M16 4A12 12 0 1 0 16 28A12 12 0 1 0 16 4M12.5 12.5C13 8.5 19.5 8.5 19.5 12.7C19.5 15.5 16 15.5 16 18.5M16 22.5V22.6',
+  },
+  'TV shows': {
+    color: '#8f7bff',
+    fill: 'M4 9H28V24H4Z',
+    line: 'M4 9H28V24H4ZM11 28H21M11 3L16 9L21 3',
+  },
   Overview: {
     color: '#ffd23f',
     fill: 'M9 15A7 7 0 0 1 23 15Z',

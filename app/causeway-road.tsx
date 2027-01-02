@@ -116,7 +116,7 @@ function Skyline({ line = horizon }: { line?: number }) {
   );
 }
 
-function Palm({ x, y, scale }: { x: number; y: number; scale: number }) {
+export function Palm({ x, y, scale }: { x: number; y: number; scale: number }) {
   return (
     <g
       transform={'translate(' + x + ' ' + y + ') scale(' + scale + ')'}
@@ -130,7 +130,7 @@ function Palm({ x, y, scale }: { x: number; y: number; scale: number }) {
 }
 
 /** The sun, the moon and the dusk, behind the city. */
-const Sky = memo(function Sky({ id }: { id: string }) {
+export const Sky = memo(function Sky({ id }: { id: string }) {
   const skyRef = useRef<SVGSVGElement>(null);
   useEffect(
     () =>

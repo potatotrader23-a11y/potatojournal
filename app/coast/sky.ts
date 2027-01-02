@@ -9,9 +9,18 @@ let current = coastSkyAt(null);
 /** The sky every scene should draw right now. */
 export const coastSky = () => current;
 
+let zone: string | null = 'Europe/London';
+
 export function repaintCoast() {
-  current = paintCoast(coastSkyAt);
+  current = paintCoast(coastSkyAt, undefined, zone);
   wakeCoast();
+}
+
+/** Home has the reader's own sky; everywhere else it is London's. */
+export function followSky(next: string | null) {
+  if (next === zone) return;
+  zone = next;
+  repaintCoast();
 }
 
 /** The wide scenes stretch to fit, so this keeps the sun and moon round. */

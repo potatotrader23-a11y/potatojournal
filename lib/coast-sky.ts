@@ -146,6 +146,8 @@ export function coastSkyAt(hour: number | null): CoastSky {
 export function paintCoast(
   skyAt: (hour: number | null) => CoastSky,
   now?: Date,
+  /** Whose clock the sky follows. Null is the reader's own. */
+  zone: string | null = 'Europe/London',
 ) {
   const root = document.documentElement;
   const saved = (key: string) => {
@@ -161,7 +163,7 @@ export function paintCoast(
   if (saved('potato-coast-sky') !== 'sunset') {
     try {
       const [h, m] = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Europe/London',
+        timeZone: zone ?? undefined,
         hour: '2-digit',
         minute: '2-digit',
         hourCycle: 'h23',

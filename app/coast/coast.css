@@ -428,6 +428,13 @@ html[data-theme='gta-6'] {
   }
 }
 
+/* The road starts lower here, and its weather still has to reach the top. */
+@media (max-width: 900px) {
+  html[data-theme='gta-6'] .causeway-road .coast-life[data-bleed] {
+    height: calc(100% + 168px);
+  }
+}
+
 @media (max-width: 600px) {
   html[data-theme='gta-6'] .causeway-hero-copy h1 {
     max-width: 14ch;
@@ -1159,30 +1166,6 @@ html[data-theme='gta-6'] {
     color: #fff4ee;
   }
 
-  & .coast-app-stage .potato-app-tile {
-    overflow: hidden;
-    padding: 0 0 14px;
-    border-radius: 16px;
-  }
-
-  & .coast-island {
-    display: block;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 340 / 190;
-  }
-
-  & .coast-app-stage .potato-app-tile .potato-app-icon {
-    display: none;
-  }
-
-  &
-    .coast-app-stage
-    .potato-app-tile
-    > :is(strong, .potato-app-caption, .potato-app-action) {
-    margin-inline: clamp(12px, 2vw, 22px);
-  }
-
   & .coast-app-stage .potato-app-plan {
     margin: 5px 0 0;
     padding: 18px;
@@ -1278,16 +1261,6 @@ html[data-theme='gta-6'] {
 
   html[data-theme='gta-6'] .coast-auth-form[data-mode='reset-password'] {
     grid-template-columns: minmax(0, 2fr) minmax(152px, 1fr);
-  }
-}
-
-@media (max-width: 620px) {
-  html[data-theme='gta-6'] .coast-app-stage .potato-app-tile {
-    display: flex;
-  }
-
-  html[data-theme='gta-6'] .coast-app-stage .coast-island {
-    max-height: 155px;
   }
 }
 
@@ -1892,27 +1865,6 @@ html[data-theme='gta-6'] {
     }
     & :is(tbody tr, .causeway-calendar td):nth-child(n + 6) {
       animation-delay: 275ms;
-    }
-
-    & .coast-island {
-      transition: scale 480ms cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-
-    & .potato-app-tile:is(:hover, :focus-visible) .coast-island {
-      scale: 1.07;
-    }
-
-    & .potato-app-tile {
-      transition:
-        translate 260ms,
-        box-shadow 260ms,
-        border-color 260ms;
-    }
-
-    & .potato-app-tile:is(:hover, :focus-visible) {
-      translate: 0 -7px;
-      border-color: #ff8cc0;
-      box-shadow: 0 18px 54px #ff4f9866;
     }
   }
 

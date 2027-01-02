@@ -1,33 +1,23 @@
 import { CoastScenery } from './coast/art';
 import { CoastIcon } from './coast/icons';
-import { CoastIsland } from './coast/island';
-import {
-  ArrowRight,
-  ChartNoAxesCombined,
-  Dumbbell,
-  LayoutGrid,
-  Wallet,
-} from 'lucide-react';
+import { ChartNoAxesCombined, Dumbbell, House, Wallet } from 'lucide-react';
 
-export type PotatoApp = 'journal' | 'finance' | 'workout';
+type PotatoApp = 'journal' | 'finance' | 'workout';
 
 export const potatoApps = {
   journal: {
     name: 'Potato Journal',
     caption: 'Trades, backtests, and performance',
-    action: 'Open Journal',
     icon: ChartNoAxesCombined,
   },
   finance: {
     name: 'Potato Finance',
     caption: 'Debts, bills, and what’s left',
-    action: 'Open Finance',
     icon: Wallet,
   },
   workout: {
     name: 'Potato Workout',
     caption: 'Training plans, workouts, and records',
-    action: 'Preview Workout',
     icon: Dumbbell,
     features: ['Training plans', 'Sets, reps, and weights', 'Personal records'],
   },
@@ -39,50 +29,11 @@ export function PotatoBrand() {
       <span className="potato-brand-mark">
         <CoastIcon
           name="All apps"
-          fallback={<LayoutGrid aria-hidden="true" size={16} />}
+          fallback={<House aria-hidden="true" size={16} />}
         />
       </span>
       <span>Potato OS</span>
     </span>
-  );
-}
-
-export function AppLibrary({ onOpen }: { onOpen: (app: PotatoApp) => void }) {
-  return (
-    <div className="coast-app-stage">
-      <CoastScenery scene="library" />
-      <section className="potato-library" aria-labelledby="app-library-title">
-        <div>
-          <h1 id="app-library-title">Choose an app</h1>
-          <p>Open your trading, finance, or workout workspace.</p>
-        </div>
-        <ul className="potato-app-grid" aria-label="Apps">
-          {(['journal', 'finance', 'workout'] as const).map((app) => {
-            const { name, caption, action, icon: Icon } = potatoApps[app];
-            return (
-              <li key={app}>
-                <button
-                  type="button"
-                  className="potato-app-tile"
-                  data-app={app}
-                  onClick={() => onOpen(app)}
-                >
-                  <CoastIsland app={app} />
-                  <span className="potato-app-icon">
-                    <Icon aria-hidden="true" size={22} />
-                  </span>
-                  <strong>{name}</strong>
-                  <span className="potato-app-caption">{caption}</span>
-                  <span className="potato-app-action">
-                    {action} <ArrowRight aria-hidden="true" size={15} />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-    </div>
   );
 }
 
@@ -121,7 +72,7 @@ export function AppPreview({
           </ul>
         </div>
         <button type="button" className="potato-crumb-button" onClick={onBack}>
-          <LayoutGrid aria-hidden="true" size={15} /> All apps
+          <House aria-hidden="true" size={15} /> Home
         </button>
       </section>
     </div>

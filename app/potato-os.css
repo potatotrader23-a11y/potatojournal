@@ -191,13 +191,6 @@
   line-height: 1.5;
 }
 
-.potato-app-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(11px, 1.6vw, 19px);
-  list-style: none;
-}
-
 [data-app='journal'] {
   --potato-app-accent: var(--primary);
 }
@@ -206,40 +199,6 @@
 }
 [data-app='workout'] {
   --potato-app-accent: var(--os-workout);
-}
-
-.potato-app-tile {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  min-height: 208px;
-  flex-direction: column;
-  align-items: start;
-  gap: 8px;
-  padding: clamp(16px, 2vw, 24px);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--card);
-  color: var(--foreground);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color 150ms,
-    border-color 150ms,
-    transform 150ms;
-}
-
-.potato-app-tile:hover {
-  transform: translateY(-3px);
-  border-color: var(--potato-app-accent);
-  background: var(--muted);
-}
-
-.potato-app-tile strong {
-  margin-top: 6px;
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
 }
 
 .potato-app-icon {
@@ -251,31 +210,6 @@
   border-radius: 12px;
   background: color-mix(in srgb, var(--potato-app-accent) 12%, var(--card));
   color: var(--potato-app-accent);
-}
-
-.potato-app-caption {
-  color: var(--muted-foreground);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.potato-app-action {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: auto;
-  padding-top: 11px;
-  color: var(--potato-app-accent);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.potato-app-action svg {
-  transition: transform 150ms;
-}
-
-.potato-app-tile:hover .potato-app-action svg {
-  transform: translateX(3px);
 }
 
 .potato-app-preview {
@@ -345,32 +279,6 @@
   .potato-library {
     align-content: start;
     gap: 22px;
-  }
-
-  .potato-app-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .potato-app-tile {
-    display: grid;
-    grid-template-columns: 42px minmax(0, 1fr);
-    min-height: 112px;
-    align-content: center;
-    gap: 3px 12px;
-  }
-
-  .potato-app-tile .potato-app-icon {
-    width: 42px;
-    height: 42px;
-    grid-row: span 3;
-  }
-
-  .potato-app-tile strong {
-    margin-top: 0;
-  }
-
-  .potato-app-action {
-    padding-top: 3px;
   }
 }
 

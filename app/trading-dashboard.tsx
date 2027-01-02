@@ -50,13 +50,15 @@ import {
   CoastHeatmapStreet,
   CoastSurfboard,
 } from './coast/research-art';
-import {
-  AppLibrary,
-  AppPreview,
-  PotatoBrand,
-  potatoApps,
-  type PotatoApp,
-} from './app-library';
+import { AppPreview, PotatoBrand, potatoApps } from './app-library';
+import Home, { type HomePlace } from './os/home';
+import Reminders from './os/reminders';
+import { ReminderAlerts } from './os/alerts';
+import Links from './os/links';
+import Arcade from './os/arcade';
+import Trivia from './os/trivia';
+import Shows, { ShowSchedules } from './os/shows';
+import BringOver from './os/bring-over';
 import { CausewayTradeForm } from './causeway-forms';
 import Finance from './finance';
 import { MessageBottle } from './coast/bottle';
@@ -71,6 +73,11 @@ import {
   type CausewayRecord,
 } from '@/lib/causeway';
 import JournalStart from './journal-start';
+import { landmarksReached } from '@/lib/city';
+import { nextEpisodes, playedFor, siteHost, streakOf } from '@/lib/os';
+import { dueNow } from '@/lib/os-day';
+import { currentOs, loadOs, settleOs, useOs } from '@/lib/os-store';
+import { dayOf, untilText } from '@/lib/os-words';
 import { MonthlyHeatmap, TradeStrip, type OverviewEntry } from './overview';
 import WorkspaceDateFilter from './workspace-date-filter';
 import EquityCurve from './overview-equity';
@@ -88,7 +95,12 @@ import {
 } from 'recharts';
 import {
   Activity,
+  BellRing,
+  CircleHelp,
   Download,
+  Gamepad2,
+  Link2,
+  Tv,
   Smartphone,
   Waves,
   BarChart3,
@@ -99,7 +111,7 @@ import {
   ChevronRight,
   FlaskConical,
   LayoutDashboard,
-  LayoutGrid,
+  House,
   ImagePlus,
   LockKeyhole,
   LogOut,
@@ -204,7 +216,24 @@ type JournalView =
   | 'backtesting-15m'
   | 'backtesting-combined'
   | 'journal';
-type View = JournalView | 'apps' | 'finance' | 'workout';
+/** The apps around the journal, each with its own address. */
+const osViews = {
+  reminders: { label: 'Reminders', icon: 'Reminders' },
+  links: { label: 'Links', icon: 'Links' },
+  arcade: { label: 'Arcade', icon: 'Arcade' },
+  trivia: { label: 'Daily trivia', icon: 'Trivia' },
+  shows: { label: 'TV shows', icon: 'TV shows' },
+} as const satisfies Record<string, { label: string; icon: CoastIconName }>;
+type OsView = keyof typeof osViews;
+const osLucide = {
+  reminders: BellRing,
+  links: Link2,
+  arcade: Gamepad2,
+  trivia: CircleHelp,
+  shows: Tv,
+};
+const isOsView = (view: string): view is OsView => Object.hasOwn(osViews, view);
+type View = JournalView | 'apps' | 'finance' | 'workout' | OsView;
 type AccountType = 'Personal' | 'Forex' | 'Prop firm';
 type TradingAccount = {
   id: string;
@@ -491,6 +520,17 @@ export default function TradingDashboard({
   const lastStrategy =
     strategies.find((item) => item.view === savedStrategy)?.view ??
     'backtesting';
+  /** When the wheel's facts were last worked out. */
+  const [moment, setMoment] = useState(() => Date.now());
+  useEffect(() => {
+    const back = () => !document.hidden && setMoment(Date.now());
+    const arrived = setTimeout(back, 0);
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      clearTimeout(arrived);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, [view]);
   const changeView = (next: View) => {
     setMenuOpen(false);
     if (next === view) return;
@@ -517,25 +557,61 @@ export default function TradingDashboard({
     changeView('journal');
     setJournalStart(({ visit }) => ({ tab: 'review', visit: visit + 1 }));
   };
-  const openApp = (app: PotatoApp) =>
-    changeView(app === 'journal' ? 'overview' : app);
+  const os = useOs();
+  const [homeSettings, setHomeSettings] = useState(false);
+  const [bringing, setBringing] = useState(false);
+  /** A game chosen in the search box. */
+  const [wantedGame, setWantedGame] = useState('');
   useEffect(() => {
     const leave = () => void settleDeletes(true);
     window.addEventListener('pagehide', leave);
     return () => window.removeEventListener('pagehide', leave);
   }, []);
-  const saveFile = (name: string, content: string, total: number) => {
+  const saveFile = (
+    name: string,
+    content: string,
+    total: number,
+    kind = 'csv',
+  ) => {
     const url = URL.createObjectURL(
-      new Blob([content], { type: 'text/csv;charset=utf-8' }),
+      new Blob([content], {
+        type:
+          (kind === 'csv' ? 'text/csv' : 'application/json') + ';charset=utf-8',
+      }),
     );
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${name}-${manilaToday()}.csv`;
+    link.download = `${name}-${manilaToday()}.${kind}`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     return `Backup saved, ${total} ${total === 1 ? 'entry' : 'entries'}`;
   };
   const downloadBackup = async () => {
+    if (view === 'apps' || isOsView(view)) {
+      const { status, reminders, links, shows, trivia, games } = currentOs();
+      if (status !== 'ready') {
+        toast.add({
+          title: 'Your things are still loading. Try again in a moment.',
+          type: 'error',
+        });
+        return;
+      }
+      toast.add({
+        title: saveFile(
+          'potato-os',
+          JSON.stringify(
+            { potatoOs: 1, reminders, links, shows, trivia, games },
+            null,
+            2,
+          ),
+          reminders.length + links.length + shows.length + games.length,
+          'json',
+        ),
+        description: 'Each game’s file downloads from its own details.',
+        type: 'success',
+      });
+      return;
+    }
     if (view === 'finance') {
       const { status, debts, bills, entries } = currentFinance();
       if (status !== 'ready') {
@@ -582,6 +658,7 @@ export default function TradingDashboard({
   const signOut = async () => {
     await settleDeletes();
     await settleFinance();
+    await settleOs();
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.assign('/login');
@@ -599,7 +676,7 @@ export default function TradingDashboard({
   useEffect(() => {
     const syncView = () => {
       const hash = window.location.hash.slice(1);
-      if (hash === 'finance' || hash === 'workout') {
+      if (hash === 'finance' || hash === 'workout' || isOsView(hash)) {
         setView(hash);
       } else if (hash === 'workspace-content' || hash.startsWith('causeway-')) {
         setView('overview');
@@ -674,6 +751,7 @@ export default function TradingDashboard({
   }, []);
   const activeSection = sectionOf(view);
   const preview = view === 'workout' ? view : null;
+  useEffect(() => loadOs(), []);
   // Read ahead, so Finance opens with its numbers ready.
   useEffect(() => {
     if (!backtestsLoading && !tradesLoading) loadFinance();
@@ -682,9 +760,70 @@ export default function TradingDashboard({
     ? potatoApps.journal.name
     : view === 'finance' || view === 'workout'
       ? potatoApps[view].name
-      : '';
+      : isOsView(view)
+        ? osViews[view].label
+        : '';
+  useEffect(() => {
+    const page = activeSection?.label ?? appName;
+    document.title = page ? page + ' | Potato OS' : 'Potato OS';
+  }, [activeSection, appName]);
   const causeway = view === 'overview';
   const finance = useFinance();
+  const osSlots = useMemo<WheelSlot[]>(() => {
+    const ready = os.status === 'ready';
+    const count = (things: number) => (ready ? String(things) : undefined);
+    const today = dayOf(new Date(moment));
+    const due = dueNow(os.reminders, today).length;
+    const played = os.games.reduce((sum, { seconds }) => sum + seconds, 0);
+    const quiz = os.trivia.find(({ id }) => id === today)?.score ?? null;
+    const streak = streakOf(os.trivia, today);
+    const [next] = nextEpisodes(os.shows, moment);
+    return [
+      [
+        {
+          id: 'reminders',
+          ...osViews.reminders,
+          fact: due ? String(due) : undefined,
+          note: due ? 'for today' : 'Nothing due today',
+        },
+      ],
+      [
+        {
+          id: 'links',
+          ...osViews.links,
+          fact: count(os.links.length),
+          note: os.links.length === 1 ? 'website' : 'websites',
+        },
+      ],
+      [
+        {
+          id: 'arcade',
+          ...osViews.arcade,
+          fact: played ? playedFor(played) : count(os.games.length),
+          note: played ? 'played' : os.games.length === 1 ? 'game' : 'games',
+        },
+        {
+          id: 'trivia',
+          ...osViews.trivia,
+          fact: quiz === null ? undefined : quiz + ' / 5',
+          note:
+            streak > 1
+              ? streak + ' days in a row'
+              : quiz === null
+                ? 'Five new questions'
+                : 'today',
+        },
+      ],
+      [
+        {
+          id: 'shows',
+          ...osViews.shows,
+          fact: next ? untilText(next.at, moment) : undefined,
+          note: next ? 'until ' + next.show.name : 'Keep your place',
+        },
+      ],
+    ];
+  }, [os, moment]);
   /** Each app keeps its place on the wheel, so the hand can learn it. */
   const wheel = useMemo<WheelSlot[]>(() => {
     const month = monthOf(manilaToday());
@@ -696,7 +835,7 @@ export default function TradingDashboard({
     const total = forexBacktests.reduce((sum, { resultR }) => sum + resultR, 0);
     const closed = trades.filter(({ outcome }) => outcome !== null).length;
     return [
-      [{ id: 'apps', label: 'Home', icon: 'All apps', note: 'All your apps' }],
+      [{ id: 'apps', label: 'Home', icon: 'Home', note: 'Your day' }],
       [
         {
           id: 'overview',
@@ -731,13 +870,17 @@ export default function TradingDashboard({
             : 'Debts, bills, and what’s left',
         },
       ],
-      null,
-      null,
-      null,
+      ...osSlots,
       [{ id: 'workout', label: 'Workout', icon: 'Workout', note: 'A preview' }],
-      null,
     ];
-  }, [finance, forexBacktests, trades, tradesLoading, backtestsLoading]);
+  }, [
+    finance,
+    forexBacktests,
+    trades,
+    tradesLoading,
+    backtestsLoading,
+    osSlots,
+  ]);
   // A remembered "Live trading" would open on an empty bridge until there is a
   // live trade, so it only counts once there is one or it is picked this visit.
   const remembered =
@@ -805,6 +948,10 @@ export default function TradingDashboard({
       ),
     [forexBacktests],
   );
+  const landmarks = useMemo(
+    () => landmarksReached(liveRecords, backtestRecords),
+    [liveRecords, backtestRecords],
+  );
   return (
     <main className="workspace-shell potato-shell min-h-screen bg-background text-foreground">
       <a
@@ -851,7 +998,7 @@ export default function TradingDashboard({
                   className="mt-5 h-10 w-full justify-start"
                   onClick={() => changeView('apps')}
                 >
-                  <LayoutGrid aria-hidden="true" /> All apps
+                  <House aria-hidden="true" /> Home
                 </Button>
               </div>
             </SheetContent>
@@ -872,7 +1019,7 @@ export default function TradingDashboard({
               className="potato-crumb-button"
               onClick={() => changeView('apps')}
             >
-              <LayoutGrid size={15} aria-hidden="true" /> All apps
+              <House size={15} aria-hidden="true" /> Home
             </button>
             <span aria-hidden="true">/</span>
             {activeSection ? (
@@ -893,7 +1040,10 @@ export default function TradingDashboard({
             slots={wheel}
             current={isBacktests(view) ? 'backtesting' : view}
             onPick={(id) =>
-              id === 'apps' || id === 'finance' || id === 'workout'
+              id === 'apps' ||
+              id === 'finance' ||
+              id === 'workout' ||
+              isOsView(id)
                 ? changeView(id)
                 : openSection(id as NavItem['id'])
             }
@@ -938,6 +1088,14 @@ export default function TradingDashboard({
                 </DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => void downloadBackup()}>
                   <Download /> Download backup
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    changeView('apps');
+                    setHomeSettings(true);
+                  }}
+                >
+                  <House /> Home settings
                 </DropdownMenuItem>
                 {installChoice !== 'none' && (
                   <DropdownMenuItem onClick={install}>
@@ -1033,10 +1191,41 @@ export default function TradingDashboard({
               </Button>
             </div>
           )}
-          {(activeSection || view === 'finance') && <CoastDeep />}
+          {(activeSection || view === 'finance' || isOsView(view)) && (
+            <CoastDeep />
+          )}
           {activeSection && <LondonWatch />}
           <div key={activeSection?.id ?? view} className="potato-page min-w-0">
-            {view === 'apps' && <AppLibrary onOpen={openApp} />}
+            {view === 'apps' && (
+              <Home
+                lights={journalReady ? trades.length + backtests.length : null}
+                landmarks={landmarks}
+                bills={finance.bills}
+                entries={finance.entries}
+                open={(place: HomePlace) => changeView(place)}
+                bring={() => {
+                  setHomeSettings(false);
+                  setBringing(true);
+                }}
+                settings={homeSettings}
+                setSettings={setHomeSettings}
+              />
+            )}
+            {view === 'reminders' && (
+              <Reminders openShows={() => changeView('shows')} />
+            )}
+            {view === 'links' && <Links />}
+            {view === 'shows' && <Shows />}
+            {view === 'trivia' && (
+              <Trivia openArcade={() => changeView('arcade')} />
+            )}
+            {view === 'arcade' && (
+              <Arcade
+                openTrivia={() => changeView('trivia')}
+                wanted={wantedGame}
+                opened={() => setWantedGame('')}
+              />
+            )}
             {view === 'finance' && <Finance />}
             {preview && (
               <AppPreview app={preview} onBack={() => changeView('apps')} />
@@ -1131,12 +1320,14 @@ export default function TradingDashboard({
         <DialogContent className="overflow-hidden p-0">
           <DialogHeader className="sr-only">
             <DialogTitle>Search workspace</DialogTitle>
-            <DialogDescription>Find a section or action.</DialogDescription>
+            <DialogDescription>
+              Find a page, a link, a reminder or an action.
+            </DialogDescription>
           </DialogHeader>
           <Command>
-            <CommandInput placeholder="Find a section or action…" />
+            <CommandInput placeholder="Find anything…" />
             <CommandList>
-              <CommandEmpty>No matching commands.</CommandEmpty>
+              <CommandEmpty>Nothing with that name.</CommandEmpty>
               <CommandGroup heading="Apps">
                 <CommandItem
                   onSelect={() => {
@@ -1144,19 +1335,33 @@ export default function TradingDashboard({
                     changeView('apps');
                   }}
                 >
-                  <LayoutGrid /> All apps
+                  <House /> Home
                 </CommandItem>
-                {(['journal', 'finance', 'workout'] as const).map((app) => {
+                {(['finance', 'workout'] as const).map((app) => {
                   const { icon: Icon, name } = potatoApps[app];
                   return (
                     <CommandItem
                       key={app}
                       onSelect={() => {
                         setCommandsOpen(false);
-                        openApp(app);
+                        changeView(app);
                       }}
                     >
                       <Icon /> {name}
+                    </CommandItem>
+                  );
+                })}
+                {(Object.keys(osViews) as OsView[]).map((app) => {
+                  const Icon = osLucide[app];
+                  return (
+                    <CommandItem
+                      key={app}
+                      onSelect={() => {
+                        setCommandsOpen(false);
+                        changeView(app);
+                      }}
+                    >
+                      <Icon /> {osViews[app].label}
                     </CommandItem>
                   );
                 })}
@@ -1185,6 +1390,65 @@ export default function TradingDashboard({
                   </CommandItem>
                 ))}
               </CommandGroup>
+              {os.links.length > 0 && (
+                <CommandGroup heading="Your websites">
+                  {os.links
+                    .filter(({ id }) => !deleting.has(id))
+                    .map((link) => (
+                      <CommandItem
+                        key={link.id}
+                        value={`${link.title} ${siteHost(link.url)} ${link.id}`}
+                        onSelect={() => {
+                          setCommandsOpen(false);
+                          window.open(
+                            link.url,
+                            '_blank',
+                            'noopener,noreferrer',
+                          );
+                        }}
+                      >
+                        <Link2 /> {link.title}
+                      </CommandItem>
+                    ))}
+                </CommandGroup>
+              )}
+              {os.games.length > 0 && (
+                <CommandGroup heading="Your games">
+                  {os.games
+                    .filter(({ id }) => !deleting.has(id))
+                    .map((game) => (
+                      <CommandItem
+                        key={game.id}
+                        value={`Play ${game.title} ${game.id}`}
+                        onSelect={() => {
+                          setCommandsOpen(false);
+                          changeView('arcade');
+                          setWantedGame(game.id);
+                        }}
+                      >
+                        <Gamepad2 /> {game.title}
+                      </CommandItem>
+                    ))}
+                </CommandGroup>
+              )}
+              {os.reminders.some(({ done }) => !done) && (
+                <CommandGroup heading="Your reminders">
+                  {os.reminders
+                    .filter(({ id, done }) => !done && !deleting.has(id))
+                    .map((item) => (
+                      <CommandItem
+                        key={item.id}
+                        value={`${item.title} ${item.id}`}
+                        onSelect={() => {
+                          setCommandsOpen(false);
+                          changeView('reminders');
+                        }}
+                      >
+                        <BellRing /> {item.title}
+                      </CommandItem>
+                    ))}
+                </CommandGroup>
+              )}
               <CommandGroup heading="Actions">
                 <CommandItem
                   onSelect={() => {
@@ -1248,6 +1512,9 @@ export default function TradingDashboard({
         onClose={() => setCausewayScreenshot(null)}
         unoptimized
       />
+      <ReminderAlerts open={() => changeView('reminders')} />
+      <ShowSchedules />
+      {bringing && <BringOver close={() => setBringing(false)} />}
       <CoastEffects />
       <CoastMilestones
         name="backtesting"

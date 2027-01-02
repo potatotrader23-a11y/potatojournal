@@ -16,6 +16,9 @@
 /.vinext/
 /out/
 
+# what the Arcade needs, made by scripts/arcade-kit.mjs
+/public/arcade-kit/
+
 # misc
 .DS_Store
 *.pem

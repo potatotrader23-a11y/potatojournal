@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { CoastLife } from './life';
 import { ships } from './ships';
 import { keepRound } from './sky';
+import { isProp, SceneProp, type PropName } from '../os/scene-props';
 
 export type CoastVehicleName = keyof typeof ships;
 export type CoastSceneName =
@@ -10,7 +11,8 @@ export type CoastSceneName =
   | 'fifteen'
   | 'combined'
   | 'analytics'
-  | 'library';
+  | 'library'
+  | PropName;
 
 export function CoastVehicle({ name }: { name: CoastVehicleName }) {
   const shape = ships[name];
@@ -264,6 +266,7 @@ export function CoastScenery({ scene }: { scene: CoastSceneName }) {
           </g>
         </svg>
       )}
+      {isProp(scene) && <SceneProp name={scene} />}
       <CoastLife horizon={174 / 230} sun={scene === 'library' ? 0.72 : 0.65} />
     </div>
   );
