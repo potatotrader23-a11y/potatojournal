@@ -13,6 +13,7 @@ import {
 import Image from 'next/image';
 import CausewayDashboard from './causeway-dashboard';
 import { CoastIcon, type CoastIconName } from './coast/icons';
+import { AppWheel, type WheelSlot } from './coast/wheel';
 import {
   CoastLineVehicle,
   CoastScenery,
@@ -117,11 +118,14 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { backupCsv, financeCsv } from '@/lib/backup';
+import { monthName, monthOf, monthSummary, peso } from '@/lib/finance';
 import {
   changePasscode,
   currentFinance,
   loadFinance,
   settleFinance,
+  useFinance,
+  useFinancePasscode,
   useFinanceStatus,
 } from '@/lib/finance-store';
 import {
@@ -466,6 +470,7 @@ export default function TradingDashboard({
   const { effects } = useCoastSettings();
   const installChoice = useInstallChoice();
   const financeStatus = useFinanceStatus();
+  const financePasscode = useFinancePasscode();
   const install = () => {
     if (installChoice === 'prompt') void installApp();
     else
@@ -535,7 +540,7 @@ export default function TradingDashboard({
       const { status, debts, bills, entries } = currentFinance();
       if (status !== 'ready') {
         toast.add({
-          title: 'Enter your passcode first, then download the backup.',
+          title: 'Open Potato Finance first, then download the backup.',
           type: 'error',
         });
         return;
@@ -679,6 +684,60 @@ export default function TradingDashboard({
       ? potatoApps[view].name
       : '';
   const causeway = view === 'overview';
+  const finance = useFinance();
+  /** Each app keeps its place on the wheel, so the hand can learn it. */
+  const wheel = useMemo<WheelSlot[]>(() => {
+    const month = monthOf(manilaToday());
+    const money =
+      finance.status === 'ready' &&
+      (finance.debts.length || finance.bills.length || finance.entries.length)
+        ? monthSummary(month, finance.debts, finance.bills, finance.entries)
+        : null;
+    const total = forexBacktests.reduce((sum, { resultR }) => sum + resultR, 0);
+    const closed = trades.filter(({ outcome }) => outcome !== null).length;
+    return [
+      [{ id: 'apps', label: 'Home', icon: 'All apps', note: 'All your apps' }],
+      [
+        {
+          id: 'overview',
+          label: 'Overview',
+          icon: 'Overview',
+          note: 'How it is going',
+        },
+        {
+          id: 'journal',
+          label: 'Journal',
+          icon: 'Journal',
+          fact: tradesLoading ? undefined : String(closed),
+          note: closed === 1 ? 'live trade closed' : 'live trades closed',
+        },
+        {
+          id: 'backtesting',
+          label: 'Backtests',
+          icon: 'Combined backtest',
+          fact: backtestsLoading ? undefined : signedResult(total),
+          note: `${forexBacktests.length} saved`,
+        },
+      ],
+      [
+        {
+          id: 'finance',
+          label: 'Finance',
+          icon: 'Finance',
+          fact: money ? peso(money.extra) : undefined,
+          note: money
+            ? (money.extra < 0 ? 'short in ' : 'left in ') +
+              monthName(month, false)
+            : 'Debts, bills, and what’s left',
+        },
+      ],
+      null,
+      null,
+      null,
+      [{ id: 'workout', label: 'Workout', icon: 'Workout', note: 'A preview' }],
+      null,
+    ];
+  }, [finance, forexBacktests, trades, tradesLoading, backtestsLoading]);
   // A remembered "Live trading" would open on an empty bridge until there is a
   // live trade, so it only counts once there is one or it is picked this visit.
   const remembered =
@@ -830,6 +889,15 @@ export default function TradingDashboard({
           </nav>
         )}
         <div className="ml-auto flex items-center gap-1">
+          <AppWheel
+            slots={wheel}
+            current={isBacktests(view) ? 'backtesting' : view}
+            onPick={(id) =>
+              id === 'apps' || id === 'finance' || id === 'workout'
+                ? changeView(id)
+                : openSection(id as NavItem['id'])
+            }
+          />
           <Button
             variant="ghost"
             size="sm"
@@ -878,7 +946,10 @@ export default function TradingDashboard({
                 )}
                 {view === 'finance' && financeStatus === 'ready' && (
                   <DropdownMenuItem onClick={() => changePasscode(true)}>
-                    <LockKeyhole /> Change passcode
+                    <LockKeyhole />
+                    {financePasscode === 'new'
+                      ? 'Add a passcode'
+                      : 'Change passcode'}
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onClick={signOut}>

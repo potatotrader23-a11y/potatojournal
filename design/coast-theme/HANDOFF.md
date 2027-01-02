@@ -60,7 +60,7 @@ On `coast-theme`. Not on `main` until the owner approves it. **Run `supabase/fin
 
 **Its own database.** The journal's database was out of reach, so the owner asked for a new one. Nobody signs in to it. `lib/finance-db.ts` makes a 256-bit key on a person's first save, keeps it in their Potato OS account as `financeKey`, and sends it from the server with every request. The database stores only the hash of the key and shows rows only to its holder. The project address and publishable key are public by design and can be replaced with `FINANCE_SUPABASE_URL` and `FINANCE_SUPABASE_PUBLISHABLE_KEY`. Losing `financeKey` means losing access to the entries, so never clear it from the account.
 
-**Passcode.** Six numbers, chosen by the owner on the first visit and asked each time the page is loaded, or after five minutes in the background. The database checks it, not the browser. A right one returns a token for twelve hours, kept in the page's memory, and no row can be read or changed without it. Five misses are free, then the wait doubles up to an hour. Change passcode is in the account menu while Finance is open. To reset a forgotten one, delete its row in `finance_passcodes`. The entries stay. **Never write a real passcode in this repository. It is public.** See `app/finance-passcode.tsx` and `app/api/finance/passcode`.
+**Passcode, now optional.** Without one, being signed in is enough. Add a passcode or Change passcode is in the account menu while Finance is open. When there is one, it is six numbers, asked each time the page is loaded, or after five minutes in the background. The database checks it, not the browser. A right one returns a token for twelve hours, kept in the page's memory, and no row can be read or changed without it. Five misses are free, then the wait doubles up to an hour. To reset or switch off one, delete its row in `finance_passcodes`. The entries stay. The rule is in `supabase/finance/20270102190000_optional_passcode.sql`, which has to run on potato-finance before the app that expects it. **Never write a real passcode in this repository. It is public.** See `app/finance-passcode.tsx` and `app/api/finance/passcode`.
 
 The project is on the free plan, which pauses after a week without use. Opening Potato OS reads Finance ahead, so normal use keeps it awake. A paused project can be resumed from its dashboard.
 
@@ -291,6 +291,24 @@ The bottle, 100 roads and the London clock went live on 2 January 2027, and `/ap
 - Menu words were measured against what passes behind them at every hour and scroll position: at least 5.4 to 1.
 - The Green days bars had spilled out of their card because the road's dots reused the class `causeway-days`. The dots
   are `causeway-stops` now.
+
+### The app wheel
+
+- Hold Alt, point, let go. The wheel button in the top bar opens it with a tap. `app/coast/wheel.tsx` and `wheel.css`.
+- Eight fixed places, so the hand can learn them: Home, Journal, Finance, Reminders, Links, Arcade, Workout, Vault. A
+  place can hold several pages; scroll or the left and right arrows flip through them. The list is `wheel` in
+  `app/trading-dashboard.tsx`. Null is a place with nothing in it yet.
+- While it is open the scenes run at a seventh of their speed (`paceCoast` in `app/coast/clock.ts`).
+- The artwork is our own. Do not copy a game's logos, characters or screens.
+
+### Bringing grandOs in
+
+- grandOs is the owner's desktop app on their PC. It keeps everything in a local SQLite file and is not to be changed.
+- Planned for here: Home with a clock, real weather and Pip, then Reminders and Links, then Arcade with Trivia and TV
+  shows. Its Finance and its copy of the Journal are left out.
+- Brave Private and its private links start a program on the PC, so a website cannot do them.
+- Documents and Passwords are encrypted with a master password. Its own README says not to host it publicly. They stay
+  on the PC unless the owner decides otherwise, and never without that password.
 
 ## 2. Not done
 

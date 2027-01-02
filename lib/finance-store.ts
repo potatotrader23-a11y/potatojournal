@@ -8,7 +8,7 @@ import type { FinanceTable } from './finance-rows';
 export type FinanceItem = { debts: Debt; bills: Bill; entries: Entry };
 export type FinanceState = {
   status: 'idle' | 'loading' | 'ready' | 'failed' | 'signed-out' | 'locked';
-  /** Whether a passcode still has to be chosen. */
+  /** Whether there is one. Without it, signing in is enough. */
   passcode: 'new' | 'set';
   /** The change-passcode screen is open. */
   changing: boolean;
@@ -65,6 +65,13 @@ export const useFinanceStatus = () =>
     () => blank.status,
   );
 
+export const useFinancePasscode = () =>
+  useSyncExternalStore(
+    watch,
+    () => state.passcode,
+    () => blank.passcode,
+  );
+
 export const currentFinance = () => state;
 
 /** Waits for everything that is still being saved. */
@@ -112,7 +119,12 @@ export async function enterPasscode(
   unlock = answer.token;
   watchAway();
   if (answer.everything)
-    set({ ...answer.everything, status: 'ready', changing: false });
+    set({
+      ...answer.everything,
+      status: 'ready',
+      passcode: 'set',
+      changing: false,
+    });
   else {
     set({ status: 'idle', changing: false });
     loadFinance();
@@ -140,6 +152,7 @@ function watchAway() {
 }
 
 type Everything = Pick<FinanceState, 'debts' | 'bills' | 'entries'>;
+type Loaded = Everything & Pick<FinanceState, 'passcode'>;
 
 export function loadFinance(force = false) {
   const settled = state.status === 'ready' || state.status === 'locked';
@@ -162,7 +175,7 @@ export function loadFinance(force = false) {
       return;
     }
     if (!response.ok) throw new Error('Could not load');
-    const loaded = (await response.json()) as Everything;
+    const loaded = (await response.json()) as Loaded;
     // Something newer is waiting to be saved, so keep what is on screen.
     if (pending && state.status === 'ready') return;
     set({ ...loaded, status: 'ready' });

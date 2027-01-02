@@ -5,8 +5,9 @@ import type { createClient as createSession } from '@/lib/supabase/server';
 
 // Potato Finance keeps its entries in its own database. Nobody signs in there:
 // each person has a private key, kept with their Potato OS account, and the
-// server sends it with every request. The passcode is checked by the database,
-// which answers with a token that the open page sends back each time. The address
+// server sends it with every request. A passcode can be added on top. It is
+// checked by the database, which answers with a token that the open page sends
+// back each time. The address
 // and publishable key below are public by design. Alone they show nothing.
 
 const url =
@@ -68,6 +69,12 @@ export async function financeState(finance: FinanceClient) {
   const { data, error } = await finance.rpc('finance_state');
   if (error) throw error;
   return data as { set: boolean; open: boolean };
+}
+
+/** Makes room for someone who has never been here. They start unlocked. */
+export async function beginFinance(finance: FinanceClient) {
+  const { error } = await finance.rpc('finance_begin');
+  if (error) throw error;
 }
 
 export async function loadEverything(finance: FinanceClient) {

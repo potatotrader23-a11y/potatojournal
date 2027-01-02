@@ -140,16 +140,15 @@ export default function Passcode({ start }: { start: Step }) {
           <Delete aria-hidden="true" size={22} />
         </button>
       </div>
-      {start === 'current' ? (
+      {start !== 'enter' ? (
         <button
           type="button"
           className="finance-quiet"
           onClick={() => changePasscode(false)}
         >
-          Keep the one I have
+          {start === 'choose' ? 'Not now' : 'Keep the one I have'}
         </button>
       ) : (
-        start === 'enter' &&
         misses > 0 && (
           <p className="finance-forgot">
             Forgot it? It can be reset from your Supabase project. Your entries

@@ -193,7 +193,9 @@ createServer(async (request, response) => {
   const owner = request.headers['x-finance-key'];
   const open =
     Boolean(owner) &&
-    unlocked.get(request.headers['x-finance-unlock']) === owner;
+    (!passcodes.has(owner) ||
+      unlocked.get(request.headers['x-finance-unlock']) === owner);
+  if (url.pathname === '/rest/v1/rpc/finance_begin') return send(null, 204);
   if (url.pathname === '/rest/v1/rpc/finance_state')
     return send({ set: passcodes.has(owner), open });
   const passcodeCall = /^\/rest\/v1\/rpc\/finance_(unlock|set_passcode)$/.exec(

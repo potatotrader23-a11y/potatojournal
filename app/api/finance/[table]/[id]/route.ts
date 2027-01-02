@@ -25,7 +25,7 @@ async function open(request: Request, { params }: Context) {
   } = await supabase.auth.getUser();
   if (!user) return problem('Unauthorized', 401);
   const finance = await openFinance(supabase, user.user_metadata, request);
-  if (!finance || !request.headers.get('x-finance-unlock')) return locked();
+  if (!finance) return locked();
   return { finance, table, name: financeTables[table], id };
 }
 

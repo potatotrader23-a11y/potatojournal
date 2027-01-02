@@ -14,6 +14,7 @@ import './coast/bottle.css';
 import './coast/session.css';
 import './coast/city.css';
 import './coast/panorama.css';
+import './coast/wheel.css';
 import './journal-start.css';
 
 const geistSans = Geist({

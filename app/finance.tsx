@@ -228,11 +228,11 @@ export default function Finance() {
           <Passcode
             key={finance.changing ? 'change' : finance.passcode}
             start={
-              finance.changing
-                ? 'current'
+              !finance.changing
+                ? 'enter'
                 : finance.passcode === 'new'
                   ? 'choose'
-                  : 'enter'
+                  : 'current'
             }
           />
         </Hero>

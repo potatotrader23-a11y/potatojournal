@@ -7,6 +7,12 @@ let themeObserver: MutationObserver | undefined;
 let reducedMotion: MediaQueryList | undefined;
 let frame = 0;
 let previous: number | undefined;
+let pace = 1;
+
+/** How fast the scenes run. 1 is their own speed. */
+export function paceCoast(next: number) {
+  pace = next;
+}
 
 export function coastSelected() {
   return (
@@ -31,7 +37,7 @@ function stop() {
 
 function draw(time: number) {
   frame = 0;
-  const elapsed = Math.min(0.05, (time - (previous ?? time)) / 1000);
+  const elapsed = Math.min(0.05, (time - (previous ?? time)) / 1000) * pace;
   previous = time;
   for (const { draw: render, visible } of clients.values()) {
     if (visible) render(time, elapsed, false);
