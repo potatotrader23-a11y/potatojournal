@@ -233,7 +233,7 @@ export function losingRuns(results: number[]) {
 }
 
 /** Backtests of the strategies traded live, or all of them before that. */
-function matching(trades: ReviewTrade[], tests: ReviewTest[]) {
+export function matching(trades: ReviewTrade[], tests: ReviewTest[]) {
   const used = new Set(trades.map(({ timeframe }) => timeframe));
   const only = used.size === 1 ? [...used][0] : null;
   return {

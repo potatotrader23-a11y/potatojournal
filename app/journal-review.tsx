@@ -18,6 +18,7 @@ import {
 } from '@/lib/review';
 import { CoastIcon } from './coast/icons';
 import { CoastCount } from './coast/motion';
+import HundredRoads from './hundred-roads';
 
 const plural = (count: number, one: string) =>
   count + ' ' + one + (count === 1 ? '' : 's');
@@ -194,6 +195,7 @@ export default function JournalReview({
         <Streak trades={trades} tests={tests} />
         <Live trades={trades} tests={tests} />
       </div>
+      <HundredRoads trades={trades} tests={tests} />
     </div>
   );
 }

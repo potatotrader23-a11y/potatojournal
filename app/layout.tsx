@@ -10,6 +10,7 @@ import './potato-os.css';
 import './coast/coast.css';
 import './finance.css';
 import './journal-review.css';
+import './coast/bottle.css';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',

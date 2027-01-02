@@ -622,9 +622,12 @@ export default function CausewayDashboard({
   showScreenshot,
   saved,
   notice,
+  message,
 }: {
   /** One line that matters today, if there is one. */
   notice?: ReactNode;
+  /** The note in the water under the bridge. */
+  message?: ReactNode;
   userEmail: string;
   coast?: boolean;
   trades: CausewayRecord[];
@@ -882,6 +885,7 @@ export default function CausewayDashboard({
             <span>Move along the bridge to explore each trading day.</span>
           )}
         </div>
+        {message}
       </section>
       <div className="causeway-band-wrap">
         <div className="causeway-overview-controls">

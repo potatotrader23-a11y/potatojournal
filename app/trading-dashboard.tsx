@@ -58,6 +58,7 @@ import {
 } from './app-library';
 import { CausewayTradeForm } from './causeway-forms';
 import Finance from './finance';
+import { MessageBottle } from './coast/bottle';
 import JournalReview, { PlanChoice, ReviewNotice } from './journal-review';
 import type { ReviewTest, ReviewTrade } from '@/lib/review';
 import {
@@ -666,11 +667,13 @@ export default function TradingDashboard({
       ),
     [forexBacktests],
   );
-  const reviewNotice = (onOpen: () => void) =>
+  const journalReady =
     !tradesLoading &&
     !backtestsLoading &&
     !loadErrors.trades &&
-    !loadErrors.backtests && (
+    !loadErrors.backtests;
+  const reviewNotice = (onOpen: () => void) =>
+    journalReady && (
       <ReviewNotice
         trades={reviewTrades}
         tests={reviewTests}
@@ -928,6 +931,19 @@ export default function TradingDashboard({
                 showScreenshot={setCausewayScreenshot}
                 saved={refreshLiveJournal}
                 notice={reviewNotice(openReview)}
+                message={
+                  journalReady && (
+                    <MessageBottle
+                      closed={reviewTrades}
+                      openDates={trades
+                        .filter(({ outcome }) => outcome === null)
+                        .map(({ tradeDate }) => tradeDate)}
+                      savedDates={reviewTests.map(({ loggedOn }) => loggedOn)}
+                      today={londonToday()}
+                      hour={Number(londonTime().slice(0, 2))}
+                    />
+                  )
+                }
               />
             )}
             {view === 'analytics-overview' && (

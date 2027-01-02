@@ -215,6 +215,24 @@ The cars used to hop from day to day. Now one small set of rules in `app/coast/d
 
 In the test browser a replay went from about 30 to 53–58 frames a second. `tests/coast-drive.test.mjs` covers the driving rules.
 
+### A message in a bottle, and 100 roads (2 January 2027)
+
+**Bottle.** One short note a day, floating under the dashboard bridge (`app/coast/bottle.tsx`, `app/coast/bottle.css`). It never opens by itself. `lib/day-message.ts` decides the kind of day, London date, in this order:
+
+1. Closed live trades today: won, lost, lost for the third time or more in a row, or broke even, by the day's total.
+2. A live trade from today or yesterday is still open.
+3. Backtests were saved today.
+4. Saturday or Sunday.
+5. Before 12:00 in London: before you trade. After that: no trade today.
+
+When the kind changes, a new bottle floats in with "A note for you". After reading, it says "Read again" (remembered per browser). The note is worked out from the date, so it is the same on every device, and none repeats until its whole pile has been used. Nothing is saved to the database.
+
+The 460 notes are in `lib/messages.ts`, loaded only when the bottle is opened. They are original. The house rules are at the top of that file, and `tests/day-message.test.mjs` checks length, repeats and punctuation.
+
+**100 roads.** At the bottom of the journal's Review tab (`app/hundred-roads.tsx`, `lib/roads.ts`). Each road draws 30 results at random from the backtests of the strategies traded live, or all of them before the first live trade. It needs 30 backtests. It shows how many roads finish ahead, the usual worst drop and the usual longest losing run, and a slider looks at one road at a time. The page says it is chance, not a forecast. "Usual" is the middle value of the hundred.
+
+Both open at once, without movement, under reduced motion or Calm. Checked on sample data only, from 320 to 1920 pixels wide. Real phones and Safari are untested.
+
 ## 2. Not done
 
 There are **zero unticked items** in [CHECKLIST.md](CHECKLIST.md). The checkmarks describe the isolated browser and automated work completed. These limits still apply to acceptance:
