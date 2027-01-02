@@ -22,6 +22,23 @@ export function coastMood(wet: number, speed: number) {
   );
 }
 
+/** Sets a style on the scene's shapes with these classes, only when it changes. */
+function live(stage: HTMLElement, ...names: string[]) {
+  const groups = names.map((name) => stage.getElementsByClassName(name));
+  const last = new Map<string, WeakMap<Element, string>>();
+  return (property: string, value: string) => {
+    const known = last.get(property) ?? new WeakMap<Element, string>();
+    last.set(property, known);
+    for (const group of groups) {
+      for (const shape of group) {
+        if (known.get(shape) === value) continue;
+        known.set(shape, value);
+        (shape as SVGElement).style.setProperty(property, value);
+      }
+    }
+  };
+}
+
 export function CoastLife({
   horizon = 0.7,
   sun = 0.59,
@@ -84,6 +101,10 @@ export function CoastLife({
       sceneStyles.set(property, value);
       style.setProperty(property, value);
     }
+    // These change on every frame of a drive, so they go straight to the few
+    // shapes that use them. On the scene, each change restyled every window.
+    const sky = live(stage, 'coast-sunset-dim', 'coast-sunset-sun');
+    const layers = live(stage, 'coast-far', 'coast-city', 'coast-front');
     const resize = new ResizeObserver(([entry]) => {
       size = {
         width: entry.contentRect.width,
@@ -112,8 +133,8 @@ export function CoastLife({
       wet = still
         ? desiredWet
         : wet + (desiredWet - wet) * Math.min(1, elapsed * 3);
-      const sky = coastSky();
-      const desiredNight = Math.min(1, sky.dark + next.progress * sky.drive);
+      const hour = coastSky();
+      const desiredNight = Math.min(1, hour.dark + next.progress * hour.drive);
       night = still
         ? desiredNight
         : night + (desiredNight - night) * Math.min(1, elapsed * 4);
@@ -128,9 +149,10 @@ export function CoastLife({
               Math.abs(next.progress - lastProgress) * 8,
           );
       lastProgress = next.progress;
-      setSceneStyle('--coast-night', night.toFixed(3));
-      setSceneStyle('--coast-wet', wet.toFixed(3));
-      setSceneStyle('--coast-depth', depth.toFixed(2) + 'px');
+      sky('--coast-night', night.toFixed(3));
+      setSceneStyle('--coast-wet', wet.toFixed(2));
+      sky('--coast-wet', wet.toFixed(2));
+      layers('--coast-depth', depth.toFixed(2) + 'px');
       if (road) {
         pathOffset = still
           ? 0
@@ -158,7 +180,7 @@ export function CoastLife({
       if (!still) life.step(elapsed);
       life.draw(context, still ? 2 : seconds, {
         night: night * 0.86,
-        cloud: sky.cloud,
+        cloud: hour.cloud,
         wet,
         dt: still ? 0 : elapsed,
         storm: !still && next.loss <= -2,
@@ -193,8 +215,6 @@ export function CoastLife({
       resize.disconnect();
       frame();
       style.removeProperty('--coast-wet');
-      style.removeProperty('--coast-depth');
-      style.removeProperty('--coast-night');
       style.removeProperty('--coast-road-offset');
       if (road || horizon > 0.73) coastMood(0, 0);
     };

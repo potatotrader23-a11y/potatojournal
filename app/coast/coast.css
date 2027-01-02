@@ -230,6 +230,19 @@ html[data-theme='gta-6'] {
     transform: none !important;
   }
 }
+/* Set on the moving layers themselves; what is inside them need not know. */
+@property --coast-depth {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --coast-wet {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 .coast-life {
   display: none;
   pointer-events: none;
@@ -312,7 +325,9 @@ html[data-theme='gta-6'] {
       #2a1b5c99 84%,
       #120930
     );
+    --coast-wet: inherit;
     opacity: calc(var(--coast-wet, 0) * 0.92);
+    will-change: opacity;
     pointer-events: none;
   }
 
@@ -341,6 +356,7 @@ html[data-theme='gta-6'] {
 
   & .coast-sunset-dim {
     opacity: calc(var(--coast-night, 0.25) * 0.78);
+    will-change: opacity;
   }
 
   & .coast-sunset-sun {
@@ -424,6 +440,13 @@ html[data-theme='gta-6'] {
 
   html[data-theme='gta-6'] .causeway-road-tooltip[data-near-top='true'] {
     transform: translate(-50%, 24px);
+  }
+
+  /* Swings over the car rather than blinking to its other side. */
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-theme='gta-6'][data-effects='full'] .causeway-road-tooltip {
+      transition: transform 260ms cubic-bezier(0.3, 0.7, 0.3, 1);
+    }
   }
 
   html[data-theme='gta-6'] .history-table {
@@ -536,8 +559,13 @@ html[data-theme='gta-6'] {
   & .coast-chart-vehicle {
     position: absolute;
     display: block;
+    top: 0;
+    left: 0;
     width: clamp(24px, 4vw, 54px);
-    transform: translate(-88%, -68%);
+    /* Leans about the point where it meets the line. */
+    transform: translate(-50%, -68%);
+    transform-origin: 0 0;
+    will-change: translate, rotate;
     pointer-events: none;
   }
 
@@ -1528,6 +1556,7 @@ html[data-theme='gta-6'] {
 html[data-theme='gta-6'] {
   & .coast-trail {
     stroke: #2ee6c5;
+    transition: stroke 400ms;
   }
 
   & .coast-trail[data-tone='down'] {

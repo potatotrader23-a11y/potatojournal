@@ -202,6 +202,19 @@ The rows below match all 54 checked entries in checklist order. Commit numbers p
 | 53 | Isolated writes, zero/one/same-day records, month edges, out-of-range and date edits, rejected writes, missing-row delete, screenshot lifecycle and final live deletion | `4d55d15`, `a91e3bf` | [Workflow tests][flows-test], [Review backend][fixture], [Analytics tests][analytics-test] |
 | 54 | Forced failed writes/deletes and recovery, plus all 44 reference states at both widths, including full viewer, confirmations, messages and auth responses | `a91e3bf`, `c93e007` | [Checklist](CHECKLIST.md), [Review backend][fixture], [Workflow tests][flows-test], [References](screenshots/) |
 
+### Smooth driving (2 January 2027)
+
+The cars used to hop from day to day. Now one small set of rules in `app/coast/drive.ts` moves every vehicle that follows a line:
+
+- **Bridge car** (`app/causeway-road.tsx`): travels the real curve between days, pulls away and brakes, leans with the slope, and turns its wheels. Replay first backs up to the start, then drives. Pause rolls on to the next day. While the mouse moves, the car follows it anywhere on the road, then parks on the nearest day. A passing mouse no longer tugs at a car that is on a replay; a press still takes over.
+- **Equity charts** (`app/coast/chart-vehicle.tsx`): the car, boats and ferry glide along the line to the trade under the mouse and drive back to the end.
+- **Sidebar car** (`app/coast/tide.tsx`): turns round at each end instead of flipping.
+- React only hears about a new day. The position is written straight to the element each frame, and the car, its lit road and its tag are separate layers, so the bridge and city are not redrawn.
+- `--coast-night`, `--coast-wet` and `--coast-depth` are set on the shapes that use them. Setting them on the whole scene restyled over 400 elements on each frame.
+- With reduced motion or Calm, the car goes straight to the day and a replay ends at once.
+
+In the test browser a replay went from about 30 to 53–58 frames a second. `tests/coast-drive.test.mjs` covers the driving rules.
+
 ## 2. Not done
 
 There are **zero unticked items** in [CHECKLIST.md](CHECKLIST.md). The checkmarks describe the isolated browser and automated work completed. These limits still apply to acceptance:

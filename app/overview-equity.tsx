@@ -8,7 +8,7 @@ import {
   useState,
   type PointerEvent,
 } from 'react';
-import { CoastVehicle } from './coast/art';
+import { ChartVehicle } from './coast/chart-vehicle';
 import { CoastIcon } from './coast/icons';
 import { keepRound } from './coast/sky';
 import { CoastWaterArt } from './coast/water';
@@ -71,7 +71,8 @@ function chartPoints(entries: { date: string; resultR: number }[]) {
   const line = points
     .map((point) => [point.x.toFixed(2), y(point.equity).toFixed(2)].join(','))
     .join(' ');
-  return { points, ticks, years, line, y, peak };
+  const road = points.map((point) => ({ x: point.x, y: y(point.equity) }));
+  return { points, ticks, years, line, road, y, peak };
 }
 
 export default function EquityCurve({
@@ -246,27 +247,12 @@ export default function EquityCurve({
               top: (chart.y(point.equity) / height) * 100 + '%',
             }}
           />
-          <span
-            className="coast-chart-vehicle coast-only"
-            aria-hidden="true"
-            style={{
-              left: (point.x / width) * 100 + '%',
-              top: (chart.y(point.equity) / height) * 100 + '%',
-            }}
-          >
-            <svg className="coast-car" viewBox="-58 -32 116 48">
-              <CoastVehicle name="car" />
-            </svg>
-            <svg className="coast-speedboat" viewBox="-65 -34 132 49">
-              <CoastVehicle name="boat" />
-            </svg>
-            <svg className="coast-sailboat" viewBox="-49 -67 98 81">
-              <CoastVehicle name="sail" />
-            </svg>
-            <svg className="coast-ferry" viewBox="-60 -45 120 61">
-              <CoastVehicle name="ferry" />
-            </svg>
-          </span>
+          <ChartVehicle
+            points={chart.road}
+            index={index}
+            width={width}
+            height={height}
+          />
         </div>
       </div>
       <div className="overview-x-axis" aria-hidden="true">

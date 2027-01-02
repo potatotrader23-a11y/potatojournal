@@ -155,8 +155,42 @@
   outline: 2px solid #ffedab;
   outline-offset: 2px;
 }
+.causeway-trail,
+.causeway-days {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* The frame slides with the car and its picture slides back, so the lit road
+   grows without being redrawn. */
+.causeway-trail {
+  overflow: hidden;
+  will-change: transform;
+}
+.causeway-trail > svg {
+  will-change: transform;
+}
+.causeway-car {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.causeway-road .causeway-car > svg {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  width: 92px;
+  height: 24px;
+  overflow: visible;
+}
 .causeway-road-tooltip {
   position: absolute;
+  top: 0;
+  left: 0;
   display: grid;
   min-width: 113px;
   gap: 3px;

@@ -206,7 +206,11 @@ export function CoastTide({
         const up = -33 + (drive / 150) ** 2 * 25;
         c.translate(drive, up - 10);
         c.rotate((drive / 150) * 0.32);
-        c.scale(Math.cos(t * 0.55) < 0 ? -0.62 : 0.62, 0.62);
+        // Turns round at each end instead of flipping in one frame.
+        const facing = still
+          ? 1
+          : Math.min(1, Math.max(-1, Math.cos(t * 0.55) * 4.5));
+        c.scale(0.62 * Math.sin((facing * Math.PI) / 2), 0.62);
         drawShip(c, 'car');
       } else if (on === 'pier') {
         c.fillStyle = '#170a31';

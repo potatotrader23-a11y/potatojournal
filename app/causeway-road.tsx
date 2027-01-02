@@ -1,12 +1,29 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import {
+  memo,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 
 import { milestonePoints } from '@/lib/milestones';
 
 import { CoastLife } from './coast/life';
 
 import { coastStill, observeCoastFrames } from './coast/clock';
+import {
+  createDrive,
+  parked,
+  replayShare,
+  ride,
+  steer,
+  type RoadPoint,
+} from './coast/drive';
 import { keepRound } from './coast/sky';
 
 const width = 1440;
@@ -106,26 +123,228 @@ function Palm({ x, y, scale }: { x: number; y: number; scale: number }) {
   );
 }
 
-function Car({ x, y }: { x: number; y: number }) {
+/** The sky line, the water and the bridge. Only redrawn when the days change. */
+const Scene = memo(
+  function Scene({
+    id,
+    road,
+    points,
+    coast,
+  }: {
+    id: string;
+    road: string;
+    points: RoadPoint[];
+    coast: boolean;
+  }) {
+    const sceneRef = useRef<SVGSVGElement>(null);
+    useEffect(
+      () =>
+        coast && sceneRef.current
+          ? keepRound(sceneRef.current, width, height)
+          : undefined,
+      [coast],
+    );
+    return (
+      <svg
+        ref={sceneRef}
+        viewBox={'0 0 ' + width + ' ' + height}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+            <stop stopColor="#3acac5" stopOpacity=".89" />
+            <stop offset="1" stopColor="#20113b" stopOpacity="0" />
+          </linearGradient>
+          {coast && (
+            <linearGradient id={id + '-dusk'} x2="0" y2="1">
+              <stop stopColor="#170a31" stopOpacity="0" />
+              <stop offset=".46" stopColor="#170a31" stopOpacity=".8" />
+              <stop offset="1" stopColor="#170a31" stopOpacity="0" />
+            </linearGradient>
+          )}
+        </defs>
+        {coast ? (
+          <>
+            <path
+              className="coast-sunset-dim"
+              d="M0 0H1440V220H0Z"
+              fill={'url(#' + id + '-dusk)'}
+            />
+            <svg
+              x="0"
+              y="0"
+              width={width}
+              height={horizon}
+              viewBox="0 0 1440 364"
+              overflow="hidden"
+            >
+              <circle
+                className="coast-sunset-sun"
+                cx="828"
+                cy="366"
+                r="89"
+                fill="#ffdd81"
+              />
+              <circle className="coast-sky-moon" cx="1006" cy="92" r="31" />
+            </svg>
+            <g className="coast-city">
+              <Skyline />
+            </g>
+          </>
+        ) : (
+          <>
+            <path
+              d={'M739 ' + horizon + 'a89 89 0 0 1 178 0Z'}
+              fill="#ffdd81"
+            />
+            <Skyline />
+          </>
+        )}
+        <rect
+          x="0"
+          y={horizon}
+          width={width}
+          height={height - horizon}
+          fill={'url(#' + id + ')'}
+        />
+        {[142, 99, 75, 43, 64].map((length, i) => (
+          <path
+            key={i}
+            d={
+              'M' +
+              (828 - length / 2 + i * 5) +
+              ' ' +
+              (horizon + 9 + i * 13) +
+              'h' +
+              length
+            }
+            stroke="#ffd77e"
+            strokeWidth="1.2"
+            opacity={(5 - i) / 8}
+          />
+        ))}
+        {points
+          .filter(
+            (_, index) =>
+              index % Math.max(1, Math.ceil(points.length / 39)) === 0,
+          )
+          .map(({ x, y }) => (
+            <g key={x}>
+              <path
+                d={'M' + x + ' ' + y + 'V' + (horizon + 4)}
+                stroke="#1e1038"
+                strokeWidth="2.8"
+              />
+              <path
+                d={'M' + x + ' ' + (horizon + 6) + 'v' + (12 + (x % 30))}
+                stroke="#dabb9a"
+                strokeWidth="1.1"
+                opacity=".33"
+                strokeDasharray="3 5"
+              />
+            </g>
+          ))}
+        <path
+          d={road}
+          fill="none"
+          stroke="#1c1038"
+          strokeWidth="10"
+          strokeLinecap="round"
+        />
+        <path
+          d={road}
+          fill="none"
+          stroke="#ffe18b"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+        />
+        {!coast && (
+          <>
+            <Palm x={1374} y={286} scale={1.15} />
+            <Palm x={44} y={355} scale={0.55} />
+          </>
+        )}
+      </svg>
+    );
+  },
+  // The road is drawn from the points, so the same road means the same points.
+  (before, after) =>
+    before.road === after.road &&
+    before.id === after.id &&
+    before.coast === after.coast,
+);
+
+/** The lit road behind the car. Its frame slides along; it is never redrawn. */
+const Trail = memo(function Trail({
+  road,
+  busy,
+  up,
+  frameRef,
+  sheetRef,
+}: {
+  road: string;
+  busy: boolean;
+  up: boolean;
+  frameRef: RefObject<HTMLDivElement | null>;
+  sheetRef: RefObject<SVGSVGElement | null>;
+}) {
   return (
-    <g transform={'translate(' + x + ' ' + (y - 7) + ')'} aria-hidden="true">
-      <path d="M16 2 69-8 67 9 16 7Z" fill="#ffefb7" opacity=".19" />
-      <path
-        d="M-16 4V0L-10-2-4-8H7L13-3 18 0V5H-16Z"
-
-        fill="#ff6199"
-
-        stroke="#2b183f"
-
-        strokeWidth="1.5"
-      />
-      <path d="M-7-3-3-6H3V-3ZM5-6H7L11-3H5Z" fill="#402268" />
-      <circle cx="-9" cy="4" r="3.65" fill="#21123a" stroke="#f9bab3" />
-      <circle cx="10" cy="4" r="3.65" fill="#21123a" stroke="#f9bab3" />
-      <path d="M15 1h3" stroke="#ffecb6" strokeWidth="2" />
-    </g>
+    <div ref={frameRef} className="causeway-trail" aria-hidden="true">
+      <svg
+        ref={sheetRef}
+        viewBox={'0 0 ' + width + ' ' + height}
+        preserveAspectRatio="none"
+      >
+        <g
+          className="coast-trail"
+          data-tone={up ? 'up' : 'down'}
+          fill="none"
+          strokeLinecap="round"
+        >
+          <path d={road} strokeWidth={busy ? 11 : 16} opacity=".16" />
+          <path d={road} strokeWidth={busy ? 5 : 8} opacity=".34" />
+          <path d={road} strokeWidth={busy ? 2.2 : 3} />
+        </g>
+      </svg>
+    </div>
   );
-}
+});
+
+/** Drawn with its wheels on 0,0 so it can lean with the road. */
+const Car = memo(function Car({
+  carRef,
+}: {
+  carRef: RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    <div ref={carRef} className="causeway-car" aria-hidden="true">
+      <svg viewBox="-20 -20 92 24">
+        <g transform="translate(0 -7.6)">
+          <g data-body="">
+            <path d="M16 2 69-8 67 9 16 7Z" fill="#ffefb7" opacity=".19" />
+            <path
+              d="M-16 4V0L-10-2-4-8H7L13-3 18 0V5H-16Z"
+              fill="#ff6199"
+              stroke="#2b183f"
+              strokeWidth="1.5"
+            />
+            <path d="M-7-3-3-6H3V-3ZM5-6H7L11-3H5Z" fill="#402268" />
+            <path d="M15 1h3" stroke="#ffecb6" strokeWidth="2" />
+          </g>
+          {[-9, 10].map((x) => (
+            <g key={x} transform={'translate(' + x + ' 4)'}>
+              <g data-wheel="">
+                <circle r="3.65" fill="#21123a" stroke="#f9bab3" />
+                <path d="M-1.9 0H1.9" stroke="#f9bab3" strokeWidth="1.1" />
+              </g>
+            </g>
+          ))}
+        </g>
+      </svg>
+    </div>
+  );
+});
 
 export function SignInRoad() {
   return (
@@ -215,86 +434,67 @@ export function SignInRoad() {
 
 export default function CausewayRoad({
   days,
-
   starting,
-
   format,
-
   formatChange,
-
   replay,
   onReplayEnd,
-
   coast = false,
   inR = false,
 }: {
   days: RoadDay[];
-
   starting: number;
-
   format: (value: number) => string;
-
   formatChange: (value: number) => string;
-
   replay: number;
   onReplayEnd: () => void;
-
   coast?: boolean;
-
   /** The totals are in R, so 50R milestones make sense. */
   inR?: boolean;
 }) {
   const reactId = useId();
-
   const reflectionId = 'water-' + reactId.replace(/[^a-z0-9_-]/gi, '');
 
+  /** The day on the label. The car itself moves freely between days. */
   const [cursor, setCursor] = useState<number | null>(null);
 
-  const replayFrame = useRef(0);
-
-  const replayStop = useRef<(() => void) | null>(null);
-
   const roadRef = useRef<HTMLElement>(null);
-  const sceneRef = useRef<SVGSVGElement>(null);
-  useEffect(
-    () =>
-      coast && sceneRef.current
-        ? keepRound(sceneRef.current, width, height)
-        : undefined,
-    [coast],
+  const carRef = useRef<HTMLDivElement>(null);
+  const trailRef = useRef<HTMLDivElement>(null);
+  const trailSheetRef = useRef<SVGSVGElement>(null);
+  const labelRef = useRef<HTMLDivElement>(null);
+  const drive = useRef(createDrive());
+  const size = useRef({ width: 0, height: 0 });
+  /** The label's own height, kept calmer than the car's. */
+  const labelTop = useRef(0);
+  /** A replay under way, in seconds. */
+  const trip = useRef<{ time: number; from: number; back: number } | null>(
+    null,
   );
+  /** Where the mouse is along the road, and for how long it has rested. */
+  const hover = useRef<{ x: number; rested: number } | null>(null);
 
   const stop = days.length;
-
   const values = [starting, ...days.map(({ total }) => total)];
-
   const low = Math.min(...values);
-
   const high = Math.max(...values);
-
   const range = high - low;
 
   const points = values.map((value, index) => ({
     x: 44 + (index / Math.max(stop, 1)) * (width - 122),
-
     y: range ? 105 + ((high - value) / range) * 174 : 262,
   }));
 
   if (points.length === 1) points.push({ x: width - 78, y: 262 });
 
   const current = Math.min(cursor ?? stop, stop);
-
   const point = points[stop ? current : 1];
-
   const day = days[current - 1];
 
   const road = points.reduce((path, next, index) => {
     if (index === 0) return 'M0 ' + next.y + 'H' + next.x;
-
     const last = points[index - 1];
-
     const control = (last.x + next.x) / 2;
-
     return (
       path +
       'C' +
@@ -332,11 +532,8 @@ export default function CausewayRoad({
   const selectedDate = day
     ? new Intl.DateTimeFormat('en', {
         month: 'short',
-
         day: 'numeric',
-
         year: spansYears ? '2-digit' : undefined,
-
         timeZone: 'UTC',
       }).format(new Date(day.date))
     : 'Start';
@@ -345,255 +542,243 @@ export default function CausewayRoad({
     ? selectedDate + ' · ' + formatChange(day.result)
     : 'Start of period';
 
-  useEffect(() => {
-    if (coast && replay && stop && roadRef.current) {
-      let elapsed = 0;
+  /** Put the car, its lit road and the label where the drive says. */
+  function place(seconds: number, speedBefore?: number) {
+    const box = size.current;
+    const car = carRef.current;
+    if (!box.width || !box.height || !car) return;
+    const across = box.width / width;
+    const scale = Math.min(1.15, Math.max(0.86, across));
+    const now = drive.current;
+    ride(now, points, {
+      curved: true,
+      across,
+      down: box.height / height,
+      half: 9.5 * scale,
+      seconds,
+      speedBefore,
+    });
+    car.style.transform =
+      'translate3d(' +
+      now.left.toFixed(2) +
+      'px,' +
+      now.top.toFixed(2) +
+      'px,0) rotate(' +
+      now.tilt.toFixed(4) +
+      'rad) scale(' +
+      scale.toFixed(3) +
+      ')';
+    car
+      .querySelector('[data-body]')
+      ?.setAttribute(
+        'transform',
+        'rotate(' + ((now.pitch * 180) / Math.PI).toFixed(2) + ' 0 6)',
+      );
+    const turned = ((now.rolled / (3.65 * scale)) * 180) / Math.PI;
+    for (const wheel of car.querySelectorAll('[data-wheel]'))
+      wheel.setAttribute(
+        'transform',
+        'rotate(' + (turned % 360).toFixed(1) + ')',
+      );
 
-      const cancel = observeCoastFrames(roadRef.current, (_, dt, still) => {
-        elapsed += dt;
+    const hidden = box.width - now.left;
+    if (trailRef.current && trailSheetRef.current) {
+      trailRef.current.style.transform =
+        'translate3d(' + (-hidden).toFixed(2) + 'px,0,0)';
+      trailSheetRef.current.style.transform =
+        'translate3d(' + hidden.toFixed(2) + 'px,0,0)';
+    }
 
+    const tag = labelRef.current;
+    if (!tag) return;
+    const below = tag.dataset.nearTop === 'true';
+    const eased =
+      labelTop.current +
+      (now.top - labelTop.current) * (1 - Math.exp(-seconds * 6));
+    // It may trail the car into a dip, but never slides over it.
+    labelTop.current = !seconds
+      ? now.top
+      : below
+        ? Math.max(eased, now.top)
+        : Math.min(eased, now.top);
+    tag.style.translate =
+      Math.min(box.width - 78, Math.max(78, now.left)).toFixed(1) +
+      'px ' +
+      labelTop.current.toFixed(1) +
+      'px';
+    // A little slack, so a bumpy road near the top cannot make it flap.
+    const high = labelTop.current / box.height;
+    const near = below ? high < 0.31 : high < 0.27;
+    if (tag.dataset.nearTop !== String(near))
+      tag.dataset.nearTop = String(near);
+  }
+
+  /** Park at once: first look, a new size, Calm or reduced motion. */
+  function park() {
+    drive.current.x = point.x;
+    drive.current.speed = 0;
+    trip.current = null;
+    place(0);
+  }
+
+  const settle = useEffectEvent(() => {
+    if (!drive.current.ready || !coast || coastStill()) park();
+  });
+  useLayoutEffect(() => settle(), [road, current, coast]);
+
+  const resized = useEffectEvent((box: DOMRectReadOnly) => {
+    size.current = { width: box.width, height: box.height };
+    if (trip.current) place(0);
+    else park();
+  });
+  useLayoutEffect(() => {
+    const element = roadRef.current;
+    if (!element) return;
+    resized(element.getBoundingClientRect());
+    const observer = new ResizeObserver(([entry]) =>
+      resized(entry.contentRect),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const step = useEffectEvent((seconds: number, still: boolean) => {
+    const now = drive.current;
+    if (!stop) return;
+    if (still) {
+      if (replay) {
+        setCursor(stop);
+        onReplayEnd();
+      }
+      hover.current = null;
+      park();
+      return;
+    }
+    if (!seconds) return;
+    const before = now.speed;
+    const first = points[0].x;
+    const last = points[stop].x;
+    const run = trip.current;
+    if (run) {
+      run.time += seconds;
+      const was = now.x;
+      if (run.time < run.back) {
+        // Back to the start first, rather than vanishing from the end.
+        if (current !== 0) setCursor(0);
+        const t = run.time / run.back;
+        now.x =
+          run.from + (first - run.from) * t * t * t * (t * (6 * t - 15) + 10);
+      } else {
         // Long enough to watch the drive, capped so All time stays brisk.
-        const progress = still
-          ? 1
-          : Math.min(1, elapsed / Math.min(6, 2.2 + stop * 0.07));
-
-        setCursor(Math.round(progress * stop));
-
-        if (progress >= 1) {
-          cancel();
+        const t = (run.time - run.back) / Math.min(6.8, 3.2 + stop * 0.05);
+        now.x = first + (last - first) * replayShare(t);
+        const reached = Math.floor(
+          ((now.x - first) / (last - first)) * stop + 0.04,
+        );
+        if (reached !== current) setCursor(reached);
+        if (t >= 1) {
+          trip.current = null;
           onReplayEnd();
         }
-      });
-
-      replayStop.current = cancel;
-
-      return cancel;
+      }
+      now.speed = (now.x - was) / seconds;
+      place(seconds, before);
+      return;
     }
-
-    if (!replay || !stop || coastStill()) return;
-
-    let startTime = 0;
-
-    function drive(time: number) {
-      if (!startTime) startTime = time;
-
-      const progress = Math.min(1, (time - startTime) / 1250);
-
-      setCursor(Math.round(progress * stop));
-
-      if (progress < 1)
-        replayFrame.current = window.requestAnimationFrame(drive);
+    let target = point.x;
+    if (hover.current) {
+      hover.current.rested += seconds;
+      // Follow the mouse anywhere on the road, then pull in at the day.
+      if (hover.current.rested < 0.3) target = hover.current.x;
+      else hover.current = null;
     }
+    if (parked(now, target, size.current.width / width)) {
+      if (labelTop.current.toFixed(1) !== now.top.toFixed(1)) place(seconds);
+      return;
+    }
+    steer(now, target, 0.24, seconds);
+    place(seconds, before);
+  });
 
-    replayFrame.current = window.requestAnimationFrame(drive);
+  useEffect(() => {
+    if (!coast || !roadRef.current) return;
+    return observeCoastFrames(roadRef.current, (_, seconds, still) =>
+      step(seconds, still),
+    );
+  }, [coast]);
 
-    return () => window.cancelAnimationFrame(replayFrame.current);
-  }, [coast, onReplayEnd, replay, stop]);
+  const pullAway = useEffectEvent(() => {
+    const from = drive.current.x;
+    const share = (from - points[0].x) / (width - 122);
+    hover.current = null;
+    trip.current = {
+      time: 0,
+      from,
+      back: share > 0.002 ? 0.45 + share * 0.85 : 0,
+    };
+  });
+  /** With nothing allowed to move, a replay is simply over. */
+  const finish = useEffectEvent(() => {
+    setCursor(stop);
+    onReplayEnd();
+  });
+  /** Paused: roll on to the next day within braking distance. */
+  const brake = useEffectEvent(() => {
+    if (!trip.current) return;
+    trip.current = null;
+    const reach = drive.current.x + Math.max(0, drive.current.speed) * 0.13;
+    const next = points.findIndex(({ x }) => x >= reach);
+    setCursor(next < 0 ? stop : Math.min(stop, next));
+  });
+  useEffect(() => {
+    if (!replay) return;
+    if (!coast || coastStill()) {
+      const soon = requestAnimationFrame(() => finish());
+      return () => cancelAnimationFrame(soon);
+    }
+    pullAway();
+    return () => brake();
+  }, [coast, replay]);
 
-  function stopDriving() {
-    window.cancelAnimationFrame(replayFrame.current);
-
-    replayStop.current?.();
-
-    replayStop.current = null;
-    if (coast && replay) onReplayEnd();
+  function takeOver() {
+    if (!trip.current) return;
+    trip.current = null;
+    onReplayEnd();
   }
 
   return (
     <section ref={roadRef} className="causeway-road" aria-label="Equity bridge">
-      <svg
-        ref={sceneRef}
-        viewBox={'0 0 ' + width + ' ' + height}
-
-        preserveAspectRatio="none"
-
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={reflectionId} x1="0" x2="0" y1="0" y2="1">
-            <stop stopColor="#3acac5" stopOpacity=".89" />
-            <stop offset="1" stopColor="#20113b" stopOpacity="0" />
-          </linearGradient>
-          {coast && (
-            <clipPath id={reflectionId + '-driven'}>
-              <rect x="0" y="-200" width={point.x} height={height + 200} />
-            </clipPath>
-          )}
-          {coast && (
-            <linearGradient id={reflectionId + '-dusk'} x2="0" y2="1">
-              <stop stopColor="#170a31" stopOpacity="0" />
-              <stop offset=".46" stopColor="#170a31" stopOpacity=".8" />
-              <stop offset="1" stopColor="#170a31" stopOpacity="0" />
-            </linearGradient>
-          )}
-        </defs>
-        {coast ? (
-          <>
-            <path
-              className="coast-sunset-dim"
-              d="M0 0H1440V220H0Z"
-              fill={'url(#' + reflectionId + '-dusk)'}
-            />
-            <svg
-              x="0"
-              y="0"
-              width={width}
-              height={horizon}
-              viewBox="0 0 1440 364"
-              overflow="hidden"
-            >
-              <circle
-                className="coast-sunset-sun"
-                cx="828"
-                cy="366"
-                r="89"
-                fill="#ffdd81"
-              />
-              <circle className="coast-sky-moon" cx="1006" cy="92" r="31" />
-            </svg>
-            <g className="coast-city">
-              <Skyline />
-            </g>
-          </>
-        ) : (
-          <>
-            <path
-              d={'M739 ' + horizon + 'a89 89 0 0 1 178 0Z'}
-              fill="#ffdd81"
-            />
-            <Skyline />
-          </>
-        )}
-        <rect
-          x="0"
-
-          y={horizon}
-
-          width={width}
-
-          height={height - horizon}
-
-          fill={'url(#' + reflectionId + ')'}
+      <Scene id={reflectionId} road={road} points={points} coast={coast} />
+      {coast && stop > 0 && (
+        <Trail
+          road={road}
+          busy={stop > 80}
+          up={point.y <= points[0].y}
+          frameRef={trailRef}
+          sheetRef={trailSheetRef}
         />
-        {[142, 99, 75, 43, 64].map((length, i) => (
-          <path
-            key={i}
-
-            d={
-              'M' +
-              (828 - length / 2 + i * 5) +
-              ' ' +
-              (horizon + 9 + i * 13) +
-              'h' +
-              length
-            }
-
-            stroke="#ffd77e"
-
-            strokeWidth="1.2"
-
-            opacity={(5 - i) / 8}
-          />
-        ))}
-        {points
-
-          .filter(
-            (_, index) =>
-              index % Math.max(1, Math.ceil(points.length / 39)) === 0,
-          )
-
-          .map(({ x, y }) => (
-            <g key={x}>
-              <path
-                d={'M' + x + ' ' + y + 'V' + (horizon + 4)}
-
-                stroke="#1e1038"
-
-                strokeWidth="2.8"
-              />
-              <path
-                d={'M' + x + ' ' + (horizon + 6) + 'v' + (12 + (x % 30))}
-
-                stroke="#dabb9a"
-
-                strokeWidth="1.1"
-
-                opacity=".33"
-
-                strokeDasharray="3 5"
-              />
-            </g>
+      )}
+      {stop > 0 && stop < 55 && (
+        <svg
+          className="causeway-days"
+          viewBox={'0 0 ' + width + ' ' + height}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {points.slice(1).map(({ x, y }, index) => (
+            <circle
+              key={x}
+              cx={x}
+              cy={y}
+              r={index === current - 1 ? 4.8 : 3.7}
+              stroke="#23123b"
+              strokeWidth="2"
+              fill={days[index].result < 0 ? '#ff936d' : '#63e4d4'}
+            />
           ))}
-        <path
-          d={road}
-
-          fill="none"
-
-          stroke="#1c1038"
-
-          strokeWidth="10"
-
-          strokeLinecap="round"
-        />
-        <path
-          d={road}
-
-          fill="none"
-
-          stroke="#ffe18b"
-
-          strokeWidth="2.1"
-
-          strokeLinecap="round"
-        />
-        {coast && stop > 0 && (
-          <g
-            className="coast-trail"
-            data-tone={point.y <= points[0].y ? 'up' : 'down'}
-            clipPath={'url(#' + reflectionId + '-driven)'}
-            fill="none"
-            strokeLinecap="round"
-          >
-            <path d={road} strokeWidth={stop > 80 ? 11 : 16} opacity=".16" />
-            <path d={road} strokeWidth={stop > 80 ? 5 : 8} opacity=".34" />
-            <path d={road} strokeWidth={stop > 80 ? 2.2 : 3} />
-          </g>
-        )}
-        {stop > 0 &&
-          points
-
-            .slice(1)
-
-            .map(
-              ({ x, y }, index) =>
-                (stop < 55 || index === current - 1) && (
-                  <circle
-                    key={x}
-
-                    cx={x}
-
-                    cy={y}
-
-                    r={index === current - 1 ? 4.8 : 3.7}
-
-                    stroke="#23123b"
-
-                    strokeWidth="2"
-
-                    fill={days[index].result < 0 ? '#ff936d' : '#63e4d4'}
-                  />
-                ),
-            )}
-        <g className={coast ? 'coast-front' : undefined}>
-          {!coast && (
-            <>
-              <Palm x={1374} y={286} scale={1.15} />
-              <Palm x={44} y={355} scale={0.55} />
-            </>
-          )}
-        </g>
-        {stop > 0 && <Car x={point.x} y={point.y} />}
-      </svg>
+        </svg>
+      )}
+      {stop > 0 && <Car carRef={carRef} />}
       {coast && (
         <div className="coast-palms" aria-hidden="true">
           {[1, 2].map((id) => (
@@ -630,22 +815,14 @@ export default function CausewayRoad({
       {coast && stop > 0 && (
         <input
           className="coast-bridge-range"
-
           type="range"
-
           aria-label="Explore equity by day"
-
           aria-valuetext={label + ' · ' + format(day?.total ?? starting)}
-
           min={0}
-
           max={stop}
-
           value={current}
-
           onChange={(event) => {
-            stopDriving();
-
+            takeOver();
             setCursor(event.currentTarget.valueAsNumber);
           }}
         />
@@ -654,58 +831,39 @@ export default function CausewayRoad({
         <>
           <input
             aria-label="Explore equity by day"
-
             aria-hidden={coast || undefined}
-
             tabIndex={coast ? -1 : undefined}
-
             aria-valuetext={label + ' · ' + format(day?.total ?? starting)}
-
             className="causeway-road-input"
-
             type="range"
-
             min={0}
-
             max={stop}
-
             value={current}
-
             onChange={(event) => {
-              stopDriving();
-
+              takeOver();
               setCursor(event.currentTarget.valueAsNumber);
             }}
-
-            onPointerDown={stopDriving}
-
+            onPointerDown={takeOver}
             onPointerMove={(event) => {
-              if (event.pointerType === 'touch') return;
-
+              // A passing mouse must not tug at a car that is on a replay.
+              if (event.pointerType === 'touch' || trip.current) return;
               const rect = event.currentTarget.getBoundingClientRect();
-
-              const fraction =
-                (((event.clientX - rect.left) / rect.width) * width -
-                  points[0].x) /
-                (points[stop].x - points[0].x);
-
+              const x = Math.min(
+                points[stop].x,
+                Math.max(
+                  points[0].x,
+                  ((event.clientX - rect.left) / rect.width) * width,
+                ),
+              );
+              hover.current = { x, rested: 0 };
               setCursor(
-                Math.min(stop, Math.max(0, Math.round(fraction * stop))),
+                Math.round(
+                  ((x - points[0].x) / (points[stop].x - points[0].x)) * stop,
+                ),
               );
             }}
           />
-          <div
-            className="causeway-road-tooltip"
-
-            data-near-top={point.y / height < 0.27}
-
-            style={{
-              left:
-                'clamp(78px, ' + (point.x / width) * 100 + '%, 100% - 78px)',
-
-              top: (point.y / height) * 100 + '%',
-            }}
-          >
+          <div ref={labelRef} className="causeway-road-tooltip">
             <strong>{format(day?.total ?? starting)}</strong>
             <span>{label}</span>
           </div>
