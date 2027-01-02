@@ -1,6 +1,7 @@
 /* One picture behind everything: the page's sky, city and sea carry on under
    the sidebar, which has no walls of its own. --rail is the sidebar's width,
-   and 0 on a phone and wherever there is no sidebar. */
+   and 0 on a phone and wherever there is no sidebar. It never eases: the
+   whole picture would slide in each time the journal opens. */
 @property --rail {
   syntax: '<length>';
   inherits: true;
@@ -10,13 +11,6 @@
 @media (min-width: 64rem) {
   html[data-theme='gta-6'] .potato-workspace-layout {
     --rail: var(--rail-size, 0px);
-  }
-}
-
-/* Folds together with the sidebar. */
-@media (prefers-reduced-motion: no-preference) {
-  html[data-theme='gta-6'] .potato-workspace-layout {
-    transition: --rail 150ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
 
