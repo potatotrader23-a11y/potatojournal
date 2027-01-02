@@ -903,10 +903,16 @@ export default function TradingDashboard({
           </Button>
         )}
       </header>
-      <div className="potato-workspace-layout">
+      <div
+        className="potato-workspace-layout"
+        style={
+          {
+            '--rail-size': activeSection ? (collapsed ? '72px' : '224px') : 0,
+          } as React.CSSProperties
+        }
+      >
         {activeSection && (
           <DesktopSidebar
-            view={view as JournalView}
             section={activeSection.id}
             onSection={openSection}
             collapsed={collapsed}
@@ -1243,13 +1249,11 @@ function WorkspaceNav({
 }
 
 function DesktopSidebar({
-  view,
   section,
   onSection,
   collapsed,
   onToggle,
 }: {
-  view: JournalView;
   section: NavItem['id'];
   onSection: (section: NavItem['id']) => void;
   collapsed: boolean;
@@ -1257,10 +1261,10 @@ function DesktopSidebar({
 }) {
   return (
     <aside
-      className="potato-rail hidden shrink-0 flex-col border-r border-border bg-sidebar p-3 transition-[width] duration-150 lg:flex motion-reduce:transition-none"
+      className="potato-rail hidden shrink-0 flex-col p-3 transition-[width] duration-150 lg:flex motion-reduce:transition-none"
       style={{ width: collapsed ? 72 : 224 }}
     >
-      <CoastTide view={view} compact={collapsed} />
+      <CoastTide />
       <div className="flex h-12 items-center gap-2.5 px-1">
         <Logo />
         {!collapsed && (

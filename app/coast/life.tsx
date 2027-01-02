@@ -86,6 +86,8 @@ export function CoastLife({
     life.onGull = () => coastCue('gull');
     life.onSplash = () => coastCue('dive');
     let size = { width: 0, height: 0 };
+    /** How much of the picture is behind the sidebar. */
+    let start = 0;
     let seconds = 0;
     let wet = 0;
     let night = state.current.progress;
@@ -133,15 +135,15 @@ export function CoastLife({
       });
     }
     let lookIn = 0;
-    const resize = new ResizeObserver(([entry]) => {
+    const resize = new ResizeObserver(() => {
       lookIn = 0;
-      size = {
-        width: entry.contentRect.width,
-        height: entry.contentRect.height,
-      };
+      const box = element.getBoundingClientRect();
+      size = { width: box.width, height: box.height };
+      start = Math.max(0, -element.offsetLeft);
       wakeCoast();
     });
     resize.observe(element);
+    resize.observe(parent);
     const frame = observeCoastFrames(element, (_time, elapsed, still) => {
       const { width, height } = size;
       if (width < 1 || height < 1) return;
@@ -190,7 +192,12 @@ export function CoastLife({
       }
       seconds += elapsed;
       const above = bleed ? parent.offsetTop : 0;
-      life.size(width, height, above + (height - above) * horizon, width * sun);
+      life.size(
+        width,
+        height,
+        above + (height - above) * horizon,
+        start + (width - start) * sun,
+      );
       life.sign = next.sign;
       life.city = city?.current ?? null;
       if (next.spot && next.spot.id !== parked) {
@@ -201,7 +208,7 @@ export function CoastLife({
         ) {
           cheered = seconds;
           life.cheer(
-            next.spot.x * width,
+            start + next.spot.x * (width - start),
             above + next.spot.y * (height - above),
             next.spot.cheer,
           );

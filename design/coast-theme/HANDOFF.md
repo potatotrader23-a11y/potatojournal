@@ -279,6 +279,19 @@ The bottle, 100 roads and the London clock went live on 2 January 2027, and `/ap
 - **Small things:** the Pips column shows only for live trades, and there is one Log trade button per page. On a phone
   the weekday boards swipe sideways.
 
+### One picture behind the sidebar
+
+- The sidebar has no scene of its own any more. The page starts at the left edge of the window and the sidebar floats on
+  it, over a shade that is gone before its edge. All of it is in `app/coast/panorama.css`.
+- `--rail` is the sidebar's width (224, 72 folded, 0 on phones and outside the journal). Anything that spans the page
+  goes out by `--rail` on the left and pads its words back in. The road itself keeps its box, so days, car and mouse
+  are where they were; only the sky, city, water and canvases are wider.
+- `planCity(..., start)` keeps landmarks, signs and the clock tower in the open part.
+- `app/coast/tide.tsx` is now only the kelp at the sidebar's foot and the light under the mouse.
+- Menu words were measured against what passes behind them at every hour and scroll position: at least 5.4 to 1.
+- The Green days bars had spilled out of their card because the road's dots reused the class `causeway-days`. The dots
+  are `causeway-stops` now.
+
 ## 2. Not done
 
 There are **zero unticked items** in [CHECKLIST.md](CHECKLIST.md). The checkmarks describe the isolated browser and automated work completed. These limits still apply to acceptance:

@@ -156,7 +156,7 @@
   outline-offset: 2px;
 }
 .causeway-trail,
-.causeway-days {
+.causeway-stops {
   position: absolute;
   inset: 0;
   pointer-events: none;

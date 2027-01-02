@@ -35,6 +35,9 @@ const height = 460;
 
 const horizon = 364;
 
+/** How far the scene carries on to the left, behind the sidebar. */
+const past = 410;
+
 type RoadDay = {
   date: string;
   result: number;
@@ -150,7 +153,7 @@ const Sky = memo(function Sky({ id }: { id: string }) {
       </defs>
       <path
         className="coast-sunset-dim"
-        d="M0 0H1440V220H0Z"
+        d={'M' + -past + ' 0H1440V220H' + -past + 'Z'}
         fill={'url(#' + id + '-dusk)'}
       />
       <svg
@@ -210,9 +213,9 @@ const Scene = memo(
           </>
         )}
         <rect
-          x="0"
+          x={coast ? -past : 0}
           y={horizon}
-          width={width}
+          width={coast ? width + past : width}
           height={height - horizon}
           fill={'url(#' + id + ')'}
         />
@@ -526,7 +529,8 @@ export default function CausewayRoad({
   const rest = stop ? point.x : 96;
 
   const road = points.reduce((path, next, index) => {
-    if (index === 0) return 'M0 ' + next.y + 'H' + next.x;
+    if (index === 0)
+      return 'M' + (coast ? -past : 0) + ' ' + next.y + 'H' + next.x;
     const last = points[index - 1];
     const control = (last.x + next.x) / 2;
     return (
@@ -801,7 +805,7 @@ export default function CausewayRoad({
       )}
       {stop > 0 && stop < 55 && (
         <svg
-          className="causeway-days"
+          className="causeway-stops"
           viewBox={'0 0 ' + width + ' ' + height}
           preserveAspectRatio="none"
           aria-hidden="true"

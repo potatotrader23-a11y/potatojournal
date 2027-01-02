@@ -87,15 +87,16 @@ export function planCity(
   width: number,
   height: number,
   reached: number,
+  /** Where the open part starts; the rest is behind the sidebar. */
+  start = 0,
 ): CityPlan {
+  const open = width - start;
+  const at = (share: number) => start + open * share;
   const size = Math.min(1.3, Math.max(0.6, height / 460));
   const from = -cityBleed;
   const to = width + cityBleed;
   // Landmarks need elbow room. A phone shows the newest ones it has space for.
-  const room = Math.max(
-    2,
-    Math.floor(width / size / (width < 600 ? 220 : 165)),
-  );
+  const room = Math.max(2, Math.floor(open / size / (width < 600 ? 220 : 165)));
   const earned = landmarkOrder.slice(0, Math.min(landmarkLimit, reached));
   const landmarks = (
     earned.length > room
@@ -106,9 +107,9 @@ export function planCity(
             0.2 + (0.62 * index) / Math.max(1, room - 1),
           ])
       : earned
-  ).map(([name, share]) => ({ name, x: width * share }));
+  ).map(([name, share]) => ({ name, x: at(share) }));
   // The clock tower stands here; see LondonTower.
-  const clock = width * 0.084 + 18 * (height / 460);
+  const clock = at(0.084) + 18 * (height / 460);
 
   const row = (
     seed: number,
@@ -179,18 +180,17 @@ export function planCity(
     const fit = front
       .filter(
         ({ x, w, h }) =>
-          x > 0 &&
-          x + w < width * 0.9 &&
+          x > start &&
+          x + w < at(0.9) &&
           h > 34 * size &&
           !near(x + w / 2, [...spots, clock], 52),
       )
       .sort(
         (a, b) =>
-          Math.abs(a.x + a.w / 2 - width * share) -
-          Math.abs(b.x + b.w / 2 - width * share),
+          Math.abs(a.x + a.w / 2 - at(share)) -
+          Math.abs(b.x + b.w / 2 - at(share)),
       )[0];
-    if (!fit || Math.abs(fit.x + fit.w / 2 - width * share) > width * 0.2)
-      return [];
+    if (!fit || Math.abs(fit.x + fit.w / 2 - at(share)) > open * 0.2) return [];
     fit.roof = 'flat';
     return [{ x: fit.x + fit.w / 2, y: -fit.h }];
   });

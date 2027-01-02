@@ -59,11 +59,11 @@ export const City = memo(function City({
   const backCanvas = useRef<HTMLCanvasElement>(null);
   const liveCanvas = useRef<HTMLCanvasElement>(null);
   const frontCanvas = useRef<HTMLCanvasElement>(null);
-  const [box, setBox] = useState({ width: 0, height: 0 });
+  const [box, setBox] = useState({ width: 0, height: 0, start: 0 });
   const plan = useMemo(
     () =>
       box.width > 0 && box.height > 0
-        ? planCity(box.width, box.height, landmarks)
+        ? planCity(box.width, box.height, landmarks, box.start)
         : null,
     [box, landmarks],
   );
@@ -93,13 +93,19 @@ export const City = memo(function City({
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
+    const observer = new ResizeObserver(() => {
+      const width = element.offsetWidth;
+      const height = element.offsetHeight;
+      const start = -element.offsetLeft;
       setBox((old) =>
-        old.width === width && old.height === height ? old : { width, height },
+        old.width === width && old.height === height && old.start === start
+          ? old
+          : { width, height, start },
       );
     });
     observer.observe(element);
+    // The sidebar can fold without changing the city's own width.
+    if (element.parentElement) observer.observe(element.parentElement);
     return () => observer.disconnect();
   }, []);
 

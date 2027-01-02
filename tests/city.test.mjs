@@ -93,3 +93,16 @@ test('the city wakes up with London and goes dark after it', () => {
     assert.ok(lit > 0 && lit < 0.5 && traffic > 0 && traffic <= 1);
   }
 });
+
+test('the city behind the sidebar leaves the open part laid out as before', () => {
+  const plain = planCity(1216, 590, 5);
+  const wider = planCity(1440, 590, 5, 224);
+  assert.equal(wider.width, 1440);
+  assert.deepEqual(
+    wider.landmarks.map(({ name, x }) => [name, Math.round(x - 224)]),
+    plain.landmarks.map(({ name, x }) => [name, Math.round(x)]),
+  );
+  // Buildings reach the far left, and no sign hides behind the sidebar.
+  assert.ok(wider.front[0].x <= 0);
+  assert.ok(wider.signs.every(({ x }) => x > 224));
+});

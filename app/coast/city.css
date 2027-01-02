@@ -70,6 +70,11 @@
 }
 
 @media (max-width: 600px) {
+  /* The bottle bobs about beside it. */
+  html[data-theme='gta-6'] .causeway-road-footer {
+    max-width: 53%;
+  }
+
   .causeway-road-footer [data-lights]:not(:last-child:nth-child(2)) {
     display: none;
   }
@@ -116,6 +121,11 @@
   html[data-theme='gta-6'] .causeway-road-footer {
     flex-wrap: wrap;
     row-gap: 2px;
-    max-width: min(46%, 410px);
+    /* What is left between the page's edge and the bottle; see bottle.css. */
+    max-width: min(
+      410px,
+      100% - var(--rail) - 2 * var(--causeway-gutter) -
+        min((100% - var(--rail)) * 0.26, 248px) - clamp(26px, 5vw, 84px) - 200px
+    );
   }
 }

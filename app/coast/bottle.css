@@ -8,7 +8,8 @@ html[data-theme='gta-6'] {
     position: absolute;
     z-index: 5;
     right: calc(
-      var(--causeway-gutter) + min(26%, 248px) + clamp(26px, 5vw, 84px)
+      var(--causeway-gutter) + min((100% - var(--rail)) * 0.26, 248px) +
+        clamp(26px, 5vw, 84px)
     );
     bottom: 12px;
     display: flex;
@@ -225,7 +226,9 @@ html[data-theme='gta-6'] {
   html[data-theme='gta-6'] .coast-bottle {
     flex-direction: column-reverse;
     gap: 1px;
-    right: calc(var(--causeway-gutter) + min(26%, 248px) + 14px);
+    right: calc(
+      var(--causeway-gutter) + min((100% - var(--rail)) * 0.26, 248px) + 14px
+    );
     padding: 4px;
   }
 

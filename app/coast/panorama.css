@@ -1,0 +1,120 @@
+/* One picture behind everything: the page's sky, city and sea carry on under
+   the sidebar, which has no walls of its own. --rail is the sidebar's width,
+   and 0 on a phone and wherever there is no sidebar. */
+@property --rail {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@media (min-width: 64rem) {
+  html[data-theme='gta-6'] .potato-workspace-layout {
+    --rail: var(--rail-size, 0px);
+  }
+}
+
+/* Folds together with the sidebar. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme='gta-6'] .potato-workspace-layout {
+    transition: --rail 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+html[data-theme='gta-6'] {
+  & .potato-workspace-layout {
+    position: relative;
+  }
+
+  /* Dark enough to read on, gone before its edge. */
+  & .potato-rail {
+    z-index: 2;
+    background: linear-gradient(
+      90deg,
+      #170a31d6,
+      #170a31c4 46%,
+      #170a3160 76%,
+      #170a3100
+    );
+  }
+
+  & .potato-shell #workspace-content[data-view] {
+    margin-left: calc(-1 * var(--rail));
+  }
+
+  & .potato-shell #workspace-content[data-view='overview'] {
+    padding-left: var(--rail);
+  }
+
+  &
+    .potato-shell
+    #workspace-content[data-view]:not(
+      [data-view='overview'],
+      [data-view='apps'],
+      [data-view='finance'],
+      [data-view='workout']
+    ) {
+    padding-left: calc(var(--coast-content-gutter) + var(--rail));
+  }
+
+  /* Pages with a strip of coast on top. */
+  & [data-coast-heading] {
+    margin-left: calc(-1 * (var(--coast-content-gutter) + var(--rail)));
+    padding-left: calc(var(--coast-content-gutter) + var(--rail));
+  }
+
+  /* The dashboard. The road keeps its place; the picture behind it is wider. */
+  & .causeway-hero {
+    margin-left: calc(-1 * var(--rail));
+  }
+
+  & .causeway-hero-copy {
+    max-width: calc(900px + var(--rail));
+    padding-left: calc(var(--causeway-gutter) + var(--rail));
+  }
+
+  & .causeway-road {
+    left: var(--rail);
+  }
+
+  & .causeway-road .coast-skyline,
+  & .causeway-trail {
+    left: calc(-1 * var(--rail));
+  }
+
+  & .causeway-trail > svg {
+    width: calc(100% - var(--rail));
+    margin-left: var(--rail);
+    overflow: visible;
+  }
+
+  & .coast-palms > [data-palm='2'] {
+    left: calc(0.4% - var(--rail));
+  }
+
+  & .causeway-road .coast-life[data-bleed] {
+    left: calc(-1 * var(--rail));
+    width: calc(100% + var(--rail));
+  }
+
+  & .causeway-scene {
+    overflow: visible;
+  }
+
+  & .causeway-road-footer {
+    left: calc(var(--causeway-gutter) + var(--rail));
+  }
+
+  /* The bar on top melts into the sky too. */
+  & .potato-shell:has(.potato-rail) .potato-topbar {
+    border-bottom-color: transparent;
+  }
+
+  & .potato-shell:has(.potato-rail) .potato-topbar::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 26px;
+    background: linear-gradient(#170a31, #170a3100);
+    pointer-events: none;
+  }
+}

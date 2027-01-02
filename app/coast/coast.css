@@ -384,7 +384,7 @@ html[data-theme='gta-6'] {
   }
 
   & .causeway-road-footer {
-    max-width: 59%;
+    max-width: calc((100% - var(--rail)) * 0.59);
   }
 
   & .causeway-band-wrap {
@@ -1465,17 +1465,35 @@ html[data-theme='gta-6'] {
   & .potato-rail {
     isolation: isolate;
     overflow-x: clip;
-    border-color: #4a2b86;
   }
 
   & .coast-tide {
     display: block;
     position: absolute;
     z-index: -1;
-    inset: 0;
+    inset: auto 0 0;
     width: 100%;
-    height: 100%;
+    height: 112px;
     pointer-events: none;
+  }
+
+  /* Follows the mouse over the sidebar. */
+  & .coast-lamp {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    width: 220px;
+    height: 220px;
+    margin: -110px;
+    background: radial-gradient(closest-side, #ff8cc83d, #ff8cc800);
+    opacity: 0;
+    transition: opacity 300ms;
+    pointer-events: none;
+  }
+
+  &[data-effects='full'] .coast-lamp[data-on] {
+    opacity: 1;
   }
 
   & .potato-rail [data-workspace-nav] .potato-nav-group {
