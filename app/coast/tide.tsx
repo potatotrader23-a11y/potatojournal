@@ -18,7 +18,6 @@ const berths: Record<string, Berth> = {
   backtesting: { ship: 'boat', on: 'water' },
   'backtesting-15m': { ship: 'sail', on: 'water' },
   'backtesting-combined': { ship: 'ferry', on: 'water' },
-  'analytics-overview': { ship: 'lighthouse', on: 'water' },
 };
 
 /** Mixes two hex colours. `amount` is how much of the second one. */

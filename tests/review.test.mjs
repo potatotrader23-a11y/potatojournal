@@ -4,6 +4,7 @@ import { joinPlan, readPlanAnswer, splitPlan } from '../lib/plan.ts';
 import {
   liveCheck,
   losingRuns,
+  normalRun,
   planResults,
   recapWeek,
   streakCheck,
@@ -206,4 +207,28 @@ test('live results are judged only after 20 trades, against a fair range', () =>
   assert.equal(liveCheck(live(5, 20), tests).verdict, 'below');
   assert.equal(liveCheck(live(18, 20), tests).verdict, 'above');
   assert.equal(liveCheck(live(10, 20), tests.slice(0, 29)).verdict, 'no-tests');
+});
+
+test('what was normal needs 20 backtests and counts every month between', () => {
+  // Five losses, then one win, over and over: 24 tests in January and March.
+  const tests = Array.from({ length: 24 }, (_, i) =>
+    backtest(i < 12 ? '2026-01-05' : '2026-03-09', i % 6 === 5 ? 2 : -1),
+  );
+  assert.equal(normalRun(tests.slice(0, 19)), null);
+  assert.deepEqual(normalRun(tests), {
+    wins: 17,
+    losses: 5,
+    drop: 14,
+    perMonth: 8,
+  });
+  // A year end is one month on from December, not eleven back.
+  const overNewYear = Array.from({ length: 20 }, (_, i) =>
+    backtest(i < 10 ? '2026-12-28' : '2027-01-04', 2),
+  );
+  assert.deepEqual(normalRun(overNewYear), {
+    wins: 100,
+    losses: 0,
+    drop: 0,
+    perMonth: 10,
+  });
 });

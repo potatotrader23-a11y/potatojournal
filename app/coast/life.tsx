@@ -109,7 +109,32 @@ export function CoastLife({
     // shapes that use them. On the scene, each change restyled every window.
     const sky = live(stage, 'coast-sunset-dim', 'coast-sunset-sun');
     const layers = live(stage, 'coast-far', 'coast-city', 'coast-front');
+    /** The heading's lines, measured by their letters, not their boxes. */
+    function findWords() {
+      const home = element!.getBoundingClientRect();
+      const range = document.createRange();
+      return [
+        ...stage.querySelectorAll(
+          '.causeway-hero-copy > :is(h1, p, .coast-session, .causeway-periods)',
+        ),
+      ].map((line) => {
+        // The title keeps a hidden copy for screen readers; skip that.
+        range.selectNodeContents(
+          line.querySelector(':scope > .sr-only')?.previousElementSibling ??
+            line,
+        );
+        const box = range.getBoundingClientRect();
+        return {
+          left: box.left - home.left,
+          right: box.right - home.left,
+          top: box.top - home.top,
+          bottom: box.bottom - home.top,
+        };
+      });
+    }
+    let lookIn = 0;
     const resize = new ResizeObserver(([entry]) => {
+      lookIn = 0;
       size = {
         width: entry.contentRect.width,
         height: entry.contentRect.height,
@@ -182,7 +207,13 @@ export function CoastLife({
           );
         }
       }
+      // The words change now and then; once a second is often enough.
+      if (bleed && (still || (lookIn -= elapsed) <= 0)) {
+        life.words = findWords();
+        lookIn = 1;
+      }
       if (!still) life.step(elapsed);
+      else life.rest();
       life.draw(context, still ? 2 : seconds, {
         night: night * 0.86,
         cloud: hour.cloud,

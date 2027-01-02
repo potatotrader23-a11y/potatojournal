@@ -1,0 +1,142 @@
+/* The journal before its first trade. */
+.journal-start {
+  display: grid;
+  gap: clamp(30px, 5vw, 54px);
+  padding-block: clamp(20px, 4vw, 44px);
+}
+
+.journal-start h2 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.journal-start-first {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.journal-start .journal-start-first h2 {
+  font-size: clamp(27px, 3.6vw, 42px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.journal-start p {
+  max-width: 52ch;
+  color: var(--muted-foreground);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.journal-start button {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 50px;
+  margin-top: 10px;
+  padding: 0 22px;
+  color: var(--primary-foreground);
+  font-size: 15.5px;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--primary);
+  border-radius: 12px;
+}
+
+.journal-start button:hover {
+  filter: brightness(1.07);
+}
+
+.journal-start-known {
+  display: grid;
+  grid-template-columns: minmax(200px, 0.42fr) minmax(0, 1fr);
+  gap: 30px clamp(30px, 6vw, 84px);
+  padding-top: clamp(24px, 3.4vw, 34px);
+  border-top: 1px solid var(--border);
+}
+
+.journal-start ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--muted-foreground);
+  font-size: 15px;
+}
+
+.journal-start li b {
+  color: var(--foreground);
+}
+
+.journal-start dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 18px 26px;
+  margin-block: 14px 20px;
+}
+
+.journal-start dt {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.journal-start dd {
+  margin-top: 2px;
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 720;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+
+.journal-start dd small {
+  color: var(--muted-foreground);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+@media (max-width: 760px) {
+  .journal-start-known {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 5m, 15m or both, at the top of Backtests. */
+.strategy-switch {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #170a31d9;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.strategy-switch button {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+.strategy-switch button:hover {
+  color: var(--foreground);
+}
+
+.strategy-switch button[aria-pressed='true'] {
+  color: #2a1548;
+  background: #fff3ea;
+}
+
+.strategy-switch .coast-icon {
+  width: 20px;
+  height: 20px;
+}

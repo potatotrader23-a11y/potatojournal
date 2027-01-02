@@ -336,7 +336,7 @@ function Comparison({
           type="button"
           onClick={openBacktests}
         >
-          Open combined backtest <ArrowUpRight size={15} />
+          Open backtests <ArrowUpRight size={15} />
         </button>
       </div>
       <div className="causeway-compare">
@@ -780,6 +780,8 @@ export default function CausewayDashboard({
       (a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time),
     )
     .slice(0, 8);
+  // Backtests are logged in R alone, so their column would only hold dashes.
+  const showPips = live || visible.some(({ pips }) => pips != null);
   const detail =
     selected === null
       ? visible[0]
@@ -1007,7 +1009,7 @@ export default function CausewayDashboard({
                     <tr>
                       <th scope="col">{coast ? 'Trade' : 'Setup'}</th>
                       <th scope="col">Opened</th>
-                      <th scope="col">Pips</th>
+                      {showPips && <th scope="col">Pips</th>}
                       <th scope="col">Result</th>
                     </tr>
                   </thead>
@@ -1070,9 +1072,11 @@ export default function CausewayDashboard({
                           {fmtDate(trade.date)}
                           {trade.time ? <small>{trade.time}</small> : null}
                         </td>
-                        <td>
-                          {trade.pips == null ? '—' : trade.pips.toFixed(1)}
-                        </td>
+                        {showPips && (
+                          <td>
+                            {trade.pips == null ? '—' : trade.pips.toFixed(1)}
+                          </td>
+                        )}
                         <td data-tone={tone(trade.r)}>
                           {trade.outcome === null ? 'Open' : signedR(trade.r)}
                           {trade.usd != null && trade.outcome !== null && (

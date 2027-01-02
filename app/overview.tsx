@@ -1,25 +1,8 @@
 'use client';
 
-import { CoastScenery } from './coast/art';
-
 import Image from 'next/image';
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from 'react';
-import {
-  allDates,
-  inDateRange,
-  monthlyNet,
-  performanceStats,
-  type DateRange,
-} from '@/lib/journal-analytics';
-import EquityCurve from './overview-equity';
-import PerformanceSummary from './performance-summary';
-import WorkspaceDateFilter from './workspace-date-filter';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { monthlyNet } from '@/lib/journal-analytics';
 import './overview.css';
 
 export type OverviewEntry = {
@@ -31,8 +14,6 @@ export type OverviewEntry = {
   images: { url: string; label: string }[];
 };
 
-type Preview = OverviewEntry['images'][number];
-type Source = 'live' | 'backtests';
 const months = [
   'Jan',
   'Feb',
@@ -242,7 +223,8 @@ export function TradeStrip({
   );
 }
 
-function MonthlyHeatmap({
+/** Net R for each month, read only. */
+export function MonthlyHeatmap({
   entries,
   formatR,
 }: {
@@ -330,262 +312,5 @@ function MonthlyHeatmap({
         </table>
       </section>
     </section>
-  );
-}
-
-export default function Overview({
-  trades,
-  backtests,
-  openTrades,
-  source,
-  onSourceChange,
-  loading,
-  failed,
-  today,
-  formatDate,
-  formatR,
-  onOpenJournal,
-  onOpenBacktests,
-  onStartBacktest,
-  onLogTrade,
-  onScreenshot,
-}: {
-  trades: OverviewEntry[];
-  backtests: OverviewEntry[];
-  openTrades: number;
-  source: Source;
-  onSourceChange: (source: Source) => void;
-  loading: boolean;
-  failed: boolean;
-  today: string;
-  formatDate: (date: string) => string;
-  formatR: (result: number, digits?: number) => string;
-  onOpenJournal: () => void;
-  onOpenBacktests: () => void;
-  onStartBacktest: () => void;
-  onLogTrade: () => void;
-  onScreenshot: (preview: Preview) => void;
-}) {
-  const [range, setRange] = useState<DateRange>(allDates);
-  const isLive = source === 'live';
-  const records = isLive ? trades : backtests;
-  const years = [...new Set(records.map(({ date }) => date.slice(0, 4)))]
-    .toSorted()
-    .reverse();
-  const entries = useMemo(
-    () => records.filter(({ date }) => inDateRange(date, range)),
-    [records, range],
-  );
-  const stats = performanceStats(entries.map(({ resultR }) => resultR));
-  const winRate = entries.length
-    ? (entries.filter(({ won }) => won).length / entries.length) * 100
-    : 0;
-  const hasRange = Boolean(range.from || range.to);
-  const hasResults = !loading && !failed && entries.length > 0;
-  const filterKey = [source, range.from, range.to].join(':');
-
-  useEffect(() => {
-    const title = document.title;
-    document.title = 'Overview · Potato Journal';
-    return () => {
-      document.title = title;
-    };
-  }, []);
-
-  return (
-    <div className="overview-page" aria-busy={loading}>
-      <h1 className="sr-only coast-legacy-overview-title">Overview</h1>
-      <header
-        className="workspace-heading coast-only"
-        data-coast-heading="analytics"
-      >
-        <CoastScenery scene="analytics" />
-        <div>
-          <h1>Analytics overview</h1>
-          <p>Live and backtest performance</p>
-        </div>
-      </header>
-      <div className="overview-toolbar">
-        <fieldset className="overview-sources" aria-label="Performance source">
-          <button
-            type="button"
-            aria-pressed={isLive}
-            onClick={() => onSourceChange('live')}
-          >
-            Live trading
-          </button>
-          <button
-            type="button"
-            aria-pressed={!isLive}
-            onClick={() => onSourceChange('backtests')}
-          >
-            Backtesting
-          </button>
-        </fieldset>
-        <div className="overview-tools">
-          <WorkspaceDateFilter
-            value={range}
-            onChange={setRange}
-            today={today}
-            years={years}
-            formatDate={formatDate}
-            earliest={records[0]?.date}
-            latest={records.at(-1)?.date}
-          />
-          <button
-            type="button"
-            className="overview-action"
-            onClick={onLogTrade}
-          >
-            Add trade
-          </button>
-        </div>
-      </div>
-      <section
-        className="overview-main"
-        aria-label={isLive ? 'Live performance' : 'Backtest performance'}
-      >
-        <PerformanceSummary
-          stats={hasResults ? stats : null}
-          winRate={hasResults ? winRate : null}
-          formatR={formatR}
-        />
-        {hasResults ? (
-          <EquityCurve
-            key={filterKey}
-            entries={entries}
-            formatDate={formatDate}
-            formatR={formatR}
-          />
-        ) : (
-          <div className="overview-empty">
-            <h2 aria-live="polite">
-              {loading
-                ? 'Loading performance…'
-                : failed
-                  ? 'Performance unavailable'
-                  : hasRange
-                    ? 'No trades in this date range'
-                    : isLive
-                      ? 'No closed trades yet'
-                      : 'No backtests yet'}
-            </h2>
-            {!loading &&
-              !failed &&
-              (hasRange ? (
-                <button
-                  type="button"
-                  className="overview-link"
-                  onClick={() => setRange(allDates)}
-                >
-                  Show all time
-                </button>
-              ) : (
-                <>
-                  <p>
-                    {isLive
-                      ? 'Close a live trade to start your equity curve.'
-                      : 'Save a 5m or 15m result to start your equity curve.'}
-                  </p>
-                  <button
-                    type="button"
-                    className="overview-link"
-                    onClick={isLive ? onOpenJournal : onStartBacktest}
-                  >
-                    {isLive ? 'Open journal' : 'Log a backtest'}
-                  </button>
-                </>
-              ))}
-          </div>
-        )}
-      </section>
-      {hasResults && (
-        <>
-          <TradeStrip
-            key={filterKey}
-            entries={entries}
-            isLive={isLive}
-            formatDate={formatDate}
-            formatR={formatR}
-          />
-          <MonthlyHeatmap entries={entries} formatR={formatR} />
-          <section
-            className="overview-section overview-recent"
-            aria-labelledby="overview-recent-title"
-          >
-            <header className="overview-section-heading">
-              <h2 id="overview-recent-title">
-                {isLive ? 'Recent trades' : 'Recent backtests'}
-              </h2>
-              <button
-                type="button"
-                className="overview-link"
-                onClick={isLive ? onOpenJournal : onOpenBacktests}
-              >
-                {isLive ? 'Open journal' : 'Open combined backtest'}
-              </button>
-            </header>
-            <ul className="overview-recent-grid">
-              {entries
-                .slice(-5)
-                .reverse()
-                .map((entry) => (
-                  <li key={entry.id}>
-                    <div className="overview-recent-meta">
-                      <div>
-                        <time dateTime={entry.date}>
-                          {formatDate(entry.date)}
-                        </time>
-                        <span>{entry.timeframe}</span>
-                      </div>
-                      <strong data-result={tone(entry.resultR)}>
-                        {formatR(entry.resultR)}
-                      </strong>
-                    </div>
-                    {entry.images.length ? (
-                      <div className="overview-recent-images">
-                        {entry.images.map(({ url, label }) => (
-                          <button
-                            type="button"
-                            key={label}
-                            className="overview-chart-photo"
-                            aria-label={
-                              'Enlarge ' + label + ', ' + formatDate(entry.date)
-                            }
-                            onClick={() => onScreenshot({ url, label })}
-                          >
-                            <Image
-                              src={url}
-                              alt={label}
-                              fill
-                              unoptimized
-                              sizes="(min-width: 1024px) 45vw, 100vw"
-                            />
-                          </button>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="overview-no-photo">
-                        No screenshot saved.
-                      </div>
-                    )}
-                  </li>
-                ))}
-            </ul>
-          </section>
-        </>
-      )}
-      <footer className="overview-footer">
-        {isLive && openTrades > 0 && (
-          <button
-            type="button"
-            className="overview-link"
-            onClick={onOpenJournal}
-          >
-            {openTrades} {openTrades === 1 ? 'open trade' : 'open trades'}
-          </button>
-        )}
-      </footer>
-    </div>
   );
 }

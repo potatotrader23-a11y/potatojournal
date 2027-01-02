@@ -262,6 +262,23 @@ The dashboard's skyline is planned in `lib/city.ts`, drawn by `app/coast/city-pa
 
 The bottle, 100 roads and the London clock went live on 2 January 2027, and `/api/holidays` answered `gov.uk` there.
 
+### Clean-up: three pages, a first Journal page, a polite blimp
+
+- **Menu:** Overview, Journal and Backtests (`nav` in `app/trading-dashboard.tsx`). 5m, 15m and Both are the
+  `strategies`, switched at the top of Backtests. The last one used is kept in `localStorage`
+  (`potato-backtest-strategy`) and the tab stays when you switch. The old addresses still work: `#backtesting`,
+  `#backtesting-15m`, `#backtesting-combined`; `#analytics-overview` opens Both.
+- **Tabs:** Log Backtest, Calendar, Analytics, History. The monthly heatmap, weekdays and the strategy comparison are
+  further down Analytics. Both has Calendar and Analytics only, because logging belongs to one strategy.
+- **Analytics overview is gone as a page.** Its months grid (`MonthlyHeatmap` in `app/overview.tsx`) is now in the
+  Journal's Analytics; the rest of it was already shown on Overview and Backtests.
+- **Empty Journal:** `app/journal-start.tsx` shows while there are no live trades and both lists have loaded. Its
+  numbers come from `normalRun` in `lib/review.ts`, which stays silent below 20 backtests.
+- **Blimp:** `app/coast/life.tsx` measures the heading's lines once a second and hands them to the scene as `words`. The
+  blimp fades out before it reaches them and comes back in on their right.
+- **Small things:** the Pips column shows only for live trades, and there is one Log trade button per page. On a phone
+  the weekday boards swipe sideways.
+
 ## 2. Not done
 
 There are **zero unticked items** in [CHECKLIST.md](CHECKLIST.md). The checkmarks describe the isolated browser and automated work completed. These limits still apply to acceptance:

@@ -6,6 +6,8 @@ type Life = {
     busy: number;
     lights: { x: number; w: number; a: number }[];
   } | null;
+  /** Where the page's words are, so the airship stays clear of them. */
+  words: { left: number; right: number; top: number; bottom: number }[];
   /** Keeps the airship away, for a page with text in the middle. */
   quiet?: boolean;
   cheer(x: number, y: number, size: 0 | 1 | 2): void;
@@ -13,6 +15,8 @@ type Life = {
   onSplash: (() => void) | null;
   size(width: number, height: number, sea: number, sunX: number): void;
   step(seconds: number): void;
+  /** Settles what is shown, for a picture that does not move. */
+  rest(): void;
   draw(
     context: CanvasRenderingContext2D,
     seconds: number,

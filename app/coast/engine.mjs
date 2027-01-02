@@ -74,6 +74,8 @@ export function makeLife() {
       // Shared with the city: how full the street is, and its light on the water.
       city: null,
       blimp: null,
+      // Words on the page that the airship must not fly behind.
+      words: [],
       sign: '',
       plane: null,
       planeIn: 4,
@@ -185,7 +187,7 @@ export function makeLife() {
     L.blimp =
       L.road || low || h < 420
         ? null
-        : { x: w * (small ? 0.9 : 0.56), y: sea * 0.34, t: 0 };
+        : { x: w * (small ? 0.9 : 0.56), y: sea * 0.34, t: 0, a: 0 };
     L.sparks = [];
     L.shells = [];
     L.glints = Array.from({ length: Math.round(w / (low ? 34 : 22)) }, () => ({
@@ -287,6 +289,21 @@ export function makeLife() {
         ],
       });
   };
+  const behindWords = () => {
+    const b = L.blimp,
+      s = L.w < 760 ? 0.62 : 1;
+    return L.words.some(
+      (one) =>
+        b.x + 72 * s + 26 > one.left &&
+        b.x - 82 * s - 26 < one.right &&
+        b.y + 33 * s + 14 > one.top &&
+        b.y - 27 * s - 14 < one.bottom,
+    );
+  };
+  // For a still picture: no movement, only what belongs in it.
+  L.rest = () => {
+    if (L.blimp) L.blimp.a = behindWords() ? 0 : 1;
+  };
   L.step = (dt) => {
     for (const k of L.traffic) {
       k.x += k.v * dt;
@@ -296,10 +313,23 @@ export function makeLife() {
     if (L.blimp) {
       L.blimp.t += dt;
       L.blimp.x += 9 * dt;
-      if (L.blimp.x > L.w + 130) {
-        L.blimp.x = -130;
-        L.blimp.y = L.sea * (0.22 + r() * 0.2);
+      const b = L.blimp,
+        s = L.w < 760 ? 0.62 : 1;
+      if (b.x > L.w + 130) {
+        b.y = L.sea * (0.22 + r() * 0.2);
+        // Back in from the left, or from behind the words when they are in
+        // the way and leave it room.
+        const past = L.words.reduce(
+          (most, one) =>
+            b.y + 33 * s + 16 > one.top && b.y - 27 * s - 16 < one.bottom
+              ? Math.max(most, one.right + 82 * s + 27)
+              : most,
+          -130,
+        );
+        b.x = past < L.w - 90 ? past : -130;
+        b.a = 0;
       }
+      b.a += ((behindWords() ? 0 : 1) - b.a) * Math.min(1, dt * 1.6);
     }
     L.shells = L.shells.filter((s) => {
       if ((s.in -= dt) > 0) return true;
@@ -501,7 +531,8 @@ export function makeLife() {
         c.fill();
       }
     }
-    if (L.blimp && !L.quiet) airship(c, t, wet, night);
+    if (L.blimp && !L.quiet && L.blimp.a > 0.01)
+      airship(c, t, wet, night, L.blimp.a);
     const cars = L.traffic.length * (L.city ? L.city.busy : 1);
     for (const [i, k] of L.traffic.entries()) {
       if (i >= cars) break;
@@ -636,12 +667,12 @@ export function makeLife() {
     }
     c.globalAlpha = 1;
   };
-  function airship(c, t, wet, night) {
+  function airship(c, t, wet, night, seen) {
     const b = L.blimp,
       rock = Math.sin(t * 0.7) * 3 + wet * Math.sin(t * 2.6) * 5,
       s = L.w < 760 ? 0.62 : 1;
     c.save();
-    c.globalAlpha = 1;
+    c.globalAlpha = seen;
     c.translate(b.x, b.y + rock);
     c.rotate(Math.sin(t * 0.5) * 0.02 + wet * Math.sin(t * 1.9) * 0.05);
     c.scale(s, s);
@@ -679,7 +710,7 @@ export function makeLife() {
       c.beginPath();
       c.roundRect(-43, -11, 86, 22, 5);
       c.fill();
-      c.globalAlpha = 0.9 + 0.1 * Math.sin(t * 9);
+      c.globalAlpha = seen * (0.9 + 0.1 * Math.sin(t * 9));
       c.fillStyle = L.sign.startsWith('-') ? '#ffa07d' : '#5df5d8';
       c.font = "800 16px Archivo, 'Helvetica Neue', Arial, sans-serif";
       c.textAlign = 'center';
@@ -687,7 +718,8 @@ export function makeLife() {
       c.fillText(L.sign, 0, 1, 78);
       c.textBaseline = 'alphabetic';
     }
-    c.globalAlpha = (Math.sin(t * 3.4) > 0.3 ? 1 : 0.15) * (0.5 + night * 0.5);
+    c.globalAlpha =
+      seen * (Math.sin(t * 3.4) > 0.3 ? 1 : 0.15) * (0.5 + night * 0.5);
     c.fillStyle = '#ff5b4d';
     c.beginPath();
     c.arc(0, -27, 2.3, 0, TAU);

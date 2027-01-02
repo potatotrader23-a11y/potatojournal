@@ -576,9 +576,7 @@ html[data-theme='gta-6'] {
   & [data-view='journal'] .coast-car,
   & [data-view='backtesting'] .coast-speedboat,
   & [data-view='backtesting-15m'] .coast-sailboat,
-  &
-    :is([data-view='analytics-overview'], [data-view='backtesting-combined'])
-    .coast-ferry,
+  & [data-view='backtesting-combined'] .coast-ferry,
   & .coast-water-art {
     display: block;
   }
@@ -825,6 +823,27 @@ html[data-theme='gta-6'] {
     margin: 0;
     color: inherit;
     font-size: 13px;
+  }
+
+  /* On a phone the days sit side by side and swipe, so the page stays short. */
+  @media (max-width: 640px) {
+    & .coast-weekday-grid {
+      grid-auto-columns: 164px;
+      grid-auto-flow: column;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+    }
+
+    & .coast-weekday-grid > article {
+      scroll-snap-align: start;
+    }
+
+    /* Covers the hairline between the two halves of the sand. */
+    & .coast-weekday-grid .coast-weekday-dunes {
+      margin-top: -1px;
+    }
   }
 
   & .coast-crab {

@@ -69,7 +69,8 @@ import {
   type JournalSetup,
   type CausewayRecord,
 } from '@/lib/causeway';
-import OverviewPage, { TradeStrip, type OverviewEntry } from './overview';
+import JournalStart from './journal-start';
+import { MonthlyHeatmap, TradeStrip, type OverviewEntry } from './overview';
 import WorkspaceDateFilter from './workspace-date-filter';
 import EquityCurve from './overview-equity';
 import PerformanceSummary from './performance-summary';
@@ -96,7 +97,6 @@ import {
   ChevronLeft,
   ChevronRight,
   FlaskConical,
-  GitCompareArrows,
   LayoutDashboard,
   LayoutGrid,
   ImagePlus,
@@ -196,7 +196,6 @@ import {
 
 type JournalView =
   | 'overview'
-  | 'analytics-overview'
   | 'backtesting'
   | 'backtesting-15m'
   | 'backtesting-combined'
@@ -253,14 +252,7 @@ type SavedTrade = {
   completedAt: string | null;
   createdAt: string;
 };
-type BacktestTab =
-  | 'log'
-  | 'calendar'
-  | 'analytics'
-  | 'weekdays'
-  | 'heatmap'
-  | 'history';
-type CombinedBacktestTab = 'calendar' | 'analytics' | 'comparison' | 'heatmap';
+type BacktestTab = 'log' | 'calendar' | 'analytics' | 'history';
 type JournalTab = 'trades' | 'calendar' | 'analytics' | 'review';
 const manilaToday = () =>
   new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -312,28 +304,63 @@ class JournalRequestError extends Error {
   }
 }
 
-const coastNavIcons: Record<JournalView, CoastIconName> = {
-  overview: 'Overview',
-  journal: 'Journal',
-  backtesting: '5m backtest',
-  'backtesting-15m': '15m backtest',
-  'backtesting-combined': 'Combined backtest',
-  'analytics-overview': 'Analytics',
+type NavItem = {
+  id: 'overview' | 'journal' | 'backtesting';
+  label: string;
+  icon: typeof LayoutDashboard;
+  coastIcon: CoastIconName;
 };
+const nav: NavItem[] = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    icon: LayoutDashboard,
+    coastIcon: 'Overview',
+  },
+  {
+    id: 'journal',
+    label: 'Journal',
+    icon: BookOpenCheck,
+    coastIcon: 'Journal',
+  },
+  {
+    id: 'backtesting',
+    label: 'Backtests',
+    icon: FlaskConical,
+    coastIcon: 'Combined backtest',
+  },
+];
 
-const nav: { id: JournalView; label: string; icon: typeof LayoutDashboard }[] =
-  [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'journal', label: 'Journal', icon: BookOpenCheck },
-    { id: 'backtesting', label: '5m Backtest', icon: FlaskConical },
-    { id: 'backtesting-15m', label: '15m Backtest', icon: GitCompareArrows },
-    {
-      id: 'backtesting-combined',
-      label: 'Combined Backtest',
-      icon: BarChart3,
-    },
-    { id: 'analytics-overview', label: 'Analytics overview', icon: Activity },
-  ];
+/** The Backtests page, one address for each choice on its switch. */
+const strategies: {
+  view: Extract<JournalView, `backtesting${string}`>;
+  label: string;
+  command: string;
+  icon: CoastIconName;
+}[] = [
+  {
+    view: 'backtesting',
+    label: '5m',
+    command: '5m backtests',
+    icon: '5m backtest',
+  },
+  {
+    view: 'backtesting-15m',
+    label: '15m',
+    command: '15m backtests',
+    icon: '15m backtest',
+  },
+  {
+    view: 'backtesting-combined',
+    label: 'Both',
+    command: '5m and 15m backtests together',
+    icon: 'Combined backtest',
+  },
+];
+const isBacktests = (view: View) => view.startsWith('backtesting');
+/** The menu item a page belongs to. */
+const sectionOf = (view: View) =>
+  nav.find(({ id }) => id === (isBacktests(view) ? 'backtesting' : view));
 const money = (value: number, currency = 'USD') =>
   new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -452,14 +479,34 @@ export default function TradingDashboard({
     tab: 'analytics' as JournalTab,
     visit: 0,
   });
+  const [backtestTab, setBacktestTab] = useState<BacktestTab>('log');
+  const [savedStrategy, saveStrategy] = useWorkspacePreference(
+    'potato-backtest-strategy',
+  );
+  const lastStrategy =
+    strategies.find((item) => item.view === savedStrategy)?.view ??
+    'backtesting';
   const changeView = (next: View) => {
     setMenuOpen(false);
     if (next === view) return;
+    // Also on the way out: a bookmark or Back may have opened this one.
+    if (isBacktests(view)) saveStrategy(view);
+    if (isBacktests(next)) {
+      saveStrategy(next);
+      // Switching strategy keeps the tab; coming from elsewhere starts fresh.
+      if (!isBacktests(view))
+        setBacktestTab(next === 'backtesting-combined' ? 'analytics' : 'log');
+    }
     setJournalStart(({ visit }) => ({ tab: 'analytics', visit }));
     window.history.pushState(null, '', next === 'apps' ? '/' : `#${next}`);
     setView(next);
     coastCue('go');
     window.scrollTo(0, 0);
+  };
+  /** From the menu, Backtests opens on the strategy used last. */
+  const openSection = (id: NavItem['id']) => {
+    if (id === 'backtesting' && isBacktests(view)) setMenuOpen(false);
+    else changeView(id === 'backtesting' ? lastStrategy : id);
   };
   const openReview = () => {
     changeView('journal');
@@ -551,8 +598,16 @@ export default function TradingDashboard({
         setView(hash);
       } else if (hash === 'workspace-content' || hash.startsWith('causeway-')) {
         setView('overview');
+      } else if (hash === 'analytics-overview') {
+        // This page became part of Backtests; old bookmarks still work.
+        window.history.replaceState(null, '', '#backtesting-combined');
+        setView('backtesting-combined');
       } else {
-        setView(nav.find((item) => item.id === hash)?.id ?? 'apps');
+        setView(
+          strategies.find((item) => item.view === hash)?.view ??
+            nav.find((item) => item.id === hash)?.id ??
+            'apps',
+        );
       }
     };
     syncView();
@@ -612,7 +667,7 @@ export default function TradingDashboard({
     window.addEventListener('keydown', openSearch);
     return () => window.removeEventListener('keydown', openSearch);
   }, []);
-  const activeSection = nav.find((item) => item.id === view);
+  const activeSection = sectionOf(view);
   const preview = view === 'workout' ? view : null;
   // Read ahead, so Finance opens with its numbers ready.
   useEffect(() => {
@@ -728,7 +783,10 @@ export default function TradingDashboard({
                 </SheetDescription>
               </SheetHeader>
               <div className="space-y-1 px-3">
-                <WorkspaceNav view={activeSection.id} onView={changeView} />
+                <WorkspaceNav
+                  section={activeSection.id}
+                  onSection={openSection}
+                />
                 <Button
                   variant="outline"
                   className="mt-5 h-10 w-full justify-start"
@@ -848,8 +906,9 @@ export default function TradingDashboard({
       <div className="potato-workspace-layout">
         {activeSection && (
           <DesktopSidebar
-            view={activeSection.id}
-            onView={changeView}
+            view={view as JournalView}
+            section={activeSection.id}
+            onSection={openSection}
             collapsed={collapsed}
             onToggle={() =>
               setRailPreference(collapsed ? 'expanded' : 'compact')
@@ -899,7 +958,7 @@ export default function TradingDashboard({
           )}
           {(activeSection || view === 'finance') && <CoastDeep />}
           {activeSection && <LondonWatch />}
-          <div key={view} className="potato-page min-w-0">
+          <div key={activeSection?.id ?? view} className="potato-page min-w-0">
             {view === 'apps' && <AppLibrary onOpen={openApp} />}
             {view === 'finance' && <Finance />}
             {preview && (
@@ -947,43 +1006,14 @@ export default function TradingDashboard({
                 }
               />
             )}
-            {view === 'analytics-overview' && (
-              <Overview
+            {isBacktests(view) && (
+              <Backtests
+                view={view}
+                onView={changeView}
+                tab={backtestTab}
+                onTab={setBacktestTab}
                 backtests={forexBacktests}
-                trades={trades}
-                loading={tradesLoading}
-                backtestsLoading={backtestsLoading}
-                liveLoadFailed={Boolean(loadErrors.trades)}
-                backtestsLoadFailed={Boolean(loadErrors.backtests)}
-                onOpenJournal={() => changeView('journal')}
-                onOpenBacktests={() => changeView('backtesting-combined')}
-                onStartBacktest={() => changeView('backtesting')}
-                onLogTrade={() => setLogOpen(true)}
-              />
-            )}
-            {view === 'backtesting' && (
-              <Backtesting
-                backtests={forexBacktests.filter(
-                  (backtest) => backtest.timeframe === '5m',
-                )}
                 setBacktests={setBacktests}
-                loading={backtestsLoading}
-                timeframe="5m"
-              />
-            )}
-            {view === 'backtesting-15m' && (
-              <Backtesting
-                backtests={forexBacktests.filter(
-                  (backtest) => backtest.timeframe === '15m',
-                )}
-                setBacktests={setBacktests}
-                loading={backtestsLoading}
-                timeframe="15m"
-              />
-            )}
-            {view === 'backtesting-combined' && (
-              <CombinedBacktesting
-                backtests={forexBacktests}
                 loading={backtestsLoading}
               />
             )}
@@ -1004,7 +1034,9 @@ export default function TradingDashboard({
                   )
                 }
                 trades={trades}
+                tests={reviewTests}
                 loading={tradesLoading}
+                ready={journalReady}
                 onChanged={refreshLiveJournal}
                 onDeleted={(id) =>
                   setSavedTrades((current) =>
@@ -1056,10 +1088,21 @@ export default function TradingDashboard({
                     key={id}
                     onSelect={() => {
                       setCommandsOpen(false);
-                      changeView(id);
+                      openSection(id);
                     }}
                   >
                     <Icon /> {label}
+                  </CommandItem>
+                ))}
+                {strategies.map(({ view: strategy, command }) => (
+                  <CommandItem
+                    key={strategy}
+                    onSelect={() => {
+                      setCommandsOpen(false);
+                      changeView(strategy);
+                    }}
+                  >
+                    <FlaskConical /> {command}
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -1078,7 +1121,7 @@ export default function TradingDashboard({
                     setLogOpen(true);
                   }}
                 >
-                  <Plus /> Add trade
+                  <Plus /> Log trade
                 </CommandItem>
                 <CommandItem
                   onSelect={() => {
@@ -1160,53 +1203,38 @@ function Logo() {
   );
 }
 function WorkspaceNav({
-  view,
-  onView,
+  section,
+  onSection,
   compact = false,
 }: {
-  view: JournalView;
-  onView: (view: JournalView) => void;
+  section: NavItem['id'];
+  onSection: (section: NavItem['id']) => void;
   compact?: boolean;
 }) {
   return (
     <nav
       aria-label="Workspace"
-      className="space-y-5"
+      className="space-y-1"
       data-workspace-nav={compact ? 'compact' : 'expanded'}
     >
-      {[
-        { label: 'Workspace', items: nav.slice(0, 2) },
-        { label: 'Research', items: nav.slice(2) },
-      ].map(({ label, items }) => (
-        <div className="space-y-1" key={label}>
-          <p className={compact ? 'sr-only' : 'potato-nav-group'}>{label}</p>
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              data-strategy={
-                item.id === 'backtesting'
-                  ? '5m'
-                  : item.id === 'backtesting-15m'
-                    ? '15m'
-                    : undefined
-              }
-              aria-current={view === item.id ? 'page' : undefined}
-              aria-label={compact ? item.label : undefined}
-              title={compact ? item.label : undefined}
-              onClick={() => onView(item.id)}
-              className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground aria-[current=page]:bg-primary/12 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
-            >
-              <CoastIcon
-                name={coastNavIcons[item.id]}
-                fallback={
-                  <item.icon className="workspace-nav-icon size-4 shrink-0" />
-                }
-              />
-              {!compact && item.label}
-            </button>
-          ))}
-        </div>
+      {nav.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          aria-current={section === item.id ? 'page' : undefined}
+          aria-label={compact ? item.label : undefined}
+          title={compact ? item.label : undefined}
+          onClick={() => onSection(item.id)}
+          className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground aria-[current=page]:bg-primary/12 aria-[current=page]:font-semibold aria-[current=page]:text-primary"
+        >
+          <CoastIcon
+            name={item.coastIcon}
+            fallback={
+              <item.icon className="workspace-nav-icon size-4 shrink-0" />
+            }
+          />
+          {!compact && item.label}
+        </button>
       ))}
     </nav>
   );
@@ -1214,12 +1242,14 @@ function WorkspaceNav({
 
 function DesktopSidebar({
   view,
-  onView,
+  section,
+  onSection,
   collapsed,
   onToggle,
 }: {
   view: JournalView;
-  onView: (v: JournalView) => void;
+  section: NavItem['id'];
+  onSection: (section: NavItem['id']) => void;
   collapsed: boolean;
   onToggle: () => void;
 }) {
@@ -1238,7 +1268,11 @@ function DesktopSidebar({
         )}
       </div>
       <div className="mt-7">
-        <WorkspaceNav view={view} onView={onView} compact={collapsed} />
+        <WorkspaceNav
+          section={section}
+          onSection={onSection}
+          compact={collapsed}
+        />
       </div>
       <div className="mt-auto space-y-2">
         <Button
@@ -1325,78 +1359,6 @@ function backtestSnapshot(entry: SavedBacktest): OverviewEntry {
       ? [{ url: entry.imageUrl, label: 'Chart screenshot' }]
       : [],
   };
-}
-
-function Overview({
-  backtests,
-  trades,
-  loading,
-  backtestsLoading,
-  liveLoadFailed,
-  backtestsLoadFailed,
-  onOpenJournal,
-  onOpenBacktests,
-  onStartBacktest,
-  onLogTrade,
-}: {
-  backtests: SavedBacktest[];
-  trades: SavedTrade[];
-  loading: boolean;
-  backtestsLoading: boolean;
-  liveLoadFailed: boolean;
-  backtestsLoadFailed: boolean;
-  onOpenJournal: () => void;
-  onOpenBacktests: () => void;
-  onStartBacktest: () => void;
-  onLogTrade: () => void;
-}) {
-  const [preference, setPreference] = useWorkspacePreference(
-    'potato-overview-source',
-  );
-  const [preview, setPreview] = useState<ScreenshotPreview | null>(null);
-  const source =
-    preference === 'live' || preference === 'backtests'
-      ? preference
-      : !loading &&
-          !liveLoadFailed &&
-          trades.length === 0 &&
-          backtests.length > 0
-        ? 'backtests'
-        : 'live';
-  const liveEntries = useMemo(
-    () => completedTradesInOrder(trades).map(liveTradeSnapshot),
-    [trades],
-  );
-  const backtestEntries = useMemo(
-    () => backtests.toSorted(compareBacktestEntries).map(backtestSnapshot),
-    [backtests],
-  );
-  return (
-    <>
-      <OverviewPage
-        trades={liveEntries}
-        backtests={backtestEntries}
-        openTrades={trades.length - liveEntries.length}
-        loading={source === 'live' ? loading : backtestsLoading}
-        failed={source === 'live' ? liveLoadFailed : backtestsLoadFailed}
-        source={source}
-        onSourceChange={setPreference}
-        today={londonToday()}
-        formatDate={formatBacktestDate}
-        formatR={signedResult}
-        onOpenJournal={onOpenJournal}
-        onOpenBacktests={onOpenBacktests}
-        onStartBacktest={onStartBacktest}
-        onLogTrade={onLogTrade}
-        onScreenshot={setPreview}
-      />
-      <ScreenshotDialog
-        preview={preview}
-        onClose={() => setPreview(null)}
-        unoptimized
-      />
-    </>
-  );
 }
 
 function resultTone(value?: number) {
@@ -1848,12 +1810,103 @@ function TinyStat({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** Everything about backtests: pick a strategy, then a tab. */
+function Backtests({
+  view,
+  onView,
+  tab,
+  onTab,
+  backtests,
+  setBacktests,
+  loading,
+}: {
+  view: View;
+  onView: (view: JournalView) => void;
+  tab: BacktestTab;
+  onTab: (tab: BacktestTab) => void;
+  backtests: SavedBacktest[];
+  setBacktests: React.Dispatch<React.SetStateAction<SavedBacktest[]>>;
+  loading: boolean;
+}) {
+  const timeframe =
+    view === 'backtesting' ? '5m' : view === 'backtesting-15m' ? '15m' : null;
+  const own = timeframe
+    ? backtests.filter((backtest) => backtest.timeframe === timeframe)
+    : backtests;
+  // Logging and history belong to one strategy, so Both has neither.
+  const shown =
+    timeframe || tab === 'calendar' || tab === 'analytics' ? tab : 'analytics';
+  return (
+    <>
+      <PageHeading
+        title="Backtests"
+        coastScene={
+          timeframe === '5m'
+            ? 'five'
+            : timeframe === '15m'
+              ? 'fifteen'
+              : 'combined'
+        }
+        description={
+          timeframe
+            ? `GBPUSD ${timeframe} · +${backtestReward(timeframe)}R win / -1R loss`
+            : 'GBPUSD 5m and 15m together'
+        }
+        action={
+          <fieldset className="strategy-switch">
+            <legend className="sr-only">Strategy</legend>
+            {strategies.map((item) => (
+              <button
+                key={item.view}
+                type="button"
+                aria-pressed={view === item.view}
+                onClick={() => onView(item.view)}
+              >
+                <CoastIcon name={item.icon} />
+                {item.label}
+              </button>
+            ))}
+          </fieldset>
+        }
+      />
+      <BacktestTabs
+        value={shown}
+        historyCount={own.length}
+        timeframe={timeframe}
+        onChange={onTab}
+      />
+      {timeframe ? (
+        <Backtesting
+          key={timeframe}
+          backtests={own}
+          setBacktests={setBacktests}
+          loading={loading}
+          timeframe={timeframe}
+          tab={shown}
+          onTab={onTab}
+        />
+      ) : (
+        <CombinedBacktesting
+          backtests={own}
+          loading={loading}
+          tab={shown === 'calendar' ? 'calendar' : 'analytics'}
+          onTab={onTab}
+        />
+      )}
+    </>
+  );
+}
+
 function Backtesting({
   backtests,
   setBacktests,
   loading,
   timeframe,
+  tab: backtestTab,
+  onTab: setBacktestTab,
 }: {
+  tab: BacktestTab;
+  onTab: (tab: BacktestTab) => void;
   backtests: SavedBacktest[];
   setBacktests: React.Dispatch<React.SetStateAction<SavedBacktest[]>>;
   loading: boolean;
@@ -1862,7 +1915,6 @@ function Backtesting({
   const instrument = 'GBPUSD';
   const marketLabel = `${instrument} ${timeframe}`;
   const reward = backtestReward(timeframe);
-  const [backtestTab, setBacktestTab] = useState<BacktestTab>('log');
   const [backtestRange, setBacktestRange] = useState<DateRange>(allDates);
   const [historyOutcome, setHistoryOutcome] = useState('all');
   const [resultRInput, setResultRInput] = useState<'-1' | '2' | '3'>(
@@ -2098,31 +2150,11 @@ function Backtesting({
 
   return (
     <>
-      <PageHeading
-        title={`${timeframe} backtesting`}
-        coastScene={timeframe === '5m' ? 'five' : 'fifteen'}
-        description={`${marketLabel} · +${reward}R win / -1R loss.`}
-      />
-      <BacktestTabs
-        value={backtestTab}
-        historyCount={backtests.length}
-        timeframe={timeframe}
-        onChange={setBacktestTab}
-      />
-      {(backtestTab === 'analytics' ||
-        backtestTab === 'weekdays' ||
-        backtestTab === 'heatmap' ||
-        backtestTab === 'history') && (
+      {(backtestTab === 'analytics' || backtestTab === 'history') && (
         <WorkspaceFilters
           years={analyticsYears}
           range={backtestRange}
           onRangeChange={setBacktestRange}
-        />
-      )}
-      {backtestTab === 'weekdays' && (
-        <BacktestWeekdayAnalytics
-          backtests={filteredBacktests}
-          reward={reward}
         />
       )}
       {backtestTab === 'calendar' && (
@@ -2217,16 +2249,23 @@ function Backtesting({
               { label: 'Best weekday', value: bestBacktestDay },
             ]}
           />
+          {filteredBacktests.length > 0 && (
+            <>
+              <BacktestMonthlyHeatmap
+                backtests={filteredBacktests}
+                onMonthSelect={(month) => {
+                  setCalendarMonth(month);
+                  setBacktestTab('calendar');
+                  window.scrollTo(0, 0);
+                }}
+              />
+              <BacktestWeekdayAnalytics
+                backtests={filteredBacktests}
+                reward={reward}
+              />
+            </>
+          )}
         </div>
-      )}
-      {backtestTab === 'heatmap' && (
-        <BacktestMonthlyHeatmap
-          backtests={filteredBacktests}
-          onMonthSelect={(month) => {
-            setCalendarMonth(month);
-            setBacktestTab('calendar');
-          }}
-        />
       )}
       {backtestTab === 'log' && (
         <form
@@ -2617,11 +2656,14 @@ function Backtesting({
 function CombinedBacktesting({
   backtests,
   loading,
+  tab,
+  onTab,
 }: {
   backtests: SavedBacktest[];
   loading: boolean;
+  tab: 'calendar' | 'analytics';
+  onTab: (tab: BacktestTab) => void;
 }) {
-  const [tab, setTab] = useState<CombinedBacktestTab>('analytics');
   const [range, setRange] = useState<DateRange>(allDates);
   const [pickedMonth, setCalendarMonth] = useState<string | null>(null);
   const calendarMonth =
@@ -2675,47 +2717,15 @@ function CombinedBacktesting({
     strategy.entries
       ? `${strategy.net > 0 ? '+' : ''}${strategy.net.toFixed(1)}R · ${strategy.winRate?.toFixed(0)}% W`
       : '—';
-  const tabs: {
-    value: CombinedBacktestTab;
-    label: string;
-    icon: typeof CalendarDays;
-  }[] = [
-    { value: 'calendar', label: 'Calendar', icon: CalendarDays },
-    { value: 'analytics', label: 'Analytics', icon: BarChart3 },
-    {
-      value: 'comparison',
-      label: 'Compare strategies',
-      icon: GitCompareArrows,
-    },
-    { value: 'heatmap', label: 'Monthly Heatmap', icon: CalendarDays },
-  ];
-
   return (
     <>
-      <PageHeading
-        title="Combined backtest"
-        coastScene="combined"
-        description="Combined results for the GBPUSD 5m and 15m strategies."
-      />
-      <SectionSwitcher
-        label="Combined backtesting sections"
-        items={tabs}
-        value={tab}
-        onChange={setTab}
-      />
-      {(tab === 'analytics' || tab === 'comparison' || tab === 'heatmap') && (
+      {tab === 'analytics' && (
         <WorkspaceFilters
           years={years}
           range={range}
           onRangeChange={setRange}
         />
       )}
-      {tab === 'comparison' &&
-        (loading ? (
-          <WorkspaceLoading kind="chart" />
-        ) : (
-          <StrategyComparison entries={chronologicalBacktests} />
-        ))}
       {tab === 'calendar' && (
         <CalendarWorkspace
           backtests={backtests}
@@ -2788,16 +2798,20 @@ function CombinedBacktesting({
               },
             ]}
           />
+          {filteredBacktests.length > 0 && (
+            <>
+              <BacktestMonthlyHeatmap
+                backtests={filteredBacktests}
+                onMonthSelect={(month) => {
+                  setCalendarMonth(month);
+                  onTab('calendar');
+                  window.scrollTo(0, 0);
+                }}
+              />
+              <StrategyComparison entries={chronologicalBacktests} />
+            </>
+          )}
         </div>
-      )}
-      {tab === 'heatmap' && (
-        <BacktestMonthlyHeatmap
-          backtests={filteredBacktests}
-          onMonthSelect={(month) => {
-            setCalendarMonth(month);
-            setTab('calendar');
-          }}
-        />
       )}
     </>
   );
@@ -3063,26 +3077,30 @@ function BacktestTabs({
 }: {
   value: BacktestTab;
   historyCount: number;
-  timeframe: BacktestTimeframe;
+  /** Null for both strategies together. */
+  timeframe: '5m' | '15m' | null;
   onChange: (tab: BacktestTab) => void;
 }) {
   const tabs = [
     { value: 'log', label: 'Log Backtest', icon: FlaskConical },
     { value: 'calendar', label: 'Calendar', icon: CalendarDays },
     { value: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { value: 'weekdays', label: 'Weekdays', icon: BarChart3 },
-    { value: 'heatmap', label: 'Monthly Heatmap', icon: CalendarDays },
     { value: 'history', label: 'History', icon: BookOpenCheck },
   ] as const;
 
   return (
     <SectionSwitcher
       label="Backtesting sections"
-      timeframe={timeframe}
-      items={tabs.map((tab) => ({
-        ...tab,
-        count: tab.value === 'history' ? historyCount : undefined,
-      }))}
+      timeframe={timeframe ?? undefined}
+      items={tabs
+        .filter(
+          ({ value: id }) =>
+            timeframe || id === 'calendar' || id === 'analytics',
+        )
+        .map((tab) => ({
+          ...tab,
+          count: tab.value === 'history' ? historyCount : undefined,
+        }))}
       value={value}
       onChange={onChange}
     />
@@ -3301,6 +3319,7 @@ function BacktestWeekdayAnalytics({
           })}
           <CoastCrab />
         </div>
+        <p className="overview-strip-touch">Swipe for the other days.</p>
       </section>
 
       <section className="surface overflow-hidden p-5 sm:p-6">
@@ -4231,8 +4250,13 @@ function Journal({
   start,
   notice,
   review,
+  tests,
+  ready,
 }: {
   start: JournalTab;
+  tests: ReviewTest[];
+  /** Trades and backtests both loaded without an error. */
+  ready: boolean;
   notice: (onOpen: () => void) => React.ReactNode;
   review: React.ReactNode;
   trades: SavedTrade[];
@@ -4307,6 +4331,8 @@ function Journal({
     ? winningMae.reduce((sum, value) => sum + value, 0) / winningMae.length
     : null;
 
+  // With nothing to measure yet, Analytics would be a page of dashes.
+  const starting = ready && !trades.length && journalTab === 'analytics';
   const openTrade = (date = londonToday()) => {
     setJournalDate(date);
     setDialogOpen(true);
@@ -4334,9 +4360,11 @@ function Journal({
         coastScene="journal"
         description="GBPUSD · London session · 5m and 15m"
         action={
-          <Button onClick={() => openTrade()}>
-            <Plus /> Add trade
-          </Button>
+          starting ? undefined : (
+            <Button onClick={() => openTrade()}>
+              <Plus /> Log trade
+            </Button>
+          )
         }
       />
       <JournalTabs
@@ -4345,7 +4373,8 @@ function Journal({
         onChange={setJournalTab}
       />
       {journalTab === 'review' ? review : notice(() => setJournalTab('review'))}
-      {journalTab !== 'calendar' && journalTab !== 'review' ? (
+      {starting && <JournalStart tests={tests} onLog={() => openTrade()} />}
+      {journalTab !== 'calendar' && journalTab !== 'review' && !starting ? (
         <WorkspaceFilters
           years={analyticsYears}
           range={journalRange}
@@ -4368,7 +4397,7 @@ function Journal({
       {journalTab === 'analytics' && loading && (
         <WorkspaceLoading kind="chart" />
       )}
-      {journalTab === 'analytics' && !loading ? (
+      {journalTab === 'analytics' && !loading && !starting ? (
         <div className="workspace-performance space-y-5">
           <PerformanceSummary
             stats={completed.length ? livePerformance : null}
@@ -4445,6 +4474,12 @@ function Journal({
               },
             ]}
           />
+          {chronologicalCompleted.length > 0 && (
+            <MonthlyHeatmap
+              entries={chronologicalCompleted.map(liveTradeSnapshot)}
+              formatR={signedResult}
+            />
+          )}
         </div>
       ) : null}
       {journalTab === 'trades' ? (
@@ -5705,12 +5740,9 @@ const coastTabIcons: Partial<Record<string, CoastIconName>> = {
   'Log Backtest': 'Log trade',
   Calendar: 'Calendar',
   Analytics: 'Analytics',
-  Weekdays: 'Weekdays',
-  'Monthly Heatmap': 'Monthly heatmap',
   History: 'History',
   Trades: 'Journal',
   Review: 'Compare',
-  'Compare strategies': 'Compare',
 };
 
 function SectionSwitcher<T extends string>({

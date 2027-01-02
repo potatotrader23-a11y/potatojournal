@@ -1,4 +1,5 @@
 // The sums behind the journal's Review tab.
+import { performanceStats } from './journal-analytics.ts';
 
 export type ReviewTrade = {
   date: string;
@@ -256,6 +257,25 @@ export function streakCheck(trades: ReviewTrade[], tests: ReviewTest[]) {
     longest: Math.max(0, ...runs),
     /** How often a run got at least this long. */
     times: runs.filter((run) => run >= Math.max(1, current)).length,
+  };
+}
+
+/** What a run of backtests looked like. Too few say nothing, so then it is null. */
+export function normalRun(tests: ReviewTest[]) {
+  if (tests.length < 20) return null;
+  const results = tests.map(({ r }) => r);
+  const dates = tests.map(({ date }) => date).toSorted();
+  const month = (date: string) =>
+    Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
+  const months = month(dates[dates.length - 1]) - month(dates[0]) + 1;
+  return {
+    /** Out of a hundred. */
+    wins: Math.round(
+      (results.filter((r) => r > 0).length / results.length) * 100,
+    ),
+    losses: Math.max(0, ...losingRuns(results)),
+    drop: round(performanceStats(results).maxDrawdown),
+    perMonth: Math.max(1, Math.round(results.length / months)),
   };
 }
 
