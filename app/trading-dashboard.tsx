@@ -1035,7 +1035,9 @@ export default function TradingDashboard({
                 }
                 trades={trades}
                 tests={reviewTests}
-                loading={tradesLoading}
+                // Without trades the first page waits for the backtests too, so
+                // empty figures never flash up before it.
+                loading={tradesLoading || (!trades.length && backtestsLoading)}
                 ready={journalReady}
                 onChanged={refreshLiveJournal}
                 onDeleted={(id) =>
