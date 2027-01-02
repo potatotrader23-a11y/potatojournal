@@ -2,6 +2,10 @@ type Life = {
   ptr: { x: number; y: number } | null;
   road?: boolean;
   sign: string;
+  city: {
+    busy: number;
+    lights: { x: number; w: number; a: number }[];
+  } | null;
   /** Keeps the airship away, for a page with text in the middle. */
   quiet?: boolean;
   cheer(x: number, y: number, size: 0 | 1 | 2): void;

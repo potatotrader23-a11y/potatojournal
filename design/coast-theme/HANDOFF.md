@@ -246,6 +246,22 @@ One line under the dashboard title says what London is doing, with a countdown a
 
 The saved list was copied from the government's page on 2 January 2027. The live request could not be tried from the build machine, so check that `/api/holidays` answers `gov.uk` after publishing.
 
+### The living city (2 January 2027)
+
+The dashboard's skyline is planned in `lib/city.ts`, drawn by `app/coast/city-paint.ts` and run by `app/coast/city.tsx` (styles in `app/coast/city.css`). The sign-in page keeps the older skyline.
+
+- **Your lights:** one gold window for each trade and backtest (ES1! backtests are not counted, as elsewhere on the dashboard). New ones switch on one by one with a glow. The last count is remembered per browser under `potato-city-lights`. When there are more saves than windows, all of them are gold.
+- **Landmarks:** one for each 50R the live journal and the backtests have each ever reached, by the highest running total, so a losing streak takes nothing away. There are eight: a wheel, a tower, twin towers, a dome, a twisted tower, a pyramid, an arch and a stepped tower. After that, each 50R crowns a tall building in gold. A narrow screen shows the newest ones that fit.
+- **London:** the other windows and the street traffic follow the session from `lib/session.ts`. They fill up at the open and fade over three hours after the close.
+- **Passing by:** a train, then a helicopter, one at a time with 16 to 32 seconds between them. At night the helicopter has a searchlight.
+- **Empty period:** the car waits at the start of the bridge with its lights on.
+- **Cost:** still parts are painted once and kept. Canvases are only as tall as the skyline. The wheel is drawn ten times a second, a passing train or helicopter about thirty. In the test browser the dashboard holds 59 to 60 frames a second parked and 52 to 56 during a replay.
+- With reduced motion or Calm, all lights are simply on and nothing moves.
+
+`tests/city.test.mjs` covers the plan, the landmarks and the hours. Checked on sample data from 320 to 2299 pixels wide. Real phones and Safari are untested.
+
+The bottle, 100 roads and the London clock went live on 2 January 2027, and `/api/holidays` answered `gov.uk` there.
+
 ## 2. Not done
 
 There are **zero unticked items** in [CHECKLIST.md](CHECKLIST.md). The checkmarks describe the isolated browser and automated work completed. These limits still apply to acceptance:

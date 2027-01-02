@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
+import type { CityGlow } from './city';
 import { makeLife, type CoastSoundCue } from './engine.mjs';
 import { observeCoastFrames, wakeCoast } from './clock';
 import { coastSky } from './sky';
@@ -49,6 +50,7 @@ export function CoastLife({
   quiet = false,
   sign = '',
   spot,
+  city,
 }: {
   horizon?: number;
   sun?: number;
@@ -63,6 +65,8 @@ export function CoastLife({
   sign?: string;
   /** The day the car is parked on, as fractions of the scene. */
   spot?: { id: number; x: number; y: number; win: boolean; cheer: 0 | 1 | 2 };
+  /** The city's traffic and its light on the water. */
+  city?: RefObject<CityGlow>;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef({ progress, loss, sign, spot });
@@ -163,6 +167,7 @@ export function CoastLife({
       const above = bleed ? parent.offsetTop : 0;
       life.size(width, height, above + (height - above) * horizon, width * sun);
       life.sign = next.sign;
+      life.city = city?.current ?? null;
       if (next.spot && next.spot.id !== parked) {
         parked = next.spot.id;
         if (
@@ -218,7 +223,7 @@ export function CoastLife({
       style.removeProperty('--coast-road-offset');
       if (road || horizon > 0.73) coastMood(0, 0);
     };
-  }, [horizon, sun, road, bleed, quiet]);
+  }, [horizon, sun, road, bleed, quiet, city]);
 
   return (
     <canvas

@@ -12,6 +12,7 @@ import './finance.css';
 import './journal-review.css';
 import './coast/bottle.css';
 import './coast/session.css';
+import './coast/city.css';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',

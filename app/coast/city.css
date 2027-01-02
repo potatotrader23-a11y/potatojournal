@@ -1,0 +1,121 @@
+/* The city behind the dashboard's bridge. */
+.coast-skyline {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.coast-skyline > canvas {
+  position: absolute;
+  bottom: calc(100% * 96 / 460);
+  left: -24px;
+  width: calc(100% + 48px);
+}
+
+.coast-skyline > div {
+  position: absolute;
+  inset: 0 -24px;
+}
+
+.causeway-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.city-beacon {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  background: #ff5470;
+  border-radius: 50%;
+  box-shadow: 0 0 7px 1px #ff5470;
+}
+
+.causeway-road .city-sign {
+  position: absolute;
+  height: auto;
+  overflow: visible;
+  translate: -50% -100%;
+  fill: none;
+  stroke: #ff6fb0;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px #ff4f98);
+}
+
+.city-sign[data-sign='1'] {
+  stroke: #5cf0dc;
+  filter: drop-shadow(0 0 3px #2ee6c5);
+}
+
+.city-sign text {
+  font-size: 12.5px;
+  font-weight: 760;
+  letter-spacing: 1.4px;
+  text-anchor: middle;
+  fill: #ffe3f1;
+  stroke: none;
+}
+
+.city-sign[data-sign='1'] [data-second] {
+  stroke: #ff8fc0;
+}
+
+/* The car that waits for the first trade of the period. */
+.causeway-car[data-waiting] [data-beam] {
+  opacity: 0.42;
+}
+
+@media (max-width: 600px) {
+  .causeway-road-footer [data-lights]:not(:last-child:nth-child(2)) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-effects='full'] .city-beacon {
+    animation: city-beacon 3.2s ease-in-out infinite;
+  }
+
+  [data-effects='full'] .city-sign {
+    animation: city-neon 7s ease-in-out infinite alternate;
+  }
+
+  [data-effects='full'] .city-sign[data-sign='1'] {
+    animation-delay: -3s;
+  }
+
+  [data-effects='full'] .causeway-car[data-waiting] > svg {
+    animation: car-idle 1.9s ease-in-out infinite alternate;
+  }
+
+  @keyframes city-beacon {
+    50% {
+      opacity: 0.16;
+    }
+  }
+
+  @keyframes city-neon {
+    from {
+      opacity: 0.72;
+    }
+  }
+
+  @keyframes car-idle {
+    to {
+      translate: 0 -0.7px;
+    }
+  }
+}
+
+/* The line about the lights goes underneath, clear of the bottle. */
+@media (min-width: 901px) and (max-width: 1430px) {
+  html[data-theme='gta-6'] .causeway-road-footer {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    max-width: min(46%, 410px);
+  }
+}

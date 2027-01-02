@@ -71,6 +71,8 @@ export function makeLife() {
       sparks: [],
       shells: [],
       traffic: [],
+      // Shared with the city: how full the street is, and its light on the water.
+      city: null,
       blimp: null,
       sign: '',
       plane: null,
@@ -500,9 +502,11 @@ export function makeLife() {
       }
     }
     if (L.blimp && !L.quiet) airship(c, t, wet, night);
-    for (const k of L.traffic) {
+    const cars = L.traffic.length * (L.city ? L.city.busy : 1);
+    for (const [i, k] of L.traffic.entries()) {
+      if (i >= cars) break;
       const ahead = k.v > 0;
-      c.globalAlpha = 0.42 + night * 0.5;
+      c.globalAlpha = (0.42 + night * 0.5) * Math.min(1, cars - i);
       const beam = c.createLinearGradient(k.x, 0, k.x + (ahead ? 15 : -11), 0);
       beam.addColorStop(0, ahead ? '#fff3c4' : '#ff6a8f');
       beam.addColorStop(
@@ -536,6 +540,18 @@ export function makeLife() {
       if (s.slow) {
         c.globalAlpha *= 0.24;
         c.fillRect(s.x - 3, L.sea + (L.sea - s.y) * 0.34 + 5, 6, 1.5);
+      }
+    }
+    if (L.city) {
+      c.fillStyle = '#ffd27a';
+      for (const g of L.city.lights) {
+        for (let i = 0; i < 4; i++) {
+          const wave = Math.sin(t * (1.1 + i * 0.23) + g.x * 0.07 + i * 1.9);
+          c.globalAlpha =
+            g.a * (0.5 - i * 0.1) * (0.35 + night * 0.65) * (0.7 + wave * 0.3);
+          const l = g.w * (0.75 + wave * 0.25) * (1 - i * 0.12);
+          c.fillRect(g.x - l / 2 + wave * 2, L.sea + 5 + i * 6.5, l, 1.8);
+        }
       }
     }
     for (const b of L.boats) {

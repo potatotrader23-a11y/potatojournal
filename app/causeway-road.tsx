@@ -2,6 +2,7 @@
 
 import {
   memo,
+  useCallback,
   useEffect,
   useEffectEvent,
   useId,
@@ -24,6 +25,7 @@ import {
   steer,
   type RoadPoint,
 } from './coast/drive';
+import { City, type CityGlow } from './coast/city';
 import { LondonTower } from './coast/session';
 import { keepRound } from './coast/sky';
 
@@ -124,7 +126,55 @@ function Palm({ x, y, scale }: { x: number; y: number; scale: number }) {
   );
 }
 
-/** The sky line, the water and the bridge. Only redrawn when the days change. */
+/** The sun, the moon and the dusk, behind the city. */
+const Sky = memo(function Sky({ id }: { id: string }) {
+  const skyRef = useRef<SVGSVGElement>(null);
+  useEffect(
+    () =>
+      skyRef.current ? keepRound(skyRef.current, width, height) : undefined,
+    [],
+  );
+  return (
+    <svg
+      ref={skyRef}
+      viewBox={'0 0 ' + width + ' ' + height}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={id + '-dusk'} x2="0" y2="1">
+          <stop stopColor="#170a31" stopOpacity="0" />
+          <stop offset=".46" stopColor="#170a31" stopOpacity=".8" />
+          <stop offset="1" stopColor="#170a31" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path
+        className="coast-sunset-dim"
+        d="M0 0H1440V220H0Z"
+        fill={'url(#' + id + '-dusk)'}
+      />
+      <svg
+        x="0"
+        y="0"
+        width={width}
+        height={horizon}
+        viewBox="0 0 1440 364"
+        overflow="hidden"
+      >
+        <circle
+          className="coast-sunset-sun"
+          cx="828"
+          cy="366"
+          r="89"
+          fill="#ffdd81"
+        />
+        <circle className="coast-sky-moon" cx="1006" cy="92" r="31" />
+      </svg>
+    </svg>
+  );
+});
+
+/** The water and the bridge. Only redrawn when the days change. */
 const Scene = memo(
   function Scene({
     id,
@@ -137,17 +187,9 @@ const Scene = memo(
     points: RoadPoint[];
     coast: boolean;
   }) {
-    const sceneRef = useRef<SVGSVGElement>(null);
-    useEffect(
-      () =>
-        coast && sceneRef.current
-          ? keepRound(sceneRef.current, width, height)
-          : undefined,
-      [coast],
-    );
     return (
       <svg
-        ref={sceneRef}
+        className="causeway-scene"
         viewBox={'0 0 ' + width + ' ' + height}
         preserveAspectRatio="none"
         aria-hidden="true"
@@ -157,43 +199,8 @@ const Scene = memo(
             <stop stopColor="#3acac5" stopOpacity=".89" />
             <stop offset="1" stopColor="#20113b" stopOpacity="0" />
           </linearGradient>
-          {coast && (
-            <linearGradient id={id + '-dusk'} x2="0" y2="1">
-              <stop stopColor="#170a31" stopOpacity="0" />
-              <stop offset=".46" stopColor="#170a31" stopOpacity=".8" />
-              <stop offset="1" stopColor="#170a31" stopOpacity="0" />
-            </linearGradient>
-          )}
         </defs>
-        {coast ? (
-          <>
-            <path
-              className="coast-sunset-dim"
-              d="M0 0H1440V220H0Z"
-              fill={'url(#' + id + '-dusk)'}
-            />
-            <svg
-              x="0"
-              y="0"
-              width={width}
-              height={horizon}
-              viewBox="0 0 1440 364"
-              overflow="hidden"
-            >
-              <circle
-                className="coast-sunset-sun"
-                cx="828"
-                cy="366"
-                r="89"
-                fill="#ffdd81"
-              />
-              <circle className="coast-sky-moon" cx="1006" cy="92" r="31" />
-            </svg>
-            <g className="coast-city">
-              <Skyline />
-            </g>
-          </>
-        ) : (
+        {!coast && (
           <>
             <path
               d={'M739 ' + horizon + 'a89 89 0 0 1 178 0Z'}
@@ -315,15 +322,27 @@ const Trail = memo(function Trail({
 /** Drawn with its wheels on 0,0 so it can lean with the road. */
 const Car = memo(function Car({
   carRef,
+  waiting,
 }: {
   carRef: RefObject<HTMLDivElement | null>;
+  waiting: boolean;
 }) {
   return (
-    <div ref={carRef} className="causeway-car" aria-hidden="true">
+    <div
+      ref={carRef}
+      className="causeway-car"
+      data-waiting={waiting || undefined}
+      aria-hidden="true"
+    >
       <svg viewBox="-20 -20 92 24">
         <g transform="translate(0 -7.6)">
           <g data-body="">
-            <path d="M16 2 69-8 67 9 16 7Z" fill="#ffefb7" opacity=".19" />
+            <path
+              data-beam=""
+              d="M16 2 69-8 67 9 16 7Z"
+              fill="#ffefb7"
+              opacity=".19"
+            />
             <path
               d="M-16 4V0L-10-2-4-8H7L13-3 18 0V5H-16Z"
               fill="#ff6199"
@@ -442,6 +461,9 @@ export default function CausewayRoad({
   onReplayEnd,
   coast = false,
   inR = false,
+  waiting = false,
+  cityLights = null,
+  landmarks = 0,
 }: {
   days: RoadDay[];
   starting: number;
@@ -452,6 +474,11 @@ export default function CausewayRoad({
   coast?: boolean;
   /** The totals are in R, so 50R milestones make sense. */
   inR?: boolean;
+  /** Loaded, with nothing in this period yet: the car waits at the start. */
+  waiting?: boolean;
+  /** Saved trades and backtests, or null while they load. */
+  cityLights?: number | null;
+  landmarks?: number;
 }) {
   const reactId = useId();
   const reflectionId = 'water-' + reactId.replace(/[^a-z0-9_-]/gi, '');
@@ -459,6 +486,10 @@ export default function CausewayRoad({
   /** The day on the label. The car itself moves freely between days. */
   const [cursor, setCursor] = useState<number | null>(null);
 
+  const cityGlow = useRef<CityGlow>({ busy: 0.3, lights: [] });
+  const shareGlow = useCallback((next: Partial<CityGlow>) => {
+    Object.assign(cityGlow.current, next);
+  }, []);
   const roadRef = useRef<HTMLElement>(null);
   const carRef = useRef<HTMLDivElement>(null);
   const trailRef = useRef<HTMLDivElement>(null);
@@ -491,6 +522,8 @@ export default function CausewayRoad({
   const current = Math.min(cursor ?? stop, stop);
   const point = points[stop ? current : 1];
   const day = days[current - 1];
+  /** Where the car belongs when nobody is driving it. */
+  const rest = stop ? point.x : 96;
 
   const road = points.reduce((path, next, index) => {
     if (index === 0) return 'M0 ' + next.y + 'H' + next.x;
@@ -616,7 +649,7 @@ export default function CausewayRoad({
 
   /** Park at once: first look, a new size, Calm or reduced motion. */
   function park() {
-    drive.current.x = point.x;
+    drive.current.x = rest;
     drive.current.speed = 0;
     trip.current = null;
     place(0);
@@ -625,7 +658,7 @@ export default function CausewayRoad({
   const settle = useEffectEvent(() => {
     if (!drive.current.ready || !coast || coastStill()) park();
   });
-  useLayoutEffect(() => settle(), [road, current, coast]);
+  useLayoutEffect(() => settle(), [road, current, coast, waiting]);
 
   const resized = useEffectEvent((box: DOMRectReadOnly) => {
     size.current = { width: box.width, height: box.height };
@@ -686,7 +719,7 @@ export default function CausewayRoad({
       place(seconds, before);
       return;
     }
-    let target = point.x;
+    let target = rest;
     if (hover.current) {
       hover.current.rested += seconds;
       // Follow the mouse anywhere on the road, then pull in at the day.
@@ -749,6 +782,12 @@ export default function CausewayRoad({
 
   return (
     <section ref={roadRef} className="causeway-road" aria-label="Equity bridge">
+      {coast && (
+        <>
+          <Sky id={reflectionId} />
+          <City lights={cityLights} landmarks={landmarks} share={shareGlow} />
+        </>
+      )}
       <Scene id={reflectionId} road={road} points={points} coast={coast} />
       {coast && <LondonTower />}
       {coast && stop > 0 && (
@@ -780,7 +819,7 @@ export default function CausewayRoad({
           ))}
         </svg>
       )}
-      {stop > 0 && <Car carRef={carRef} />}
+      {(stop > 0 || waiting) && <Car carRef={carRef} waiting={!stop} />}
       {coast && (
         <div className="coast-palms" aria-hidden="true">
           {[1, 2].map((id) => (
@@ -798,6 +837,7 @@ export default function CausewayRoad({
           bleed
           sign={stop ? format(day?.total ?? starting) : ''}
           spot={spot}
+          city={cityGlow}
         />
       )}
       {milestones.map(({ index, value }) => (

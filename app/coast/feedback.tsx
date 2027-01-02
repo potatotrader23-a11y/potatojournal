@@ -129,7 +129,7 @@ export function coastDelete(
 
 export function coastMilestone(value: number, name: string) {
   toast.add({
-    title: value + 'R reached in ' + name,
+    title: value + 'R reached in ' + name + '. Your city has a new landmark.',
     type: 'success',
     timeout: 8000,
   });

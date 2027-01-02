@@ -932,6 +932,7 @@ export default function TradingDashboard({
                 }
                 showScreenshot={setCausewayScreenshot}
                 saved={refreshLiveJournal}
+                ready={journalReady}
                 notice={reviewNotice(openReview)}
                 message={
                   journalReady && (

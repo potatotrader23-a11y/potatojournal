@@ -11,6 +11,7 @@ import {
   Pause,
   RotateCcw,
 } from 'lucide-react';
+import { landmarksReached } from '@/lib/city';
 import {
   journalSetups,
   sessionTotals,
@@ -624,7 +625,10 @@ export default function CausewayDashboard({
   saved,
   notice,
   message,
+  ready = false,
 }: {
+  /** Trades and backtests are both loaded, so the city can count them. */
+  ready?: boolean;
   /** One line that matters today, if there is one. */
   notice?: ReactNode;
   /** The note in the water under the bridge. */
@@ -658,6 +662,11 @@ export default function CausewayDashboard({
   const [editingBalance, setEditingBalance] = useState(false);
   const [setupError, setSetupError] = useState('');
   const [savingSetup, setSavingSetup] = useState(false);
+  const saves = trades.length + backtests.length;
+  const landmarks = useMemo(
+    () => landmarksReached(trades, backtests),
+    [trades, backtests],
+  );
   const live = source === 'live';
   const all = live ? trades : backtests;
   const anchor =
@@ -880,11 +889,20 @@ export default function CausewayDashboard({
           onReplayEnd={pauseReplay}
           coast={coast}
           inR={!canUseUsd}
+          waiting={!loading && !failed && !days.length}
+          cityLights={ready ? saves : null}
+          landmarks={landmarks}
         />
         <div className="causeway-road-footer">
           <span>{fmt(starting)} at the start</span>
           {days.length > 0 && (
             <span>Move along the bridge to explore each trading day.</span>
+          )}
+          {coast && ready && saves > 0 && (
+            <span data-lights="">
+              {saves.toLocaleString('en')} {saves === 1 ? 'light' : 'lights'}{' '}
+              on: your trades and backtests
+            </span>
           )}
         </div>
         {message}
